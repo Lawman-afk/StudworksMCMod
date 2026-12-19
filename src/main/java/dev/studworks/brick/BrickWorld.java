@@ -148,13 +148,67 @@ public final class BrickWorld {
                 cell.removeOwner(ownerPos);
             }
             cell.invalidateShape();
-            if (cell.isEmpty()) {
+            if (cell.isEmpty() && !isClearing(pos)) {
                 level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             } else {
                 cell.sync();
             }
         }
         return piece;
+    }
+
+    /** Cells being cleared by {@link #destroyed} (their own removal must not start another). */
+    private static final java.util.Set<BlockPos> CLEARING = new java.util.HashSet<>();
+
+    static boolean isClearing(BlockPos pos) {
+        return CLEARING.contains(pos);
+    }
+
+    /** A cell is going (an explosion, a command): its pieces and every piece reaching into it drop as items. */
+    static void destroyed(Level level, BlockPos pos, BrickCellBlockEntity cell) {
+        CLEARING.add(pos.immutable());
+        try {
+            List<Placed> doomed = new ArrayList<>();
+            for (Piece p : cell.pieces()) {
+                doomed.add(new Placed(pos, p));
+            }
+            for (BlockPos o : cell.owners()) {
+                if (!o.equals(pos) && level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                    for (Piece p : owner.pieces()) {
+                        if (new Placed(o, p).box().deflate(1e-4).intersects(new AABB(pos))) {
+                            doomed.add(new Placed(o, p));
+                        }
+                    }
+                }
+            }
+            for (Placed d : doomed) {
+                if (level.getBlockEntity(d.cell()) instanceof BrickCellBlockEntity owner) {
+                    int index = owner.pieces().indexOf(d.piece());
+                    if (index >= 0) {
+                        remove(level, d.cell(), index);
+                    }
+                }
+                net.minecraft.world.phys.Vec3 c = d.box().getCenter();
+                net.minecraft.world.Containers.dropItemStack(level, c.x, c.y, c.z, PieceItem.stack(d.piece().mould(), d.piece().colour(), 1));
+            }
+        } finally {
+            CLEARING.remove(pos);
+        }
+    }
+
+    /** On a client: the cells whose studs a cell's pieces sit on are redrawn (studs under a piece are left out). */
+    static void refreshBelow(Level level, BlockPos ownerPos, List<Piece> pieces) {
+        for (Piece p : pieces) {
+            AABB b = new Placed(ownerPos, p).box();
+            AABB under = new AABB(b.minX, b.minY - Mould.STUD_HEIGHT / (double) p.lduPerBlock(), b.minZ, b.maxX, b.minY, b.maxZ);
+            for (BlockPos pos : cells(under)) {
+                for (Placed below : piecesIn(level, pos)) {
+                    if (!below.cell().equals(ownerPos) && level.getBlockEntity(below.cell()) instanceof BrickCellBlockEntity cell) {
+                        cell.refreshModel();
+                    }
+                }
+            }
+        }
     }
 
     /** On a client: the cells a cell's pieces cover have new shapes. */

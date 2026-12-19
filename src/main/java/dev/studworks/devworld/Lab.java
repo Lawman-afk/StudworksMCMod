@@ -229,6 +229,9 @@ public final class Lab {
         }
         put(level, "3031", 2, hx0 + 160, base + 5 * 24, hz0 + 160, 0);
         sign(level, 9, ground, 3, "A little house", "on a 16x16 plate", "", "");
+        // A 2x4 across a block edge on a 2x4 below it, off by two studs: the studs it covers (in the next block) are hidden.
+        put(level, "3001", 1, 6 * L - 40, gy, 8 * L + 20, 0);
+        put(level, "3001", 2, 6 * L, gy + 24, 8 * L + 20, 0);
         // A turned piece on a plate.
         put(level, "3020", 6, 2 * L + 40, gy, 8 * L + 40, 0);
         put(level, "3001", 4, 2 * L + 40, gy + 8, 8 * L + 40, 1);
@@ -254,6 +257,14 @@ public final class Lab {
             }
         }
         check(named == 4, "a 4x4 plate across four blocks: each block knows it (" + named + "/4)");
+        // Blowing up one of those blocks takes the whole plate, as an item, and leaves no cell behind.
+        level.removeBlock(new BlockPos(-6, ground, -6), false);
+        int left = 0;
+        for (BlockPos pos : List.of(new BlockPos(-7, ground, -7), new BlockPos(-6, ground, -7), new BlockPos(-7, ground, -6), new BlockPos(-6, ground, -6))) {
+            left += level.getBlockState(pos).isAir() ? 0 : 1;
+        }
+        int dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(-8, ground - 1, -8, -4, ground + 2, -4)).size();
+        check(left == 0 && dropped == 1, "destroying one block of the plate drops the plate and clears its other blocks (" + left + " left, " + dropped + " dropped)");
 
         // The frame-rate field: 2,500 2x2 bricks in a 50x50 grid, two high (x 30.., z 0..): 5,000 pieces.
         int field = 0;
@@ -277,6 +288,7 @@ public final class Lab {
                 new View("wall", new Vec3(4.2, ground + 1.0, 1.6), 0f, 15f, mc -> hold(mc, -1)),
                 new View("house", new Vec3(12, ground + 2.2, 0.2), 0f, 30f, mc -> hold(mc, -1)),
                 new View("studs", new Vec3(2.5, ground + 1.75, 7.2), 0f, 50f, mc -> hold(mc, -1)),
+                new View("studs_across", new Vec3(5.6, ground + 1.75, 7.3), 0f, 55f, mc -> hold(mc, -1)),
                 new View("ghost_side", new Vec3(4.0, ground + 2.4, 2.6), 0f, 45f, mc -> hold(mc, Moulds.byPart("3001"))),
                 new View("ghost_side_check", new Vec3(4.0, ground + 2.4, 2.6), 0f, 45f, mc -> sideFits = Placing.fitsNow(mc)),
                 new View("ghost", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> hold(mc, Moulds.byPart("3001"))),

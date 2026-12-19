@@ -35,9 +35,10 @@ public final class PieceMesher {
 
     private PieceMesher() {}
 
-    /** Every piece in {@code pieces}, its studs left out where another of {@code pieces} sits on them. */
-    public static void mesh(List<Piece> pieces, Sink sink) {
-        List<AABB> bodies = new ArrayList<>(pieces.size());
+    /** Every piece in {@code pieces}, its studs left out where another of them, or one of {@code covers}, sits on them. */
+    public static void mesh(List<Piece> pieces, List<AABB> covers, Sink sink) {
+        List<AABB> bodies = new ArrayList<>(pieces.size() + covers.size());
+        bodies.addAll(covers);
         for (Piece p : pieces) {
             bodies.add(p.bodyBox());
         }

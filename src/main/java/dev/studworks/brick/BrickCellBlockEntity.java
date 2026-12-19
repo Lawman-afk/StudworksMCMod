@@ -34,6 +34,8 @@ import net.neoforged.neoforge.model.data.ModelProperty;
 public class BrickCellBlockEntity extends BlockEntity {
     /** The pieces this cell draws, for its model. */
     public static final ModelProperty<List<Piece>> PIECES = new ModelProperty<>();
+    /** Bodies of other cells' pieces just over this cell's pieces (in blocks from this cell), whose studs they hide. */
+    public static final ModelProperty<List<AABB>> COVERS = new ModelProperty<>();
 
     private final List<Piece> pieces = new ArrayList<>();
     /** Offsets from this cell to each cell owning a piece that reaches in here. */
@@ -128,9 +130,50 @@ public class BrickCellBlockEntity extends BlockEntity {
     @Override
     public ModelData getModelData() {
         if (modelData == ModelData.EMPTY && !pieces.isEmpty()) {
-            modelData = ModelData.of(PIECES, List.copyOf(pieces));
+            modelData = ModelData.builder().with(PIECES, List.copyOf(pieces)).with(COVERS, covers()).build();
         }
         return modelData;
+    }
+
+    /** Other cells' pieces sitting on this cell's studs (on the client, as the model is asked for). */
+    private List<AABB> covers() {
+        if (level == null) {
+            return List.of();
+        }
+        List<AABB> out = new ArrayList<>();
+        java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Piece p : pieces) {
+            AABB body = p.bodyBox().move(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
+            AABB studs = new AABB(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + Mould.STUD_HEIGHT / (double) p.lduPerBlock(), body.maxZ);
+            for (BlockPos pos : BrickWorld.cells(studs)) {
+                for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
+                    if (!other.cell().equals(worldPosition) && seen.add(other.piece())) {
+                        out.add(other.box().move(-worldPosition.getX(), -worldPosition.getY(), -worldPosition.getZ()));
+                    }
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** On a client: a neighbour changed what sits on this cell's studs; redraw. */
+    void refreshModel() {
+        if (level != null && level.isClientSide()) {
+            modelData = ModelData.EMPTY;
+            requestModelDataUpdate();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
+        }
+    }
+
+    /**
+     * Destroyed some other way than taking its pieces (an explosion, a command): its own pieces drop as items, and
+     * every piece reaching into it goes too, so nothing is left floating half in a missing block.
+     */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide() && !BrickWorld.isClearing(worldPosition)) {
+            BrickWorld.destroyed(level, worldPosition, this);
+        }
     }
 
     // --- syncing ---------------------------------------------------------------------------------------------------
@@ -182,6 +225,8 @@ public class BrickCellBlockEntity extends BlockEntity {
             // The cells these pieces cover (before and now) have new shapes; this cell's model is redrawn.
             BrickWorld.invalidateFootprints(level, worldPosition, before);
             BrickWorld.invalidateFootprints(level, worldPosition, pieces);
+            BrickWorld.refreshBelow(level, worldPosition, before);
+            BrickWorld.refreshBelow(level, worldPosition, pieces);
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
         }

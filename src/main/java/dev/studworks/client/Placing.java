@@ -90,6 +90,12 @@ public final class Placing {
         });
         NeoForge.EVENT_BUS.addListener(Placing::input);
         NeoForge.EVENT_BUS.addListener(Placing::draw);
+        // The game's own outline would trace a whole cell's pieces as one shape: the piece outline (below) replaces it.
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent e) -> {
+            if (e.getBlockState().is(SWRegistry.CELL.get())) {
+                e.setCanceled(true);
+            }
+        });
     }
 
     private static @Nullable InteractionHand pieceHand(Minecraft mc) {

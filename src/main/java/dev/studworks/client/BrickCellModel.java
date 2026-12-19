@@ -23,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
 import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
 import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
@@ -65,7 +66,8 @@ public final class BrickCellModel {
             if (pieces == null || pieces.isEmpty()) {
                 return;
             }
-            parts.add(new Part(bake(pieces, plastic), plastic));
+            List<AABB> covers = level.getModelData(pos).get(BrickCellBlockEntity.COVERS);
+            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, plastic), plastic));
         }
 
         @Override
@@ -80,11 +82,11 @@ public final class BrickCellModel {
     }
 
     /** The pieces as baked quads. */
-    static List<BakedQuad> bake(List<Piece> pieces, Material.Baked plastic) {
+    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, Material.Baked plastic) {
         List<BakedQuad> out = new ArrayList<>();
         QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
         float u = (plastic.sprite().getU0() + plastic.sprite().getU1()) / 2, v = (plastic.sprite().getV0() + plastic.sprite().getV1()) / 2;
-        PieceMesher.mesh(pieces, (a, b, c, d, n, facing, colour) -> {
+        PieceMesher.mesh(pieces, covers, (a, b, c, d, n, facing, colour) -> {
             q.setSprite(plastic, Transparency.NONE);
             q.setTintIndex(colour);
             q.setDirection(facing);
