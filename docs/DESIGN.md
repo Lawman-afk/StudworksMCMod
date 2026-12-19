@@ -1,0 +1,352 @@
+# Studworks — Design
+
+Status: design agreed (2026-12-20, "That all sounds great"); the project is set up, building starts with §13 step 1.
+Name: **Studworks** (the user's choice, 2026-12-20), mod id `studworks`. No "LEGO" anywhere (§11).
+
+## 1. What it is
+
+Toy building bricks you build with at brick scale: real proportions, studs that click into the piece above, and many
+moulds in many colours. What no other mod has is **instructions**:
+- import a real set's building file;
+- show the next step as a ghost in the world, with the step's pieces listed like a booklet's callout;
+- have the **Brick Bin** make and hand out exactly the pieces that step needs.
+
+The user's words (2026-12-19):
+> "a lego mod that adds lego pieces (like a few other mods do) that can be placed at lego size on each other like you
+> actually build it. The difference being we will make it really user freaindly, and add the ability to import lego set
+> instructions that can be toggled to show the next lego placement step, and give you the required lego pieces for that
+> step, from what we will call the lego box/pile"
+
+> "with the brick bin, give creative players the ability to just pull the bricks out without having anything in there,
+> and make it so that for survival players it isnt bricks you craft and then put in there, but materials to make those
+> bricks (in batches, like 1 of whatever material (modded or unmodded im not sure) crafts 10 of the brick requested, and
+> the brick bin will automatically craft the needed batches depending on the instructions given to it). Players would
+> still need to be able to make bricks they want normally without a bin so they can have full freedom with it, therefore
+> meaning we would need some sort of special crafter for it so that it doesnt clog recipes. This would also make it
+> easier to use because the player could put in a piece number, or sort by pieces or colours. Also keep in mind that our
+> piece count wont be the same as real lego since we can just recolour a brick 100 times making 100 different bricks
+> with just that one mould. Something really advanced for this and difficult but needed to keep in mind is for more
+> complex building techniques that dont neccasarilly follow the standard grid rules (obviously there are some that we
+> just can't do, but for things like th eholes placed in ceratin bricks we can add more spots for bricks to go on them,
+> and angled placements as seen in the picture are wanted as well if possible)."
+
+The picture the user sent is a booklet step from a large set. A long run of tan plates sits at an angle across the
+floor, pivoting on a round piece at one end, and the step's new pieces are outlined in red. §5 and §7 aim at exactly
+that.
+
+## 2. What exists already (research, 2026-12-19)
+
+| Mod | What it does | What it lacks |
+|---|---|---|
+| Micro Bricks (CurseForge, ~49k) | studs on a 4x4x4 grid inside a block, a few brick sizes | instructions, angles, most shapes |
+| Plastic Bricks (Modrinth ~5k, formerly "Lego Bricks"; last 1.21.4, 2025-03) | building bricks | instructions |
+| Toy Bricks (Fabric, ModFest) | block-sized brick blocks | not brick scale |
+| Brickify (CurseForge) | turns the world around you into bricks; game-style levels | a different idea |
+| LittleTiles (~247k) | general small-scale building inside blocks | not bricks; shows small-scale building in blocks works |
+
+No Minecraft mod imports a model or building steps. That is this mod's whole point, and it's what to get right first.
+
+## 3. Scale
+
+Real bricks, in LDraw units (LDU, 0.4 mm): a stud is 20 LDU across, a brick 24 LDU tall, a plate 8 LDU (a third of a
+brick).
+
+**Recommendation: 4 studs to a block.** At that scale:
+- 1 block = 80 LDU, and one texture pixel is 5 LDU;
+- a plate is 0.1 block and a brick 0.3 block;
+- a minifigure-scale door (about 6 bricks) is 1.8 blocks, the player's height;
+- a 32x32-stud baseplate is 8x8 blocks.
+
+So the big sets the user means (the picture is one) come out as buildings the player can walk into, while small parts
+stay readable. Micro Bricks uses the same stud size, which shows it plays well.
+
+Everything inside the mod is kept in LDU, and imported files use LDU too, so they need no conversion. Turning LDU into
+blocks is one scale number, which is what makes the size scalable.
+
+**Scalable size (the user's suggestion, 2026-12-20: "What about making the size scalable?").** Proposed:
+- **Each build has its own scale**, picked from fixed steps:
+
+  | Studs a block | A brick | A 32x32 baseplate | Suits |
+  |---|---|---|---|
+  | 8 | 0.15 block | 4x4 blocks | desk models, detailed small sets |
+  | 4 (default) | 0.3 block | 8x8 blocks | minifigure scale, walk-in buildings |
+  | 2 | 0.6 block | 16x16 blocks | big walk-in builds |
+  | 1 | 1.2 blocks | 32x32 blocks | giant builds, statues |
+
+  Steps double, so studs always line up with block edges, and connections, ghosts and collision work the same at every
+  size.
+- **Smaller still: miniatures (the user, 2026-12-20: "What about even smaller as well though? like a 32x32 baseplate
+  fitting in a single block?").**
+
+  | Studs a block | A stud | A 32x32 baseplate | How it's made |
+  |---|---|---|---|
+  | 16 | 1 pixel | 2x2 blocks | built directly, with a zoom key (like the spyglass) for aiming |
+  | 32 | half a pixel | 1 block | shrunk from a finished build |
+
+  At 32 a block a stud is about 3 cm across, too small to aim at or to see a ghost step on. So the smallest size isn't
+  built piece by piece:
+  - **Shrink and grow:** a **Model Shrinker** (a tool, or a step in the Instruction Book) turns a finished, connected
+    build into a miniature at 16 or 32 studs a block. It turns it back at any time, and nothing is lost: every piece
+    keeps its exact place, since everything is stored in LDU.
+  - So a set is built at a comfortable size, following its steps, then shrunk to a desk model: the user's 32x32
+    baseplate in one block.
+  - **Drawing a miniature:** a shrunk build is drawn as one cached mesh, made once when it's shrunk. Studs become small
+    raised dots and hidden faces are dropped, so a 3,000-piece set in one block costs about what one detailed block
+    does.
+  - **Collision:** a miniature uses one simplified shape (its outline in blocks of 1/16), not every piece.
+  - **Cost:** shrinking costs nothing and gives no Plastic back; the pieces are the same pieces.
+  - After the user's look (2026-12-20): "That shrinking is a great idea".
+- **Shrinking the player (the user, 2026-12-20: "what about the ability to shrink the player? Making it easier to build
+  that way?").**
+  - **You take the build's size.** The player's size follows the build's scale, so you are always minifigure-sized
+    next to it:
+
+    | Studs a block | Player size | Player height |
+    |---|---|---|
+    | 32 | 1/8 | 0.23 block |
+    | 16 | 1/4 | 0.45 block |
+    | 8 | 1/2 | 0.9 block |
+    | 4 (default) | normal | 1.8 blocks |
+    | 2 | 2x | 3.6 blocks |
+    | 1 | 4x | 7.2 blocks |
+
+    Bigger works the same way, for giant builds. Small builds then look and handle as the default size does: studs
+    are as easy to aim at, and the ghost steps as easy to see. **The 32-studs-a-block size can then be built piece by
+    piece too**, with shrinking the build (above) still there to turn a finished model into a desk piece.
+  - **Everything scales together:** reach, walking, flying and jumping speed, step height, and the camera. Movement
+    feels normal at any size, and you reach as far as you normally do at your size. Fall damage is off while you are
+    resized (a fall off a table shouldn't hurt).
+  - **How you resize:** a "Fit to build" button on the Brick Bin and in the Instruction Book sizes you to that build;
+    a key cycles the sizes by hand.
+  - **In survival** it works only within the Brick Bin's range, and you grow back when you leave it. That stops it
+    being used to crawl through gaps or hide from mobs. A config setting allows it anywhere. Creative: anywhere, any
+    time.
+  - **How it's done:** Minecraft's own size attribute (1.20.5 and later: 26.3, 26.1.2, 1.21.1), from 1/16 to 16, so the
+    whole range fits. Reach, movement speed, step height, jump strength and safe fall distance are attributes of their
+    own, set by modifiers under the mod's id so other size mods stack cleanly. Flying speed is set separately. The
+    camera's near clipping distance is fixed at 0.05 block, so at the smallest sizes the camera gets a smaller one.
+  - **Forge 1.20.1 has no size attribute.** Recommendation: **Pehkui** (the standard player-size mod, with a Forge
+    1.20.1 build) as a required dependency on 1.20.1 only, so shrinking works on every version. The alternative is the
+    mod's own player resizing on 1.20.1 (hitbox, eyes, camera, rendering), which is a lot of work and risky alongside
+    other mods.
+- **Pieces carry no scale.** A piece takes the scale of whatever it clicks onto. Placed on a bare block, it takes the
+  scale the player has chosen: a key cycles through the steps, and the ghost shows the result. A finished piece taken
+  back fits any scale again.
+- Pieces of **different scales never connect**, since the studs wouldn't fit. They can stand side by side.
+- The **Instruction Book** asks for the scale when the model's base is placed; the callout, ghost and Bin work the
+  same at every size.
+- **Cost scales with size:** a batch costs Plastic in step with the pieces' volume. At the default scale it is the
+  user's 1 Plastic for 10; at 8 studs a block one Plastic goes much further, and at 1 stud a block it takes much more.
+  Then giant builds aren't free and small ones aren't punished.
+- **Drawing:** the pieces are plain coloured plastic with true round studs, so they look right at every size. The
+  stud's detail (its edge shading) is drawn in proportion, not as fixed pixels.
+- **Limits checked in the performance test:** at 8 studs a block one block can hold a few hundred pieces, so a cell's
+  mesh and collision are capped and simplified; at 1 stud a block one piece spans many cells. Both get their own
+  5,000-piece test.
+
+## 4. Pieces, moulds and colours
+
+- **A piece = a mould + a colour.** Each mould is one item, with its colour as item data (an NBT tag on 1.20.1). So one
+  2x4 brick mould in 60 colours is 60 different pieces from one model, as the user said, not 60 registered items.
+- **Moulds** are numbered by the part numbers builders already know (3001 is the 2x4 brick). That is what you type to
+  find a piece, and what imported files use. Part numbers are plain facts, not artwork.
+- **The first catalogue: about 150-250 moulds**, chosen by counting which parts appear in the most real sets
+  (Rebrickable's free data downloads). That covers the bulk of most sets: bricks, plates, tiles, slopes, round pieces,
+  brackets and side-stud bricks, jumpers, hinges, clips and bars, Technic bricks and pins, and the common round and
+  arch pieces. Later updates add more moulds.
+- **Colours:** a palette of about 60 (the solid colours in current sets plus the transparent ones), each with its LDraw
+  colour code for imports. The studs carry no logo text.
+- **Models** are generated by a script from a short description of each mould: boxes, slopes, true round studs and
+  tubes, as the art rules require (round parts as real prisms, no flicker, nothing smaller than a pixel). They are our
+  own models, not copied geometry.
+
+## 5. Placing and building (the "really user friendly" part)
+
+- **Snap preview:** hold a piece and a see-through ghost shows exactly where it will go. It snaps to the nearest
+  matching connection under the crosshair, so it lands where you aim. Right-click places it; left-click takes one piece
+  back; middle-click picks that mould and colour.
+- **Rotate:** the scroll wheel (with a modifier key) turns the piece in 90° steps. Where the connection allows turning
+  (§7), finer steps of 15° are available, plus free rotation with a second key.
+- **On blocks:** pieces sit on any block's top surface like on a table, so a build can start anywhere. A baseplate is
+  just a big plate.
+- **Undo** of the last few placements, and **pick-up of a whole connected assembly** with a modifier key (to move a
+  finished car, say).
+- **Walking:** the pieces are solid. The player walks on and into builds; collision follows the pieces' shapes (§8).
+
+## 6. Instructions
+
+**Formats.** The open LDraw format is what nearly every brick program reads and writes:
+- `.ldr` and `.mpd` files: steps marked by the `STEP` command, sub-assemblies as sub-models;
+- BrickLink Studio's `.io` files: a zip holding an LDraw `model.ldr`; Studio can also export `.ldr` and `.mpd`.
+
+Where players get files:
+- LDraw's **Official Model Repository**: LDraw copies of real sets, searchable by set number, free to share with credit
+  (CC BY);
+- designs from Rebrickable and BrickLink;
+- their own models.
+
+The mod ships **no set data at all**; the player brings the file. Official PDF instructions can't be used: they're only
+pictures, and they're LEGO's copyright.
+
+**Importing.**
+- Files go in a `brick_instructions` folder in the game folder, and are picked in a screen on the **Instruction Book**
+  item.
+- The file is read on the client and sent to the server in small pieces. The server keeps it once in the world's data,
+  and the book holds only a reference, so a big set doesn't bloat items or packets.
+- Each part number and colour is matched to the catalogue. Parts the mod doesn't have yet show as a plain grey stand-in
+  in the ghost, and are listed as "not in the mod yet". The step still counts as done without them, so every set can be
+  built through.
+
+**Building with it.**
+- Place the book in a **Brick Bin**, or hold it, and pick where the model's base goes. A ghost of the base appears;
+  click to set it, then rotate in 90° steps.
+- "Next step" and "previous step" keys (and buttons in the book's screen) step through.
+- The current step's new pieces show as a ghost, outlined in a colour like the booklet's red outline. Everything already
+  built shows normally.
+- A callout in the corner of the screen lists the step's pieces with counts, as the booklet does. Holding one of them
+  makes it snap straight to its place in the ghost; a placed piece ticks off.
+- Sub-assemblies (sub-models) are built in place in their final position, step by step, the way the file orders them.
+- Placing a wrong piece is allowed: it's your build. The ghost just stays until the right piece is there.
+
+## 7. Building off the grid
+
+Plain grids can't do the picture's angled run, side studs or Technic holes. So every piece is stored with its exact
+position and rotation, and placement works by **connectors**, not by a grid. Each mould lists its connectors (the
+description in §4 says where):
+
+| Connector | Examples | How it joins |
+|---|---|---|
+| Stud / anti-stud | top studs; tubes and walls underneath | the usual click, 90° steps |
+| Single round stud | jumper plates, round 1x1 and 2x2 plates, turntables | **free rotation around that stud**: the picture's angled plates |
+| Half-stud offset | jumper plates | studs between the grid's studs |
+| Side studs | brackets, headlight bricks, bricks with studs on the side | building sideways and upside down (studs not on top) |
+| Pin hole / pin / axle | Technic bricks with holes, pins, axles | pieces fixed through holes, the user's "holes placed in certain bricks"; pins can turn |
+| Bar / clip | bars, clips, bar holders | clip on, turn around the bar |
+| Hinge | hinge plates and bricks | turn around the hinge axis in steps |
+| Ball joint | ball and socket pieces | turn freely in any direction (later) |
+
+- **The angle rule:** a piece held by only one turnable connection (a single stud, a pin, a clip, a hinge) can be turned
+  to any angle. If at that angle another of its connectors lands on a matching one within a small tolerance, it clicks
+  there too, so a run of plates can turn on a round plate at one end and click onto a jumper at the other, as in the
+  picture.
+- **Overlap** gets a small tolerance, as real bricks have play. Imported steps are trusted: a piece from a file goes
+  exactly where the file says.
+- **Out of reach for now:**
+  - flexible parts: hoses, strings, rubber bands;
+  - brick bending (building under tension);
+  - stickers and prints of licensed themes;
+  - working gears.
+  In imported sets these show as stand-ins.
+- LDCad's free snap data (CC BY-SA 4.0) can check our connector descriptions against thousands of parts. If we ever
+  ship any of it, it goes in a data file under its own licence with credit; our own code stays MIT.
+
+## 8. How the pieces live in the world
+
+- **Brick cells.** A block space that holds pieces is a hidden "brick cell" block, whose block entity keeps the pieces
+  that start in that block: mould, colour, exact position, rotation. A piece that reaches into neighbouring blocks
+  marks them as part of it, so they become brick cells too. This is the proven LittleTiles approach. Saving, chunk
+  loading, multiplayer and pistons/explosions all go through the game's normal block rules.
+- **Drawing.** Each cell's pieces are drawn into the chunk's mesh like ordinary blocks, built from the cell's data
+  (NeoForge/Forge model data; each version's API is checked in its sources at setup). Thousands of pieces then cost
+  what blocks cost, and shader packs, Sodium/Embeddium and Distant Horizons see them as blocks. Only the ghost and the
+  callout are drawn each frame.
+- **Collision and aiming** come from each cell's shape: the union of its pieces' boxes, with turned pieces
+  approximated by thin slices, merged and cached. It is rebuilt only when the cell changes.
+- **Performance targets:** a 5,000-piece set costs no measurable server tick when idle, and frame time is in line with
+  the same number of blocks. Checked with Culprit, an FPS check per release, shader packs and Distant Horizons.
+
+## 9. Making pieces (survival)
+
+**Plastic** is the one material:
+- the mod's own **Plastic** item, smelted from Dried Kelp, which is early, cheap and renewable;
+- other mods' plastic is also accepted through a common tag (Industrial Foregoing's plastic, Mekanism's HDPE pellets,
+  PneumaticCraft's plastic, and so on), which answers the user's "modded or unmodded".
+
+**Colour** comes from dyes:
+- the 16 vanilla dyes give their own colours;
+- the other palette colours are mixes, which the machines do for you (dark tan = brown + yellow + white, say);
+- 1 dye colours several batches.
+
+**Batches:** 1 Plastic makes **10 of the chosen piece**, in the user's words, at the default scale (other scales: §3). Recommendation: that holds for every
+piece up to 2x4 size, while very big moulds (large plates, baseplates) take more Plastic per batch, by their size. Then
+a 32x32 baseplate doesn't cost the same as ten 1x1s.
+
+**The Brick Press** is the special crafter, so the crafting table and JEI aren't clogged with thousands of recipes:
+- a block with its own screen: the mould catalogue with pictures, a search by part number or name, filters by category
+  (bricks, plates, slopes, Technic...), sorting by part or by colour, and a colour palette;
+- put Plastic and dyes in, pick a mould and a colour, take batches of 10 out;
+- free building: any piece in any colour, no instructions needed;
+- works with hoppers and pipes (Plastic and dyes in, pieces out). JEI shows one entry explaining it rather than a
+  recipe per piece.
+
+## 10. The Brick Bin
+
+The parts bin builders keep by their desk:
+- **Storage by count, not slots:** thousands of pieces sorted by mould and colour, shown in a screen with the Press's
+  search, filters and sorting. Hoppers and pipes put pieces, Plastic and dyes in.
+- **Takes materials too:** Plastic and dyes, as the user asked, so a survival player feeds it materials and never
+  crafts pieces one by one for a set.
+- **With an Instruction Book in it:**
+  - it works out each step's pieces;
+  - takes what it already holds;
+  - **makes the missing ones in batches** from its Plastic and dyes (as a Press would);
+  - and hands the step's pieces to the player at the press of the step key, or into the slots the player opens.
+  - Leftovers from a batch stay in the bin for later steps.
+  - If materials run short, the screen and the callout say exactly what's missing (e.g. "3 Plastic, 1 lime dye").
+- **Creative:** pull any piece in any amount from an empty bin, and each step's pieces come free.
+- **Reach:** a player within a set distance of the bin (default 16 blocks, config) gets pieces from it while building
+  with its book. A big build can have the bin beside it.
+
+## 11. Name and trademark
+
+No "LEGO" in the mod's name, items, page address or logo. From LEGO's Fair Play page:
+- the word only as a description, with ®;
+- never in a web address;
+- never the logo;
+- non-commercial only.
+
+LEGO enforces it (Thingiverse 2019, itch.io fan-game takedowns 2024-25), and the biggest brick mod renamed itself from
+"Lego Bricks" to "Plastic Bricks".
+
+Safe:
+- the brick system itself (the EU's top court ruled in 2010 that the brick's shape can't be a trademark);
+- "toy bricks";
+- "reads LDraw files";
+- part numbers.
+
+Minifigure-like figures are left out.
+
+The name **Studworks** was chosen by the user (2026-12-20). Modrinth: no project of that name (search and the
+`studworks` slug, 2026-12-20). CurseForge: its bot check blocked the browser that day; still to check.
+
+## 12. Versions
+
+As every mod here: main NeoForge 26.3, ports to 26.1.2, 1.21.1 and Forge 1.20.1, each with its own test instance, made
+by the port tools. Every feature goes to every version.
+
+## 13. Build order (proposed)
+
+1. Brick cells, the first ~30 moulds (bricks, plates, tiles), 10 colours, snap placing, drawing in the chunk mesh,
+   collision. Check performance with a 5,000-piece test build.
+2. LDraw import, the Instruction Book, steps, the ghost and callout (stand-ins for missing parts). Test with sets from
+   the Official Model Repository.
+3. The Brick Press and Plastic, the full palette, the Brick Bin with auto-making and creative mode.
+4. Connectors off the grid: single-stud rotation, jumpers, side studs, Technic holes and pins, clips, bars and hinges.
+5. The catalogue up to ~200 moulds by set frequency; shader, Distant Horizons and Create checks; ports; prepared test
+   world with a set laid out to build.
+
+## Decision log
+
+| Date | Decision | The user's words |
+|---|---|---|
+| 2026-12-19 | The mod: brick-scale toy bricks with imported set instructions shown step by step and a box that hands out each step's pieces | "a lego mod that adds lego pieces ... add the ability to import lego set instructions that can be toggled to show the next lego placement step" |
+| 2026-12-19 | No LEGO in the name (research) | "I assume we arent actually allowed to say lego in the name are we?" |
+| 2026-12-19 | Creative pulls freely from the bin; survival feeds it materials, and it makes the needed batches itself | "give creative players the ability to just pull the bricks out ... the brick bin will automatically craft the needed batches" |
+| 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
+| 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
+| 2026-12-20 | The name Studworks; the design agreed; instances made for all four versions (1.20.1 with Pehkui) | "That all sounds great. I have gone with the name Studworks, and I have created instances for all 4 versions. 1.20.1 already has pehkui installed with it." |
+| 2026-12-20 | Shrinking the player proposed: your size follows the build's scale (1/8 to 4x); reach, speed, step, jump and camera scale with it; no fall damage while resized; survival only within a Brick Bin's range; vanilla's size attribute, Pehkui on 1.20.1 (agreed 2026-12-20) | "what about the ability to shrink the player? Making it easier to build that way?" |
+| 2026-12-20 | Shrinking builds liked | "That shrinking is a great idea" |
+| 2026-12-20 | Miniatures proposed: 16 studs a block built directly (with zoom); 32 a block (a 32x32 baseplate in one block) by shrinking a finished build and growing it back, drawn as one cached mesh (agreed 2026-12-20) | "What about even smaller as well though? like a 32x32 baseplate fitting in a single block?" |
+| 2026-12-20 | Scalable size proposed: a scale per build in steps of 8, 4 (default), 2 and 1 studs a block; pieces take the scale of what they click onto; cost by volume (agreed 2026-12-20) | "What about making the size scalable?" |
+| 2026-12-19 | Connectors, not a grid: holes, angled placement | "for things like th eholes placed in ceratin bricks we can add more spots for bricks to go on them, and angled placements as seen in the picture are wanted as well if possible" |

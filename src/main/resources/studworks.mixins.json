@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.studworks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "DevMouseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
