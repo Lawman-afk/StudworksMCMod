@@ -389,6 +389,16 @@ public final class Lab {
             }
         }
         check(built == known, "every piece the mod has stands in its place (" + built + "/" + known + ")");
+        // The slope the mod lacks: its stand-in (a 1x1 brick) stands on the roof, on a stud.
+        var slope = parsed.steps().get(3).stream().filter(q -> !q.known()).findFirst().orElse(null);
+        if (slope != null) {
+            var stand = dev.studworks.instructions.Model.place(slope, bookBase, 0).box();
+            long lx = Math.round(stand.minX * 80), lz = Math.round(stand.minZ * 80);
+            boolean onStud = Math.floorMod(lx, 20) == 0 && Math.floorMod(lz, 20) == 0 && Math.abs(stand.minX * 80 - lx) < 1e-3;
+            boolean onRoof = Math.abs(stand.minY - (ground + 56 / 80.0)) < 1e-3;
+            check(onStud && onRoof,
+                    "the missing slope's stand-in stands on the roof, on a stud (" + stand + ")");
+        }
     }
 
     /** Puts a piece of a colour in the player's main hand. */

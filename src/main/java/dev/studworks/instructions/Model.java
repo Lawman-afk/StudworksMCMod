@@ -16,15 +16,25 @@ import net.minecraft.world.phys.AABB;
 public final class Model {
     private Model() {}
 
-    /** Where a planned piece goes: measured from the cell its origin falls in. */
+    /**
+     * Where a planned piece goes: measured from the cell its origin falls in. A part the mod lacks is drawn as a 1x1
+     * brick stand-in on the stud nearest its middle (its size isn't known).
+     */
     public static BrickWorld.Placed place(Planned p, BlockPos base, int turns) {
         int scale = Piece.DEFAULT_SCALE, l = Mould.STUD * scale;
         Quaternionf turn = new Quaternionf().rotationY((float) (Math.PI / 2 * Math.floorMod(turns, 4)));
         Vector3f at = turn.transform(new Vector3f(p.x(), p.y(), p.z()));
         Quaternionf q = new Quaternionf(turn).mul(new Quaternionf(p.qx(), p.qy(), p.qz(), p.qw()));
         double wx = base.getX() * (double) l + at.x, wy = base.getY() * (double) l + at.y, wz = base.getZ() * (double) l + at.z;
+        if (!p.known()) {
+            // On a stud: stud middles lie half a stud off the block edges.
+            wx = Math.floor(wx / Mould.STUD) * Mould.STUD + Mould.STUD / 2.0;
+            wz = Math.floor(wz / Mould.STUD) * Mould.STUD + Mould.STUD / 2.0;
+            q = new Quaternionf();
+        }
         BlockPos cell = BlockPos.containing(wx / l, wy / l, wz / l);
-        Piece piece = new Piece(Math.max(p.mould(), 0), p.colour(), (float) (wx - cell.getX() * (double) l), (float) (wy - cell.getY() * (double) l),
+        int mould = p.known() ? p.mould() : dev.studworks.brick.Moulds.byPart("3005");
+        Piece piece = new Piece(mould, p.colour(), (float) (wx - cell.getX() * (double) l), (float) (wy - cell.getY() * (double) l),
                 (float) (wz - cell.getZ() * (double) l), q.x, q.y, q.z, q.w, scale);
         return new BrickWorld.Placed(cell, piece);
     }

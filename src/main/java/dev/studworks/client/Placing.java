@@ -61,6 +61,9 @@ public final class Placing {
     public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
             InputConstants.KEY_R, CATEGORY);
 
+    /** Ticks before the next piece may be taken (or a block broken) after taking one: creative's pause between blocks. */
+    private static final int TAKE_PAUSE = 5;
+    private static int takeDelay;
     /** Quarter turns of the held piece. */
     private static int turns;
     /** Where the held piece would go this frame, and whether it fits. */
@@ -86,6 +89,9 @@ public final class Placing {
             e.register(TURN);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            if (takeDelay > 0) {
+                takeDelay--;
+            }
             if (pieceHand(Minecraft.getInstance()) != null) {
                 while (TURN.consumeClick()) {
                     turns = (turns + 1) & 3;
@@ -134,10 +140,20 @@ public final class Placing {
                 event.setSwingHand(false);
             }
         } else if (event.isAttack()) {
+            if (takeDelay > 0) {
+                // Holding the button: wait as breaking blocks does, then go on (to a piece or a block) at creative's pace.
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                return;
+            }
             PieceRay.Hit hit = PieceRay.look(mc.player);
             if (hit != null) {
                 event.setCanceled(true);
                 event.setSwingHand(true);
+                takeDelay = TAKE_PAUSE;
+                if (mc.gameMode != null) {
+                    ((dev.studworks.mixin.GameModeAccessor) mc.gameMode).studworks$setDestroyDelay(TAKE_PAUSE);
+                }
                 ClientPacketDistributor.sendToServer(new SWNetwork.Take(hit.owner(), hit.index(), hit.piece()));
             } else if (mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
                     && mc.level.getBlockState(b.getBlockPos()).is(SWRegistry.CELL.get())) {
@@ -301,9 +317,8 @@ public final class Placing {
     private static void ghost(PoseStack.Pose pose, VertexConsumer buffer) {
         for (BookClient.Ghost g : book) {
             if (g.standIn()) {
-                // A part the mod doesn't have yet: a grey stand-in plate where it goes.
-                piece(pose, buffer, new BrickWorld.Placed(g.at().cell(), new Piece(Moulds.byPart("3024"), 6, g.at().piece().x(), g.at().piece().y(),
-                        g.at().piece().z(), 0, 0, 0, 1, g.at().piece().scale())), 0x80808080);
+                // A part the mod doesn't have yet: a grey 1x1 brick on the stud nearest where it goes (Model.place).
+                piece(pose, buffer, g.at(), 0x80808080);
             } else {
                 piece(pose, buffer, g.at(), g.argb());
             }
@@ -317,7 +332,7 @@ public final class Placing {
     private static void piece(PoseStack.Pose pose, VertexConsumer buffer, BrickWorld.Placed at, int argb) {
         float ox = (float) (at.cell().getX() - cam.x), oy = (float) (at.cell().getY() - cam.y), oz = (float) (at.cell().getZ() - cam.z);
         List<AABB> none = new ArrayList<>();
-        PieceMesher.piece(at.piece(), none, (a, b, c, d, n, facing, colour) -> {
+        PieceMesher.piece(at.piece(), none, PieceMesher.GHOST_INSET, (a, b, c, d, n, facing, colour) -> {
             float shade = switch (facing) {
                 case UP -> 1f;
                 case DOWN -> 0.5f;

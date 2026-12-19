@@ -4,7 +4,8 @@
   "package": "dev.studworks.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "DevMouseMixin"
+    "DevMouseMixin",
+    "GameModeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

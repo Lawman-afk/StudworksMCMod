@@ -49,17 +49,28 @@ public final class PieceMesher {
         }
     }
 
+    /**
+     * How far a ghost is drawn in from the piece's true faces (LDU): a ghost's faces lying exactly on the surface under
+     * it, or on a neighbour's face, flickered as the two fought over which was in front.
+     */
+    public static final float GHOST_INSET = 0.6f;
+
     /** One piece; {@code covers} are the bodies that may sit on its studs. */
     public static void piece(Piece p, List<AABB> covers, Sink sink) {
+        piece(p, covers, 0, sink);
+    }
+
+    /** One piece, every face {@code inset} LDU in from where it truly lies (0 for the world's pieces). */
+    public static void piece(Piece p, List<AABB> covers, float inset, Sink sink) {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
         // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
-        c.box(-hw, 0, -hd, hw, h, hd);
+        c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
         if (!m.studs()) {
             return;
         }
-        float r = Mould.STUD_DIAMETER / 2f, top = h + Mould.STUD_HEIGHT;
+        float r = Mould.STUD_DIAMETER / 2f - inset, top = h + Mould.STUD_HEIGHT - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
         for (int i = 0; i < m.width(); i++) {
@@ -69,7 +80,7 @@ public final class PieceMesher {
                 if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
                     continue;
                 }
-                c.stud(sx, h, top, sz, r);
+                c.stud(sx, h - inset, top, sz, r);
             }
         }
     }
