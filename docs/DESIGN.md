@@ -317,7 +317,8 @@ Safe:
 Minifigure-like figures are left out.
 
 The name **Studworks** was chosen by the user (2026-12-20). Modrinth: no project of that name (search and the
-`studworks` slug, 2026-12-20). CurseForge: its bot check blocked the browser that day; still to check.
+`studworks` slug, 2026-12-20). CurseForge: searched by the user, all clear (2026-12-20: "I already searched curseforge for both studworks and
+brickwise. Brickwise was taken, studworks was not.").
 
 ## 12. Versions
 
