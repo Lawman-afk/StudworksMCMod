@@ -18,11 +18,6 @@ import org.joml.Vector3f;
 public final class PieceMesher {
     /** Sides of a stud: round at any distance a stud can be seen at (a stud is 4 pixels across at 4 studs a block). */
     static final int SIDES = 12;
-    /**
-     * The play between pieces, drawn (LDU off each side and the top): real bricks stand a hair apart, and that hair is
-     * what shows one brick from the next. The shape for walking stays the full size.
-     */
-    static final float SEAM = 0.5f;
     private static final float[] COS = new float[SIDES + 1], SIN = new float[SIDES + 1];
 
     static {
@@ -56,8 +51,8 @@ public final class PieceMesher {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
-        // The body, a seam's width in from its neighbours.
-        c.box(-hw + SEAM, 0, -hd + SEAM, hw - SEAM, h - SEAM, hd - SEAM);
+        // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
+        c.box(-hw, 0, -hd, hw, h, hd);
         if (!m.studs()) {
             return;
         }
@@ -71,7 +66,7 @@ public final class PieceMesher {
                 if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
                     continue;
                 }
-                c.stud(sx, h - SEAM, top, sz, r);
+                c.stud(sx, h, top, sz, r);
             }
         }
     }
