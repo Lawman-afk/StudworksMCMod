@@ -1,14 +1,60 @@
 package dev.studworks.client;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+import com.mojang.serialization.MapCodec;
+
 import dev.studworks.Studworks;
+import dev.studworks.brick.Palette;
+import dev.studworks.brick.PieceItem;
+import dev.studworks.registry.SWRegistry;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.color.block.BlockTintSources;
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RegisterBlockStateModels;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 
-/** The client's side of the mod. */
+/** The client's side of the mod: the cell's model, the colours, placing by hand. */
 @Mod(value = Studworks.MODID, dist = Dist.CLIENT)
 public class StudworksClient {
     public StudworksClient(IEventBus modBus) {
         DevRuns.register();                                     // the dev test runs leave the user's mouse and windows alone
+        modBus.addListener((RegisterBlockStateModels e) -> e.registerModel(BrickCellModel.TYPE, BrickCellModel.Unbaked.CODEC));
+        // The cell's tint list is the palette: a quad's tint index is its piece's colour.
+        modBus.addListener((RegisterColorHandlersEvent.BlockTintSources e) -> {
+            List<BlockTintSource> palette = new ArrayList<>();
+            for (Palette.Colour c : Palette.ALL) {
+                palette.add(BlockTintSources.constant(0xFF000000 | c.rgb()));
+            }
+            e.register(palette, SWRegistry.CELL.get());
+        });
+        modBus.addListener((RegisterColorHandlersEvent.ItemTintSources e) ->
+                e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece_colour"), PieceColour.CODEC));
+        Placing.register(modBus);
+    }
+
+    /** An item model's tint: the piece's colour. */
+    public record PieceColour() implements ItemTintSource {
+        public static final MapCodec<PieceColour> CODEC = MapCodec.unit(new PieceColour());
+
+        @Override
+        public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
+            return 0xFF000000 | Palette.get(PieceItem.colour(stack)).rgb();
+        }
+
+        @Override
+        public MapCodec<? extends ItemTintSource> type() {
+            return CODEC;
+        }
     }
 }

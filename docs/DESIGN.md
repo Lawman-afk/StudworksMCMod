@@ -336,6 +336,17 @@ by the port tools. Every feature goes to every version.
 5. The catalogue up to ~200 moulds by set frequency; shader, Distant Horizons and Create checks; ports; prepared test
    world with a set laid out to build.
 
+## As built: §13 step 1, first pass (2026-12-20, 26.3)
+- 33 moulds (11 bricks, 17 plates up to 16x16, 5 tiles) by part number, 10 colours with their LDraw codes.
+- Pieces in hidden brick cells, drawn into the chunk mesh (a NeoForge custom block-state model; colour by tint index),
+  studs as 12-sided posts; a 0.5 LDU seam drawn round each body (the walking shape stays full size), which is what
+  shows one brick from the next.
+- Placing by hand: a see-through ghost in the piece's colour (red when it doesn't fit) snapped to the studs of the
+  piece or block aimed at, on its top, underside or side (against a side, the nearest plate height that fits); R turns
+  it; right-click places, left-click takes the piece back, pick-block gives the piece looked at.
+- Checked in the Brick Lab (run/saves/brick_lab, copied to the Studwork26.3 instance as "Brick Lab"): 9 of 9 checks;
+  a 5,000-piece field: 2,380 fps looking at it, 2,297 looking away (no measurable cost).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -345,6 +356,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | Creative pulls freely from the bin; survival feeds it materials, and it makes the needed batches itself | "give creative players the ability to just pull the bricks out ... the brick bin will automatically craft the needed batches" |
 | 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
 | 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
+| 2026-12-20 | §13 step 1 first pass built and checked in the Brick Lab | (carrying on from the agreed design) |
 | 2026-12-20 | The name Studworks; the design agreed; instances made for all four versions (1.20.1 with Pehkui) | "That all sounds great. I have gone with the name Studworks, and I have created instances for all 4 versions. 1.20.1 already has pehkui installed with it." |
 | 2026-12-20 | Shrinking the player proposed: your size follows the build's scale (1/8 to 4x); reach, speed, step, jump and camera scale with it; no fall damage while resized; survival only within a Brick Bin's range; vanilla's size attribute, Pehkui on 1.20.1 (agreed 2026-12-20) | "what about the ability to shrink the player? Making it easier to build that way?" |
 | 2026-12-20 | Shrinking builds liked | "That shrinking is a great idea" |

@@ -1,0 +1,189 @@
+package dev.studworks.brick;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+
+import dev.studworks.registry.SWRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.model.data.ModelProperty;
+
+/**
+ * A brick cell (DESIGN §8): the pieces that start in this block, and the cells whose pieces reach into it (its
+ * "owners", this cell among them when it owns any). Its shape, for walking and aiming, is the pieces' bodies within
+ * the block, worked out once and kept until a piece here changes.
+ */
+public class BrickCellBlockEntity extends BlockEntity {
+    /** The pieces this cell draws, for its model. */
+    public static final ModelProperty<List<Piece>> PIECES = new ModelProperty<>();
+
+    private final List<Piece> pieces = new ArrayList<>();
+    /** Offsets from this cell to each cell owning a piece that reaches in here. */
+    private final Set<BlockPos> owners = new LinkedHashSet<>();
+    private @Nullable VoxelShape shape;
+    private ModelData modelData = ModelData.EMPTY;
+
+    public BrickCellBlockEntity(BlockPos pos, BlockState state) {
+        super(SWRegistry.CELL_ENTITY.get(), pos, state);
+    }
+
+    public List<Piece> pieces() {
+        return pieces;
+    }
+
+    /** The cells (absolute) whose pieces reach into this one. */
+    public List<BlockPos> owners() {
+        List<BlockPos> out = new ArrayList<>(owners.size());
+        for (BlockPos o : owners) {
+            out.add(worldPosition.offset(o));
+        }
+        return out;
+    }
+
+    public boolean isEmpty() {
+        return pieces.isEmpty() && owners.isEmpty();
+    }
+
+    void addPiece(Piece piece) {
+        pieces.add(piece);
+        changed();
+    }
+
+    Piece removePiece(int index) {
+        Piece p = pieces.remove(index);
+        changed();
+        return p;
+    }
+
+    void addOwner(BlockPos owner) {
+        if (owners.add(owner.subtract(worldPosition).immutable())) {
+            invalidateShape();
+            setChanged();
+        }
+    }
+
+    void removeOwner(BlockPos owner) {
+        if (owners.remove(owner.subtract(worldPosition))) {
+            invalidateShape();
+            setChanged();
+        }
+    }
+
+    private void changed() {
+        invalidateShape();
+        modelData = ModelData.EMPTY;
+        setChanged();
+    }
+
+    public void invalidateShape() {
+        shape = null;
+    }
+
+    /** The pieces' bodies within this block, from every owner's pieces. */
+    public VoxelShape shape(BlockGetter level) {
+        VoxelShape s = shape;
+        if (s == null) {
+            s = Shapes.empty();
+            AABB cell = new AABB(0, 0, 0, 1, 1, 1);
+            List<VoxelShape> parts = new ArrayList<>();
+            for (BlockPos o : owners) {
+                List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
+                        : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
+                for (Piece p : list) {
+                    AABB box = p.bodyBox().move(o.getX(), o.getY(), o.getZ());
+                    if (box.intersects(cell)) {
+                        AABB in = box.intersect(cell);
+                        if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6) {
+                            parts.add(Shapes.create(in));
+                        }
+                    }
+                }
+            }
+            if (!parts.isEmpty()) {
+                s = parts.size() == 1 ? parts.getFirst() : Shapes.or(parts.getFirst(), parts.subList(1, parts.size()).toArray(VoxelShape[]::new));
+            }
+            shape = s;
+        }
+        return s;
+    }
+
+    @Override
+    public ModelData getModelData() {
+        if (modelData == ModelData.EMPTY && !pieces.isEmpty()) {
+            modelData = ModelData.of(PIECES, List.copyOf(pieces));
+        }
+        return modelData;
+    }
+
+    // --- syncing ---------------------------------------------------------------------------------------------------
+
+    /** Sends this cell to the players who see it. */
+    void sync() {
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveCustomOnly(registries);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    // --- saving ----------------------------------------------------------------------------------------------------
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ValueOutput.TypedOutputList<Piece> list = output.list("pieces", Piece.CODEC);
+        pieces.forEach(list::add);
+        output.store("owners", com.mojang.serialization.Codec.LONG.listOf(), owners.stream().map(BlockPos::asLong).toList());
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        List<Piece> before = level != null && level.isClientSide() ? List.copyOf(pieces) : List.of();
+        pieces.clear();
+        input.listOrEmpty("pieces", Piece.CODEC).forEach(p -> {
+            if (Moulds.valid(p.mould())) {
+                pieces.add(p);
+            }
+        });
+        owners.clear();
+        for (long o : input.read("owners", com.mojang.serialization.Codec.LONG.listOf()).orElse(List.of())) {
+            owners.add(BlockPos.of(o));
+        }
+        shape = null;
+        modelData = ModelData.EMPTY;
+        if (level != null && level.isClientSide()) {
+            // The cells these pieces cover (before and now) have new shapes; this cell's model is redrawn.
+            BrickWorld.invalidateFootprints(level, worldPosition, before);
+            BrickWorld.invalidateFootprints(level, worldPosition, pieces);
+            requestModelDataUpdate();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
+        }
+    }
+}

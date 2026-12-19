@@ -1,0 +1,340 @@
+package dev.studworks.devworld;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import dev.studworks.Studworks;
+import dev.studworks.brick.BrickCellBlockEntity;
+import dev.studworks.brick.BrickWorld;
+import dev.studworks.brick.Moulds;
+import dev.studworks.brick.Palette;
+import dev.studworks.brick.Piece;
+import dev.studworks.brick.PieceItem;
+import dev.studworks.client.Placing;
+import dev.studworks.registry.SWRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.FileUtil;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/**
+ * Development aid, left out of the released jar (build.gradle): the world the user tests in. With
+ * {@code -Dstudworks.lab=true} (the {@code lab} Gradle run) the client makes a flat creative world, "Brick Lab"
+ * (run/saves/brick_lab): every mould in a row, a brick wall built the real way (each course on the joints of the one
+ * below), a little house on a 16x16 plate, a turned piece, signs saying what to try, and a field of 5,000 pieces for
+ * the frame rate. It checks placing, fitting, taking and the shapes, photographs the views (run/screenshots/lab_*.png)
+ * and quits, the world saved to copy into the test instance's saves.
+ */
+@EventBusSubscriber(value = Dist.CLIENT, modid = Studworks.MODID)
+public final class Lab {
+    private static final boolean ENABLED = Boolean.getBoolean("studworks.lab");
+    private static final int SETTLE = 200, EACH = 60;
+    private static final int L = 80;                            // LDU in a block at the default scale
+
+    private record View(String name, Vec3 eye, float yaw, float pitch, Consumer<Minecraft> setup) {}
+
+    private static boolean worldMade, built;
+    private static int waited, shot, ground;
+    private static List<View> views = List.of();
+    private static final List<String> checks = new ArrayList<>();
+    private static final List<String> fps = new ArrayList<>();
+    private static int pieceCount;
+    /** The piece the "placed" view put down by aiming, as a right-click does. */
+    private static BrickWorld.Placed handPlaced;
+    private static boolean sideFits;
+
+    private Lab() {}
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        if (!ENABLED) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.pauseOnLostFocus = false;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+        if (mc.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE) {
+            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        }
+        if (mc.level == null && !worldMade && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            worldMade = true;
+            try {
+                var settings = new LevelSettings("Brick Lab", GameType.CREATIVE, LevelSettings.DifficultySettings.DEFAULT, true,
+                        WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel(fresh(mc, "brick_lab"), settings, new WorldOptions(0L, false, false), Lab::flat,
+                        mc.gui.screen());
+            } catch (IOException e) {
+                Studworks.LOGGER.error("Lab: could not make a world", e);
+            }
+            return;
+        }
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (mc.level == null || mc.player == null || server == null) {
+            return;
+        }
+        mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+        mc.options.framerateLimit().set(260);                   // unlimited, for the frame-rate readings
+        mc.options.enableVsync().set(false);
+        if (!built) {
+            built = true;
+            server.execute(() -> build(server.overworld()));
+            return;
+        }
+        if (++waited < SETTLE) {
+            return;
+        }
+        int t = ++shot;
+        if (t % EACH == EACH - 5 && t / EACH >= 1 && t / EACH - 1 < views.size()) {
+            fps.add(views.get(t / EACH - 1).name() + " " + mc.getFps() + " fps");
+        }
+        if (t % EACH != 0) {
+            return;
+        }
+        int step = t / EACH;
+        if (step > 1 && step - 2 < views.size()) {
+            View v = views.get(step - 2);
+            Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.gameRenderer.mainRenderTarget(), 1,
+                    msg -> Studworks.LOGGER.info("Lab: {}", msg.getString()));
+        }
+        if (step - 1 < views.size()) {
+            View v = views.get(step - 1);
+            server.execute(() -> {
+                ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
+            });
+            v.setup().accept(mc);
+            return;
+        }
+        if (step - 1 == views.size()) {
+            server.execute(() -> finish(server.overworld()));
+            return;
+        }
+        if (step - 1 > views.size() + 1) {
+            Studworks.LOGGER.info("Lab built");
+            mc.stop();
+        }
+    }
+
+    private static void check(boolean ok, String what) {
+        checks.add((ok ? "PASS " : "FAIL ") + what);
+    }
+
+    private static void finish(ServerLevel level) {
+        check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
+                "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
+        check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
+        for (String f : fps) {
+            Studworks.LOGGER.info("Lab frame rate: {}", f);
+        }
+        boolean ok = checks.stream().allMatch(c -> c.startsWith("PASS"));
+        for (String c : checks) {
+            Studworks.LOGGER.info("Lab check: {}", c);
+        }
+        Studworks.LOGGER.info("Lab checks: {} of {} passed{}", checks.stream().filter(c -> c.startsWith("PASS")).count(), checks.size(),
+                ok ? "" : " (SOME FAILED)");
+    }
+
+    /** Places a piece with its underside's middle at (x, y, z) in LDU from the world origin. */
+    private static boolean put(ServerLevel level, String part, int colour, double x, double y, double z, int turns) {
+        BlockPos cell = BlockPos.containing(x / L, y / L, z / L);
+        Piece p = Piece.of(Moulds.byPart(part), colour, (float) (x - cell.getX() * (double) L), (float) (y - cell.getY() * (double) L),
+                (float) (z - cell.getZ() * (double) L), turns, Piece.DEFAULT_SCALE);
+        boolean done = BrickWorld.place(level, new BrickWorld.Placed(cell, p));
+        if (done) {
+            pieceCount++;
+        }
+        return done;
+    }
+
+    private static void build(ServerLevel level) {
+        var commands = level.getServer().getCommands();
+        var source = level.getServer().createCommandSourceStack().withSuppressedOutput();
+        for (String c : List.of("gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "time set 6000",
+                "weather clear")) {
+            commands.performPrefixedCommand(source, c);
+        }
+        ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
+        double gy = ground * (double) L;
+        // Every mould in a row, each in the next colour (x 2..).
+        double x = 2 * L;
+        for (int m = 0; m < Moulds.ALL.size(); m++) {
+            var mould = Moulds.get(m);
+            double hw = mould.width() * 10.0;
+            put(level, mould.part(), m % Palette.ALL.size(), x + hw, gy, -2 * L + mould.depth() * 10.0, 0);
+            x += mould.width() * 20.0 + 20;
+        }
+        sign(level, 1, ground, -3, "Every mould", "in this first set", "", "");
+        // A wall the real way: 2x4 bricks, each course on the joints below (z = 4 blocks).
+        for (int course = 0; course < 6; course++) {
+            double off = course % 2 == 0 ? 0 : 40;
+            for (int b = 0; b < 5; b++) {
+                double bx = 2 * L + off + b * 80 + 40;
+                if (course % 2 == 1 && b == 4) {
+                    continue;
+                }
+                put(level, "3001", course % 2 == 0 ? 2 : 4, bx, gy + course * 24, 4 * L + 20, 0);
+            }
+        }
+        sign(level, 1, ground, 4, "A wall: each course", "sits on the joints", "of the one below", "");
+        // A little house on a 16x16 plate (x 10..14, z 3..7).
+        double hx0 = 10 * L, hz0 = 3 * L;
+        put(level, "91405", 5, hx0 + 160, gy, hz0 + 160, 0);
+        double base = gy + 8;
+        for (int course = 0; course < 5; course++) {
+            for (int i = 0; i < 4; i++) {
+                double shift = course % 2 == 0 ? 0 : 20;
+                // Front and back walls (x along), side walls (turned, z along).
+                put(level, "3010", 0, hx0 + 40 + shift + i * 80, base + course * 24, hz0 + 30, 0);
+                put(level, "3010", 0, hx0 + 40 + shift + i * 80, base + course * 24, hz0 + 290, 0);
+                if (i < 3) {
+                    put(level, "3010", 8, hx0 + 10, base + course * 24, hz0 + 80 + shift + i * 80, 1);
+                    put(level, "3010", 8, hx0 + 310, base + course * 24, hz0 + 80 + shift + i * 80, 1);
+                }
+            }
+        }
+        put(level, "3031", 2, hx0 + 160, base + 5 * 24, hz0 + 160, 0);
+        sign(level, 9, ground, 3, "A little house", "on a 16x16 plate", "", "");
+        // A turned piece on a plate.
+        put(level, "3020", 6, 2 * L + 40, gy, 8 * L + 40, 0);
+        put(level, "3001", 4, 2 * L + 40, gy + 8, 8 * L + 40, 1);
+
+        // --- checks -----------------------------------------------------------------------------------------------
+        check(!put(level, "3001", 0, 2 * L + 40, gy, 4 * L + 20, 0), "a piece can't go where another is");
+        check(!put(level, "3001", 0, 0, gy - 40, 0, 0), "a piece can't go into the ground");
+        BlockPos wallCell = BlockPos.containing(2.6, ground + 0.1, 4.3);
+        check(level.getBlockState(wallCell).is(SWRegistry.CELL.get()), "the wall's blocks are brick cells");
+        check(level.getBlockState(wallCell).getCollisionShape(level, wallCell).isEmpty() == false, "a brick cell has a shape to stand on");
+        // Place and take one: the cell goes back to air.
+        boolean placed = put(level, "3005", 1, -4 * L + 10, gy, -4 * L + 10, 0);
+        BlockPos lone = BlockPos.containing(-4 + 0.05, ground + 0.05, -4 + 0.05);
+        Piece taken = BrickWorld.remove(level, lone, 0);
+        check(placed && taken != null && level.getBlockState(lone).isAir(), "taking the last piece leaves air");
+        pieceCount--;
+        // A piece across four blocks: each of them names the owner.
+        put(level, "3031", 3, -6 * L, gy, -6 * L, 0);
+        int named = 0;
+        for (BlockPos pos : List.of(new BlockPos(-7, ground, -7), new BlockPos(-6, ground, -7), new BlockPos(-7, ground, -6), new BlockPos(-6, ground, -6))) {
+            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity c && !c.owners().isEmpty()) {
+                named++;
+            }
+        }
+        check(named == 4, "a 4x4 plate across four blocks: each block knows it (" + named + "/4)");
+
+        // The frame-rate field: 2,500 2x2 bricks in a 50x50 grid, two high (x 30.., z 0..): 5,000 pieces.
+        int field = 0;
+        for (int i = 0; i < 50; i++) {
+            for (int j = 0; j < 50; j++) {
+                for (int k = 0; k < 2; k++) {
+                    if (put(level, "3003", (i + j + k) % Palette.ALL.size(), 30 * L + 20 + i * 40, gy + k * 24, 10 * L + 20 + j * 40, 0)) {
+                        field++;
+                    }
+                }
+            }
+        }
+        check(field == 5000, "the field holds 5,000 pieces (" + field + ")");
+
+        sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns it");
+
+        double eyeY = ground + 1.62;
+        views = List.of(
+                new View("overview", new Vec3(8, ground + 5, -9), 0f, 30f, mc -> hold(mc, -1)),
+                new View("moulds", new Vec3(9, ground + 1.2, -4.5), 0f, 25f, mc -> hold(mc, -1)),
+                new View("wall", new Vec3(4.2, ground + 1.0, 1.6), 0f, 15f, mc -> hold(mc, -1)),
+                new View("house", new Vec3(12, ground + 2.2, 0.2), 0f, 30f, mc -> hold(mc, -1)),
+                new View("studs", new Vec3(2.5, ground + 1.75, 7.2), 0f, 50f, mc -> hold(mc, -1)),
+                new View("ghost_side", new Vec3(4.0, ground + 2.4, 2.6), 0f, 45f, mc -> hold(mc, Moulds.byPart("3001"))),
+                new View("ghost_side_check", new Vec3(4.0, ground + 2.4, 2.6), 0f, 45f, mc -> sideFits = Placing.fitsNow(mc)),
+                new View("ghost", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> hold(mc, Moulds.byPart("3001"))),
+                new View("placed", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> handPlaced = Placing.placeNow(mc)),
+                new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
+                new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
+                new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)));
+        Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
+    }
+
+    /** Puts a piece (or nothing) in the player's main hand. */
+    private static void hold(Minecraft mc, int mould) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            p.getInventory().setItem(p.getInventory().getSelectedSlot(), mould < 0 ? net.minecraft.world.item.ItemStack.EMPTY : PieceItem.stack(mould, 3, 16));
+        });
+    }
+
+    /** A standing oak sign facing north, four lines on its front. */
+    private static void sign(ServerLevel level, int x, int y, int z, String... lines) {
+        BlockPos at = new BlockPos(x, y, z);
+        level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8), 3);
+        if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
+            SignText.Mutable text = sign.getText(SignTextSlot.FRONT).asMutable();
+            for (int i = 0; i < Math.min(4, lines.length); i++) {
+                text.setLine(i, Component.literal(lines[i]));
+            }
+            sign.setText(text.asImmutable(), SignTextSlot.FRONT);
+            sign.setChanged();
+            level.sendBlockUpdated(at, sign.getBlockState(), sign.getBlockState(), 3);
+        }
+    }
+
+    private static WorldDimensions flat(HolderLookup.Provider registries) {
+        var biomes = registries.lookupOrThrow(Registries.BIOME);
+        var settings = FlatLevelGeneratorSettings.getDefault(biomes, registries.lookupOrThrow(Registries.STRUCTURE_SET),
+                        registries.lookupOrThrow(Registries.PLACED_FEATURE))
+                .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(20, Blocks.STONE),
+                        new FlatLayerInfo(3, Blocks.DIRT), new FlatLayerInfo(1, Blocks.GRASS_BLOCK)),
+                        java.util.Optional.empty(), biomes.getOrThrow(Biomes.PLAINS));
+        return WorldPresets.createTestWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(settings));
+    }
+
+    private static String fresh(Minecraft mc, String name) throws IOException {
+        Path saves = mc.getLevelSource().getBaseDir();
+        if (Files.isDirectory(saves)) {
+            try (var old = Files.list(saves)) {
+                for (Path dir : old.filter(p -> Files.isDirectory(p) && p.getFileName().toString().startsWith(name)).toList()) {
+                    try (var walk = Files.walk(dir)) {
+                        walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+                    }
+                }
+            }
+        }
+        return FileUtil.findAvailableName(saves, name, "");
+    }
+}

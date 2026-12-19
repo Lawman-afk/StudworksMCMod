@@ -1,0 +1,170 @@
+package dev.studworks.brick;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+import dev.studworks.registry.SWRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Placing and taking pieces in the world (DESIGN §8). A piece belongs to the cell its lowest corner is in; every block
+ * its body reaches into becomes a brick cell that names that owner, so the block knows its shape.
+ */
+public final class BrickWorld {
+    /** How much two pieces may overlap (real bricks have play), in blocks: 0.5 LDU at the default scale. */
+    private static final double PLAY = 0.5 / 80.0;
+
+    private BrickWorld() {}
+
+    /** A piece somewhere in the world: the cell it is measured from, and the piece. */
+    public record Placed(BlockPos cell, Piece piece) {
+        /** Its body's box in world blocks. */
+        public AABB box() {
+            return piece.bodyBox().move(cell.getX(), cell.getY(), cell.getZ());
+        }
+
+        /** The same piece measured from the cell that owns it (the one its lowest corner is in). */
+        public Placed owned() {
+            AABB b = box();
+            BlockPos owner = BlockPos.containing(b.minX + 1e-4, b.minY + 1e-4, b.minZ + 1e-4);
+            if (owner.equals(cell)) {
+                return this;
+            }
+            int l = piece.lduPerBlock();
+            return new Placed(owner, piece.moved((cell.getX() - owner.getX()) * l, (cell.getY() - owner.getY()) * l, (cell.getZ() - owner.getZ()) * l));
+        }
+    }
+
+    /** The blocks a box reaches into. */
+    public static List<BlockPos> cells(AABB box) {
+        List<BlockPos> out = new ArrayList<>();
+        int x0 = Mth.floor(box.minX + 1e-4), y0 = Mth.floor(box.minY + 1e-4), z0 = Mth.floor(box.minZ + 1e-4);
+        int x1 = Mth.floor(box.maxX - 1e-4), y1 = Mth.floor(box.maxY - 1e-4), z1 = Mth.floor(box.maxZ - 1e-4);
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                for (int z = z0; z <= z1; z++) {
+                    out.add(new BlockPos(x, y, z));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Every piece reaching into a block, with the cell it is measured from. */
+    public static List<Placed> piecesIn(BlockGetter level, BlockPos pos) {
+        List<Placed> out = new ArrayList<>();
+        if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            for (BlockPos o : cell.owners()) {
+                if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                    for (Piece p : owner.pieces()) {
+                        out.add(new Placed(o, p));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Why a piece can't go where it was aimed, or null when it can. */
+    public static @Nullable String blocked(Level level, Placed placed) {
+        AABB box = placed.box();
+        if (box.minY < level.getMinY() || box.maxY > level.getMaxY() + 1) {
+            return "out_of_world";
+        }
+        AABB tight = box.deflate(PLAY);
+        for (BlockPos pos : cells(box)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(SWRegistry.CELL.get())) {
+                for (Placed other : piecesIn(level, pos)) {
+                    if (other.box().intersects(tight)) {
+                        return "piece";
+                    }
+                }
+            } else if (!state.isAir() && !(state.canBeReplaced() && state.getFluidState().isEmpty())) {
+                return "block";
+            }
+        }
+        return null;
+    }
+
+    /** Puts a piece in the world (server). Returns false if it doesn't fit. */
+    public static boolean place(Level level, Placed aimed) {
+        Placed placed = aimed.owned();
+        if (blocked(level, placed) != null) {
+            return false;
+        }
+        List<BlockPos> cells = cells(placed.box());
+        for (BlockPos pos : cells) {
+            if (!level.getBlockState(pos).is(SWRegistry.CELL.get())) {
+                level.setBlock(pos, SWRegistry.CELL.get().defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        if (!(level.getBlockEntity(placed.cell()) instanceof BrickCellBlockEntity owner)) {
+            return false;
+        }
+        owner.addPiece(placed.piece());
+        for (BlockPos pos : cells) {
+            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                cell.addOwner(placed.cell());
+                cell.sync();
+            }
+        }
+        owner.sync();
+        return true;
+    }
+
+    /** Takes the piece at {@code index} of the cell at {@code ownerPos} out of the world (server); returns it, or null. */
+    public static @Nullable Piece remove(Level level, BlockPos ownerPos, int index) {
+        if (!(level.getBlockEntity(ownerPos) instanceof BrickCellBlockEntity owner) || index < 0 || index >= owner.pieces().size()) {
+            return null;
+        }
+        Piece piece = owner.removePiece(index);
+        List<BlockPos> cells = cells(new Placed(ownerPos, piece).box());
+        if (!cells.contains(ownerPos)) {
+            cells.add(ownerPos);
+        }
+        for (BlockPos pos : cells) {
+            if (!(level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell)) {
+                continue;
+            }
+            // Does any other piece of this owner still reach in here?
+            AABB block = new AABB(pos);
+            boolean still = false;
+            for (Piece p : owner.pieces()) {
+                if (new Placed(ownerPos, p).box().deflate(1e-4).intersects(block)) {
+                    still = true;
+                    break;
+                }
+            }
+            if (!still) {
+                cell.removeOwner(ownerPos);
+            }
+            cell.invalidateShape();
+            if (cell.isEmpty()) {
+                level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            } else {
+                cell.sync();
+            }
+        }
+        return piece;
+    }
+
+    /** On a client: the cells a cell's pieces cover have new shapes. */
+    static void invalidateFootprints(Level level, BlockPos ownerPos, List<Piece> pieces) {
+        for (Piece p : pieces) {
+            for (BlockPos pos : cells(new Placed(ownerPos, p).box())) {
+                if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                    cell.invalidateShape();
+                }
+            }
+        }
+    }
+}

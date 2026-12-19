@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
+import dev.studworks.network.SWNetwork;
+import dev.studworks.registry.SWRegistry;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -17,5 +19,7 @@ public class Studworks {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Studworks(IEventBus modBus, ModContainer container) {
+        SWRegistry.register(modBus);
+        SWNetwork.register(modBus);
     }
 }

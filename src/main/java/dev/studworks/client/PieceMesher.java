@@ -1,0 +1,156 @@
+package dev.studworks.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import dev.studworks.brick.Mould;
+import dev.studworks.brick.Piece;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
+
+/**
+ * The shapes of pieces as quads (DESIGN §4, §8): the body as a box, each stud a true round post of {@link #SIDES}
+ * sides with a flat top. Studs under another piece are left out (nobody sees them). Used for the chunk's mesh and for
+ * the placing ghost, through a {@link Sink}.
+ */
+public final class PieceMesher {
+    /** Sides of a stud: round at any distance a stud can be seen at (a stud is 4 pixels across at 4 studs a block). */
+    static final int SIDES = 12;
+    /**
+     * The play between pieces, drawn (LDU off each side and the top): real bricks stand a hair apart, and that hair is
+     * what shows one brick from the next. The shape for walking stays the full size.
+     */
+    static final float SEAM = 0.5f;
+    private static final float[] COS = new float[SIDES + 1], SIN = new float[SIDES + 1];
+
+    static {
+        for (int i = 0; i <= SIDES; i++) {
+            double a = Math.PI * 2 * i / SIDES;
+            COS[i] = (float) Math.cos(a);
+            SIN[i] = (float) Math.sin(a);
+        }
+    }
+
+    /** Where quads go: four corners in blocks (from the cell's lowest corner), facing out along {@code normal}. */
+    public interface Sink {
+        void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, Vector3f normal, Direction facing, int colour);
+    }
+
+    private PieceMesher() {}
+
+    /** Every piece in {@code pieces}, its studs left out where another of {@code pieces} sits on them. */
+    public static void mesh(List<Piece> pieces, Sink sink) {
+        List<AABB> bodies = new ArrayList<>(pieces.size());
+        for (Piece p : pieces) {
+            bodies.add(p.bodyBox());
+        }
+        for (Piece p : pieces) {
+            piece(p, bodies, sink);
+        }
+    }
+
+    /** One piece; {@code covers} are the bodies that may sit on its studs. */
+    public static void piece(Piece p, List<AABB> covers, Sink sink) {
+        Mould m = p.shape();
+        float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
+        Ctx c = new Ctx(p, sink);
+        // The body, a seam's width in from its neighbours.
+        c.box(-hw + SEAM, 0, -hd + SEAM, hw - SEAM, h - SEAM, hd - SEAM);
+        if (!m.studs()) {
+            return;
+        }
+        float r = Mould.STUD_DIAMETER / 2f, top = h + Mould.STUD_HEIGHT;
+        Vector3f probe = new Vector3f();
+        double s = 1.0 / p.lduPerBlock();
+        for (int i = 0; i < m.width(); i++) {
+            for (int j = 0; j < m.depth(); j++) {
+                float sx = -hw + Mould.STUD / 2f + i * Mould.STUD, sz = -hd + Mould.STUD / 2f + j * Mould.STUD;
+                p.toCell(sx, h + Mould.STUD_HEIGHT / 2f, sz, probe);
+                if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
+                    continue;
+                }
+                c.stud(sx, h - SEAM, top, sz, r);
+            }
+        }
+    }
+
+    private static boolean covered(List<AABB> covers, double x, double y, double z) {
+        for (AABB b : covers) {
+            if (x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && z > b.minZ && z < b.maxZ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One piece's frame: turns its own LDU into the cell's blocks. */
+    private static final class Ctx {
+        private final Piece p;
+        private final Sink sink;
+        private final Quaternionfc q;
+        private final float s;
+        private final int colour;
+        private final Vector3f a = new Vector3f(), b = new Vector3f(), c = new Vector3f(), d = new Vector3f(), n = new Vector3f();
+
+        Ctx(Piece p, Sink sink) {
+            this.p = p;
+            this.sink = sink;
+            this.q = p.rotation();
+            this.s = 1f / p.lduPerBlock();
+            this.colour = p.colour();
+        }
+
+        private void at(Vector3f out, float x, float y, float z) {
+            p.toCell(x, y, z, out).mul(s);
+        }
+
+        /** A quad given in the piece's frame, with its outward normal there; wound to face out. */
+        void quad(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3,
+                  float nx, float ny, float nz) {
+            // Wound counter-clockwise seen from outside: flip if the corners turn the other way.
+            float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, vx = x2 - x0, vy = y2 - y0, vz = z2 - z0;
+            float cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+            if (cx * nx + cy * ny + cz * nz < 0) {
+                float tx = x1, ty = y1, tz = z1;
+                x1 = x3;
+                y1 = y3;
+                z1 = z3;
+                x3 = tx;
+                y3 = ty;
+                z3 = tz;
+            }
+            at(a, x0, y0, z0);
+            at(b, x1, y1, z1);
+            at(c, x2, y2, z2);
+            at(d, x3, y3, z3);
+            n.set(nx, ny, nz);
+            q.transform(n).normalize();
+            sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colour);
+        }
+
+        void box(float x0, float y0, float z0, float x1, float y1, float z1) {
+            quad(x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0);
+            quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0);
+            quad(x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, 0, 0, -1);
+            quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1);
+            quad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0);
+            quad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0);
+        }
+
+        /** A round stud standing on y0, up to y1, centred at (x, z). */
+        void stud(float x, float y0, float y1, float z, float r) {
+            for (int k = 0; k < SIDES; k++) {
+                float ax = x + COS[k] * r, az = z + SIN[k] * r, bx = x + COS[k + 1] * r, bz = z + SIN[k + 1] * r;
+                float mx = (COS[k] + COS[k + 1]) / 2, mz = (SIN[k] + SIN[k + 1]) / 2;
+                quad(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az, mx, 0, mz);
+            }
+            // The top: a fan of quads, each the centre and three corners of the rim.
+            for (int k = 0; k < SIDES; k += 2) {
+                quad(x, y1, z, x + COS[k] * r, y1, z + SIN[k] * r, x + COS[k + 1] * r, y1, z + SIN[k + 1] * r,
+                        x + COS[k + 2] * r, y1, z + SIN[k + 2] * r, 0, 1, 0);
+            }
+        }
+    }
+}

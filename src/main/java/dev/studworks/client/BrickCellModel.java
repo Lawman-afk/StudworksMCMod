@@ -1,0 +1,127 @@
+package dev.studworks.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+import com.mojang.blaze3d.platform.Transparency;
+import com.mojang.serialization.MapCodec;
+
+import dev.studworks.Studworks;
+import dev.studworks.brick.BrickCellBlockEntity;
+import dev.studworks.brick.Piece;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ResolvableModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
+import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
+import org.joml.Vector3f;
+
+/**
+ * The brick cell's model (DESIGN §8): its pieces drawn into the chunk's mesh like any block, so thousands of pieces
+ * cost what blocks cost and shader packs see them as blocks. Each quad carries its piece's colour as its tint index
+ * (the palette is the block's tint list, StudworksClient), on the plain plastic texture.
+ */
+public final class BrickCellModel {
+    public static final Identifier TYPE = Identifier.fromNamespaceAndPath(Studworks.MODID, "brick_cell");
+    public static final Identifier PLASTIC = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
+
+    private BrickCellModel() {}
+
+    /** The blockstate file's {@code "type": "studworks:brick_cell"}. */
+    public record Unbaked() implements CustomUnbakedBlockStateModel {
+        public static final MapCodec<Unbaked> CODEC = MapCodec.unit(new Unbaked());
+
+        @Override
+        public MapCodec<? extends CustomUnbakedBlockStateModel> codec() {
+            return CODEC;
+        }
+
+        @Override
+        public void resolveDependencies(ResolvableModel.Resolver resolver) {
+        }
+
+        @Override
+        public BlockStateModel bake(ModelBaker baker) {
+            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()));
+        }
+    }
+
+    public record Baked(Material.Baked plastic) implements DynamicBlockStateModel {
+        @Override
+        public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
+            List<Piece> pieces = level.getModelData(pos).get(BrickCellBlockEntity.PIECES);
+            if (pieces == null || pieces.isEmpty()) {
+                return;
+            }
+            parts.add(new Part(bake(pieces, plastic), plastic));
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return plastic;
+        }
+
+        @Override
+        public int materialFlags() {
+            return 0;
+        }
+    }
+
+    /** The pieces as baked quads. */
+    static List<BakedQuad> bake(List<Piece> pieces, Material.Baked plastic) {
+        List<BakedQuad> out = new ArrayList<>();
+        QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
+        float u = (plastic.sprite().getU0() + plastic.sprite().getU1()) / 2, v = (plastic.sprite().getV0() + plastic.sprite().getV1()) / 2;
+        PieceMesher.mesh(pieces, (a, b, c, d, n, facing, colour) -> {
+            q.setSprite(plastic, Transparency.NONE);
+            q.setTintIndex(colour);
+            q.setDirection(facing);
+            q.setAmbientOcclusion(false);
+            vertex(q, a, u, v, n);
+            vertex(q, b, u, v, n);
+            vertex(q, c, u, v, n);
+            vertex(q, d, u, v, n);
+            out.add(q.bakeQuad());
+        });
+        return out;
+    }
+
+    private static void vertex(QuadBakingVertexConsumer q, Vector3f p, float u, float v, Vector3f n) {
+        q.addVertex(p.x, p.y, p.z).setColor(-1).setUv(u, v).setNormal(n.x, n.y, n.z);
+    }
+
+    /** A cell's quads: all of them unculled (pieces rarely fill a block face). */
+    record Part(List<BakedQuad> quads, Material.Baked plastic) implements BlockStateModelPart {
+        @Override
+        public List<BakedQuad> getQuads(@Nullable Direction direction) {
+            return direction == null ? quads : List.of();
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return false;
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return plastic;
+        }
+
+        @Override
+        public int materialFlags() {
+            return 0;
+        }
+    }
+}

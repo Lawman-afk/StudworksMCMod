@@ -1,0 +1,126 @@
+package dev.studworks.brick;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.phys.AABB;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
+
+/**
+ * One placed piece: a mould in a colour, where and how it sits (DESIGN §7: an exact position and turn, not a grid
+ * cell), and the build's scale.
+ *
+ * <ul>
+ * <li>Position: the middle of the piece's underside, in LDU from the lowest corner of the cell that owns it.</li>
+ * <li>Turn: a quaternion ({@code qx..qw}); placing by hand turns it in quarter turns about the vertical for now.</li>
+ * <li>Scale: studs to a block (4 by default; DESIGN §3), so one block is {@code 20 * scale} LDU.</li>
+ * </ul>
+ * The piece's own frame: x across its width, z across its depth, y up, origin in the middle of its underside.
+ */
+public record Piece(int mould, int colour, float x, float y, float z, float qx, float qy, float qz, float qw, int scale) {
+    public static final int DEFAULT_SCALE = 4;
+
+    public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("mould").forGetter(Piece::mould),
+            Codec.INT.fieldOf("colour").forGetter(Piece::colour),
+            Codec.FLOAT.fieldOf("x").forGetter(Piece::x),
+            Codec.FLOAT.fieldOf("y").forGetter(Piece::y),
+            Codec.FLOAT.fieldOf("z").forGetter(Piece::z),
+            Codec.FLOAT.optionalFieldOf("qx", 0f).forGetter(Piece::qx),
+            Codec.FLOAT.optionalFieldOf("qy", 0f).forGetter(Piece::qy),
+            Codec.FLOAT.optionalFieldOf("qz", 0f).forGetter(Piece::qz),
+            Codec.FLOAT.optionalFieldOf("qw", 1f).forGetter(Piece::qw),
+            Codec.INT.optionalFieldOf("scale", DEFAULT_SCALE).forGetter(Piece::scale)).apply(i, Piece::new));
+
+    public static final StreamCodec<ByteBuf, Piece> STREAM_CODEC = StreamCodec.of((buf, p) -> {
+        buf.writeShort(p.mould);
+        buf.writeShort(p.colour);
+        buf.writeFloat(p.x);
+        buf.writeFloat(p.y);
+        buf.writeFloat(p.z);
+        buf.writeFloat(p.qx);
+        buf.writeFloat(p.qy);
+        buf.writeFloat(p.qz);
+        buf.writeFloat(p.qw);
+        buf.writeByte(p.scale);
+    }, buf -> new Piece(buf.readShort(), buf.readShort(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+            buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte()));
+
+    /** A piece turned {@code turns} quarter turns about the vertical. */
+    public static Piece of(int mould, int colour, float x, float y, float z, int turns, int scale) {
+        Quaternionf q = new Quaternionf().rotationY((float) (Math.PI / 2 * Math.floorMod(turns, 4)));
+        return new Piece(mould, colour, x, y, z, q.x, q.y, q.z, q.w, scale);
+    }
+
+    public Mould shape() {
+        return Moulds.get(mould);
+    }
+
+    public Quaternionfc rotation() {
+        return new Quaternionf(qx, qy, qz, qw);
+    }
+
+    /** LDU in one block at this piece's scale. */
+    public int lduPerBlock() {
+        return Mould.STUD * scale;
+    }
+
+    /** The same piece moved by (dx, dy, dz) LDU (to another owning cell, say). */
+    public Piece moved(float dx, float dy, float dz) {
+        return new Piece(mould, colour, x + dx, y + dy, z + dz, qx, qy, qz, qw, scale);
+    }
+
+    /** A point of the piece's own frame (LDU) in its cell's frame (LDU). */
+    public Vector3f toCell(float lx, float ly, float lz, Vector3f out) {
+        out.set(lx, ly, lz);
+        rotation().transform(out);
+        return out.add(x, y, z);
+    }
+
+    /**
+     * The box around the piece's body (studs left out), in blocks from its cell's lowest corner. Exact for quarter
+     * turns; around a turned piece it is the box around its corners.
+     */
+    public AABB bodyBox() {
+        Mould m = shape();
+        float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
+        return box(-hw, 0, -hd, hw, m.height(), hd);
+    }
+
+    /** As {@link #bodyBox()}, studs included. */
+    public AABB fullBox() {
+        Mould m = shape();
+        float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
+        return box(-hw, 0, -hd, hw, m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0), hd);
+    }
+
+    private AABB box(float x0, float y0, float z0, float x1, float y1, float z1) {
+        Quaternionfc q = rotation();
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        Vector3f v = new Vector3f();
+        for (int c = 0; c < 8; c++) {
+            v.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1);
+            q.transform(v);
+            minX = Math.min(minX, v.x);
+            minY = Math.min(minY, v.y);
+            minZ = Math.min(minZ, v.z);
+            maxX = Math.max(maxX, v.x);
+            maxY = Math.max(maxY, v.y);
+            maxZ = Math.max(maxZ, v.z);
+        }
+        double s = 1.0 / lduPerBlock();
+        return new AABB((x + snap(minX)) * s, (y + snap(minY)) * s, (z + snap(minZ)) * s,
+                (x + snap(maxX)) * s, (y + snap(maxY)) * s, (z + snap(maxZ)) * s);
+    }
+
+    /** Rounds away float noise from turning (a quarter turn leaves 1e-6 crumbs). */
+    private static float snap(float v) {
+        float r = Math.round(v * 64f) / 64f;
+        return Math.abs(r - v) < 1e-3f ? r : v;
+    }
+}
