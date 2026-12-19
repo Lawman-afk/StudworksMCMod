@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IPI",
+    "LFL",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:piston",
+    "L": "#studworks:plastic",
+    "F": "minecraft:furnace"
+  },
+  "result": {
+    "id": "studworks:brick_press",
+    "count": 1
+  }
+}

@@ -1,6 +1,6 @@
 # Studworks — Progress
 
-Last updated: 2026-12-20 (step 2 first pass)
+Last updated: 2026-12-20 (step 3 first pass)
 
 | Part | State |
 |---|---|
@@ -9,7 +9,7 @@ Last updated: 2026-12-20 (step 2 first pass)
 | Project (26.3 main) | set up from Automated Chiseling's build; empty mod builds and deploys to Studwork26.3 |
 | §13 step 1: brick cells, first moulds, snap placing, chunk-mesh drawing, collision | first pass done (2026-12-20): 33 moulds, 10 colours, placing/taking/turning by hand with a ghost, seams, walking on pieces; Lab 9/9 checks; 5,000 pieces cost no measurable frame time. Done since: no gaps (the user's look), the game's outline hidden on cells, studs under other cells' pieces hidden, a destroyed cell drops every piece in it (Lab 10/10). Still to do: click sounds |
 | §13 step 2: LDraw import, Instruction Book, steps, ghost, callout | first pass done (2026-12-20): LDraw .ldr/.mpd and Studio .io read, sub-models, the book (import, base, steps, ghosts, callout, snapping), 64 colours with transparent ones; Lab 19/19. Not yet tried: real OMR/Studio files (the user's), the Bin handing out pieces (step 3) |
-| §13 step 3: Brick Press, Plastic, palette, Brick Bin | — |
+| §13 step 3: Brick Press, Plastic, palette, Brick Bin | first pass done (2026-12-20): Plastic (dried kelp, other mods' via tag), dye mixes per colour, batch costs by size, the Press (screen, x10/shift-max, hoppers), the Bin (stock by count, takes pieces/plastic/dyes, creative takes anything, gives a step's pieces making batches; G key within 16 blocks), first-pass textures; Lab 27/27. Art pass after the user's look |
 | §13 step 4: off-grid connectors | — |
 | §13 step 5: catalogue, compat checks, ports, Lab world | — |
 | Scales, miniatures, player shrinking (DESIGN §3) | — |

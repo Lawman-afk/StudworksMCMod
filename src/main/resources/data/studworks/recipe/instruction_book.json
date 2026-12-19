@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:book",
+    "#studworks:plastic"
+  ],
+  "result": {
+    "id": "studworks:instruction_book",
+    "count": 1
+  }
+}

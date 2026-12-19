@@ -55,6 +55,9 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class BookClient {
     public static final KeyMapping NEXT = new KeyMapping("key.studworks.next_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
             InputConstants.KEY_RBRACKET, Placing.CATEGORY);
+    /** Asks the nearest Brick Bin for the step's pieces. */
+    public static final KeyMapping GET = new KeyMapping("key.studworks.get_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_G, Placing.CATEGORY);
     public static final KeyMapping PREVIOUS = new KeyMapping("key.studworks.previous_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
             InputConstants.KEY_LBRACKET, Placing.CATEGORY);
 
@@ -75,6 +78,7 @@ public final class BookClient {
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.register(NEXT);
             e.register(PREVIOUS);
+            e.register(GET);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR,
                 Identifier.fromNamespaceAndPath(Studworks.MODID, "callout"), BookClient::callout));
@@ -129,6 +133,11 @@ public final class BookClient {
         }
         while (PREVIOUS.consumeClick()) {
             step(mc, slot, -1);
+        }
+        while (GET.consumeClick()) {
+            if (slot >= 0) {
+                ClientPacketDistributor.sendToServer(new BookNetwork.GetStep());
+            }
         }
         // R turns a model whose base is still to be placed (a held piece takes R otherwise).
         if (heldBook(mc) != null && !InstructionBook.data(mc.player.getItemInHand(heldBook(mc))).base().isPresent()) {

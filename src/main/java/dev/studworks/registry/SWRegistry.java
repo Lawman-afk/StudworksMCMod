@@ -33,6 +33,28 @@ public final class SWRegistry {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Studworks.MODID);
     public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Studworks.MODID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Studworks.MODID);
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Studworks.MODID);
+
+    /** Plastic, the pieces' one material (DESIGN §9). */
+    public static final DeferredItem<net.minecraft.world.item.Item> PLASTIC = ITEMS.registerSimpleItem("plastic");
+
+    public static final DeferredBlock<dev.studworks.make.MakerBlock> PRESS = BLOCKS.registerBlock("brick_press",
+            p -> new dev.studworks.make.MakerBlock(p, dev.studworks.make.BrickPressBlockEntity::new),
+            p -> p.mapColor(MapColor.METAL).strength(3.5f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.METAL));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> PRESS_ITEM = ITEMS.registerSimpleBlockItem(PRESS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickPressBlockEntity>> PRESS_ENTITY =
+            BLOCK_ENTITIES.register("brick_press", () -> new BlockEntityType<>(dev.studworks.make.BrickPressBlockEntity::new, PRESS.get()));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickPressMenu>> PRESS_MENU =
+            MENUS.register("brick_press", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickPressMenu::client));
+
+    public static final DeferredBlock<dev.studworks.make.MakerBlock> BIN = BLOCKS.registerBlock("brick_bin",
+            p -> new dev.studworks.make.MakerBlock(p, dev.studworks.make.BrickBinBlockEntity::new),
+            p -> p.mapColor(MapColor.COLOR_YELLOW).strength(2.0f, 6.0f).sound(SoundType.WOOD));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BIN_ITEM = ITEMS.registerSimpleBlockItem(BIN);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickBinBlockEntity>> BIN_ENTITY =
+            BLOCK_ENTITIES.register("brick_bin", () -> new BlockEntityType<>(dev.studworks.make.BrickBinBlockEntity::new, BIN.get()));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickBinMenu>> BIN_MENU =
+            MENUS.register("brick_bin", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickBinMenu::client));
 
     public static final DeferredBlock<BrickCellBlock> CELL = BLOCKS.registerBlock("brick_cell", BrickCellBlock::new,
             p -> p.mapColor(MapColor.NONE).strength(0.2f).sound(SoundType.STONE).noOcclusion().dynamicShape().noLootTable()
@@ -66,6 +88,9 @@ public final class SWRegistry {
             .icon(() -> PieceItem.stack(Moulds.byPart("3001"), 2, 1))
             .displayItems((params, out) -> {
                 out.accept(INSTRUCTION_BOOK.get());
+                out.accept(PRESS_ITEM.get());
+                out.accept(BIN_ITEM.get());
+                out.accept(PLASTIC.get());
                 for (int m = 0; m < Moulds.ALL.size(); m++) {
                     for (int c = 0; c < Palette.ALL.size(); c++) {
                         out.accept(PieceItem.stack(m, c, 1));
@@ -82,5 +107,12 @@ public final class SWRegistry {
         BLOCK_ENTITIES.register(modBus);
         COMPONENTS.register(modBus);
         TABS.register(modBus);
+        MENUS.register(modBus);
+        modBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, PRESS_ENTITY.get(),
+                    dev.studworks.make.BrickPressBlockEntity::itemsFor);
+            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, BIN_ENTITY.get(),
+                    dev.studworks.make.BrickBinBlockEntity::itemsFor);
+        });
     }
 }

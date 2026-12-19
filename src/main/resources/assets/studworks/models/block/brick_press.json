@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "studworks:block/brick_press_front",
+    "side": "studworks:block/brick_press_side",
+    "top": "studworks:block/brick_press_top",
+    "bottom": "studworks:block/brick_press_bottom"
+  }
+}

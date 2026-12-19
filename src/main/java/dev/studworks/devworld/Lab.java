@@ -84,6 +84,9 @@ public final class Lab {
     private static BrickWorld.Placed snappedPlate;
     private static final int BOOK_SLOT = 1;
     private static boolean unfinishedBeforeFill;
+    /** The Brick Press and Brick Bin corner (x -18..-14, z 4..8), and what their checks found. */
+    private static BlockPos pressPos, binPos;
+    private static String binResult = "not run";
 
     private Lab() {}
 
@@ -177,6 +180,21 @@ public final class Lab {
         }
         Studworks.LOGGER.info("Lab checks: {} of {} passed{}", checks.stream().filter(c -> c.startsWith("PASS")).count(), checks.size(),
                 ok ? "" : " (SOME FAILED)");
+    }
+
+    private static net.minecraft.world.item.Item dyeItem(String colour) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(colour + "_dye"));
+    }
+
+    private static void openMenu(Minecraft mc, BlockPos pos) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            p.closeContainer();
+            if (server.overworld().getBlockEntity(pos) instanceof net.minecraft.world.MenuProvider menu) {
+                p.openMenu(menu, pos);
+            }
+        });
     }
 
     /** Places a piece with its underside's middle at (x, y, z) in LDU from the world origin. */
@@ -295,6 +313,7 @@ public final class Lab {
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         player.getInventory().setItem(BOOK_SLOT, new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
         sign(level, -12, ground, 4, "Instruction Book:", "right-click it to", "import test_car", "then place its base");
+        pressBinCorner(level, player);
 
         double eyeY = ground + 1.62;
         views = List.of(
@@ -316,6 +335,7 @@ public final class Lab {
                         new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0))),
                 new View("book_step1", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> holdPiece(mc, Moulds.byPart("3020"), 7)),
                 new View("book_snap", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> snappedPlate = Placing.placeNow(mc)),
+                new View("bin_step", new Vec3(-17, ground + 1.8, 3.6), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> binStep(mc.getSingleplayerServer().overworld()))),
                 new View("book_next", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> {
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 1));
                     holdPiece(mc, Moulds.byPart("3001"), 2);
@@ -332,6 +352,10 @@ public final class Lab {
                     server.execute(() -> parsed.steps().get(3).stream().filter(q -> !q.known()).forEach(q ->
                             BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(q, bookBase, 0))));   // a 1x1 brick where the slope goes
                 }),
+                new View("press_screen", new Vec3(-16, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, pressPos)),
+                new View("bin_screen", new Vec3(-18, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, binPos)),
+                new View("makers", new Vec3(-17, ground + 1.8, 3.4), 0f, 25f, mc -> mc.getSingleplayerServer().execute(() ->
+                        mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().closeContainer())),
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)));
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
     }
@@ -413,6 +437,83 @@ public final class Lab {
             check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0),
                     "a 1x1 brick on the stand-in's spot fills it, and the model is finished");
         }
+    }
+
+    /** The Brick Press and Brick Bin, stocked, with signs; checks making in survival. */
+    private static void pressBinCorner(ServerLevel level, ServerPlayer player) {
+        pressPos = new BlockPos(-16, ground, 6);
+        binPos = new BlockPos(-18, ground, 6);
+        level.setBlock(pressPos, SWRegistry.PRESS.get().defaultBlockState(), 3);
+        level.setBlock(binPos, SWRegistry.BIN.get().defaultBlockState(), 3);
+        sign(level, -16, ground, 4, "Brick Press:", "Plastic + dyes in,", "pick a mould and", "colour, make 10");
+        sign(level, -18, ground, 4, "Brick Bin: pieces", "and materials in;", "G or its button", "gives a step's");
+        var press = (dev.studworks.make.BrickPressBlockEntity) level.getBlockEntity(pressPos);
+        var plastic = new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 5);
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.PLASTIC_SLOT, plastic);
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.DYE_SLOT, new net.minecraft.world.item.ItemStack(dyeItem("red"), 2));
+        check(press.materials().plastic() == 5 && press.materials().dye(net.minecraft.world.item.DyeColor.RED) == 8
+                        && press.inventory().getItem(0).isEmpty() && press.inventory().getItem(1).isEmpty(),
+                "the press took in 5 plastic and 2 red dye as 5 plastic and 8 red dye units");
+        check(dev.studworks.make.Making.mix(2).equals(List.of(net.minecraft.world.item.DyeColor.RED)), "red is made with red dye: " + dev.studworks.make.Making.mix(2));
+        player.getAbilities().instabuild = false;                // making in survival costs materials
+        try {
+            var menu = new dev.studworks.make.BrickPressMenu(0, player.getInventory(), press, new net.minecraft.world.inventory.SimpleContainerData(
+                    dev.studworks.make.BrickPressBlockEntity.DATA_COUNT));
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_COLOUR + 2);
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MOULD + Moulds.byPart("3001"));
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MAKE);
+            var out = press.inventory().getItem(dev.studworks.make.BrickPressBlockEntity.OUTPUT);
+            check(out.getCount() == 10 && out.getItem() instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(out) == 2
+                            && press.materials().plastic() == 4 && press.materials().dye(net.minecraft.world.item.DyeColor.RED) == 7,
+                    "making a batch gave 10 red 2x4 bricks for 1 plastic and 1 red dye unit (" + out + ")");
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MOULD + Moulds.byPart("91405"));
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MAKE);
+            check(press.inventory().getItem(dev.studworks.make.BrickPressBlockEntity.OUTPUT).getCount() == 10 && press.materials().plastic() == 4,
+                    "a 16x16 plate (11 plastic a batch) isn't made from 4 plastic, and the output keeps its bricks");
+        } finally {
+            player.getAbilities().instabuild = true;
+        }
+        // Stock the press and the bin for the user to try.
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.PLASTIC_SLOT, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));
+        var bin = (dev.studworks.make.BrickBinBlockEntity) level.getBlockEntity(binPos);
+        bin.inventory().setItem(0, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));
+        for (var dye : List.of(dyeItem("red"), dyeItem("white"), dyeItem("yellow"),
+                dyeItem("gray"), dyeItem("black"), dyeItem("blue"))) {
+            press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.DYE_SLOT, new net.minecraft.world.item.ItemStack(dye, 16));
+            bin.inventory().setItem(0, new net.minecraft.world.item.ItemStack(dye, 16));
+        }
+    }
+
+    /** The bin hands a survival player step 2's red 2x4, making a batch of 10 from its materials (9 kept). */
+    private static void binStep(ServerLevel level) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        var bin = (dev.studworks.make.BrickBinBlockEntity) level.getBlockEntity(binPos);
+        var mainBook = player.getInventory().getItem(BOOK_SLOT);
+        var d = dev.studworks.instructions.InstructionBook.data(mainBook);
+        var other = new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get());
+        other.set(SWRegistry.BOOK.get(), new dev.studworks.instructions.BookData(d.set(), d.name(), 1, java.util.Optional.of(new BlockPos(-10, ground, 12)), 0));
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, other);
+        int redBefore = bin.stock().getOrDefault(dev.studworks.make.BrickBinBlockEntity.key(Moulds.byPart("3001"), 2), 0);
+        int plasticBefore = bin.materials().plastic();
+        player.getAbilities().instabuild = false;
+        try {
+            dev.studworks.make.BrickBinBlockEntity.giveStep(player, dev.studworks.make.BrickBinBlockEntity.near(player));
+        } finally {
+            player.getAbilities().instabuild = true;
+        }
+        int got = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            var st = player.getInventory().getItem(i);
+            if (st.getItem() instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(st) == 2) {
+                got += st.getCount();
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+        int redAfter = bin.stock().getOrDefault(dev.studworks.make.BrickBinBlockEntity.key(Moulds.byPart("3001"), 2), 0);
+        binResult = "got " + got + ", bin red 2x4 " + redBefore + " -> " + redAfter + ", plastic " + plasticBefore + " -> " + bin.materials().plastic();
+        check(got == 1 && redAfter == redBefore + 9 && bin.materials().plastic() == plasticBefore - 1,
+                "the bin made a batch for step 2's red 2x4, gave one and kept nine (" + binResult + ")");
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
     }
 
     /** Puts a piece of a colour in the player's main hand. */

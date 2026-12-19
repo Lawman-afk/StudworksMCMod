@@ -368,6 +368,25 @@ by the port tools. Every feature goes to every version.
 - Checked in the Lab with `tools/test_car.mpd` (a plate, a brick, a two-step roof sub-model with a turned 1x2, a
   transparent tile and a slope the mod lacks): 19 of 19 checks.
 
+## As built: §13 step 3, first pass (2026-12-20, 26.3)
+- **Plastic** (`studworks:plastic`): smelted (or smoked, faster) from Dried Kelp; the tag `studworks:plastic` also takes
+  Industrial Foregoing's plastic, Mekanism's HDPE pellets, PneumaticCraft's plastic and `#c:plastics`.
+- **Costs** (`make/Making`): a batch is 10 pieces; Plastic 1 a batch up to a 2x4 brick's size (24 stud-plates), more
+  by size (a 16x16 plate: 11). Each palette colour's dye mix (1 to 3 vanilla dyes) is worked out once as the mix whose
+  average colour is nearest; a batch takes one unit of each dye in its mix; a dye item is 4 units.
+- **Materials** are taken in at once as amounts (`make/Materials`), so hoppers feed without end (10,000 each at most);
+  breaking the block drops them back (whole dyes).
+- **The Brick Press** (`make/BrickPress*`, `client/BrickPressScreen`): Plastic and dye slots, a 64-swatch palette, a
+  searchable mould grid in the chosen colour, the output; "x10" makes a batch (shift: as many as the output holds);
+  the cost shows under the choice; hoppers/pipes in (Plastic, dyes) and out (pieces). Creative makes free.
+- **The Brick Bin** (`make/BrickBin*`, `client/BrickBinScreen`): one slot takes in pieces (by count), Plastic and dyes;
+  a searchable grid sorted by piece or colour (click a stack, right-click one); creative shows every piece, endless.
+  "Get this step's pieces" (and the G key within 16 blocks of a bin) gives the active book's step's pieces less what the
+  player carries, from the stock, making missing ones in batches (leftovers kept) and saying what's short. A creative
+  player gets them with no bin near.
+- Recipes: the Press (iron, a piston, plastic, a furnace), the Bin (plastic round a chest), the Instruction Book
+  (a book and plastic). Textures first pass (tools/blocks_art.py), GUI textures (tools/gui.py).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -377,6 +396,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | Creative pulls freely from the bin; survival feeds it materials, and it makes the needed batches itself | "give creative players the ability to just pull the bricks out ... the brick bin will automatically craft the needed batches" |
 | 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
 | 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
+| 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |
 | 2026-12-20 | §13 step 2 first pass: LDraw/Studio import, the Instruction Book, step ghosts, callout, snapping | "Please continue develpment" |

@@ -41,6 +41,10 @@ public class StudworksClient {
         modBus.addListener((RegisterColorHandlersEvent.ItemTintSources e) ->
                 e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece_colour"), PieceColour.CODEC));
         Placing.register(modBus);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) -> {
+            e.register(SWRegistry.PRESS_MENU.get(), BrickPressScreen::new);
+            e.register(SWRegistry.BIN_MENU.get(), BrickBinScreen::new);
+        });
         BookClient.register(modBus);
     }
 

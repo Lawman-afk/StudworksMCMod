@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "L L",
+    "LCL",
+    "LLL"
+  ],
+  "key": {
+    "L": "#studworks:plastic",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "studworks:brick_bin",
+    "count": 1
+  }
+}

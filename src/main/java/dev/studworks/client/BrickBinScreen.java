@@ -1,0 +1,217 @@
+package dev.studworks.client;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+import org.jspecify.annotations.Nullable;
+
+import dev.studworks.Studworks;
+import dev.studworks.brick.Moulds;
+import dev.studworks.brick.Palette;
+import dev.studworks.brick.PieceItem;
+import dev.studworks.make.BrickBinBlockEntity;
+import dev.studworks.make.BrickBinMenu;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+
+/**
+ * The Brick Bin's screen (DESIGN §10): its pieces by count, searchable by part number, name or colour, sorted by
+ * piece or by colour; click takes a stack, right-click one. A creative player sees every piece, endless. The button
+ * hands out the Instruction Book's current step.
+ */
+public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
+    static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_bin.png");
+    // Layout (mirrored from tools/gui.py).
+    private static final int W = 176, H = 234;
+    private static final int SEARCH_X = 7, SEARCH_Y = 38, SEARCH_W = 140, SEARCH_H = 12;
+    private static final int GRID_X = 7, GRID_Y = 54, COLS = 8, ROWS = 4;
+    private static final int SCROLL_X = 153, SCROLL_Y = 54, SCROLL_H = 72;
+
+    private record Entry(int mould, int colour, int count) {}
+
+    private static boolean byColour;
+    private @Nullable EditBox search;
+    private String query = "";
+    private int scroll;
+    private List<Entry> shown = List.of();
+
+    public BrickBinScreen(BrickBinMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, W, H);
+        this.titleLabelX = 8;
+        this.titleLabelY = 6;
+    }
+
+    private boolean creative() {
+        return minecraft != null && minecraft.player != null && minecraft.player.getAbilities().instabuild;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        search = new EditBox(font, leftPos + SEARCH_X + 2, topPos + SEARCH_Y + 2, SEARCH_W - 4, SEARCH_H - 2, Component.translatable("studworks.screen.search"));
+        search.setBordered(false);
+        search.setMaxLength(40);
+        search.setTextColor(ScreenBits.TEXT_LIGHT);
+        search.setHint(Component.translatable("studworks.screen.search_pieces").withColor(ScreenBits.TEXT_HINT));
+        search.setValue(query);
+        search.setResponder(s -> {
+            query = s;
+            scroll = 0;
+        });
+        addRenderableWidget(search);
+        addRenderableWidget(Button.builder(Component.literal(byColour ? "C" : "P"), b -> {
+            byColour = !byColour;
+            b.setMessage(Component.literal(byColour ? "C" : "P"));
+        }).bounds(leftPos + 151, topPos + 36, 18, 15).tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.translatable("studworks.bin.sort"))).build());
+        addRenderableWidget(Button.builder(Component.translatable("studworks.bin.get_step"), b -> button(BrickBinMenu.BUTTON_STEP))
+                .bounds(leftPos + 7, topPos + 130, 162, 14).build());
+    }
+
+    private void button(int id) {
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
+    }
+
+    private void layout() {
+        List<Entry> out = new ArrayList<>();
+        if (creative()) {
+            for (int m = 0; m < Moulds.ALL.size(); m++) {
+                for (int c = 0; c < Palette.ALL.size(); c++) {
+                    if (ScreenBits.matches(m, c, query)) {
+                        out.add(new Entry(m, c, -1));
+                    }
+                }
+            }
+        } else {
+            for (Map.Entry<Integer, Integer> e : menu.bin().stock().entrySet()) {
+                int m = e.getKey() >> 8, c = e.getKey() & 0xFF;
+                if (ScreenBits.matches(m, c, query)) {
+                    out.add(new Entry(m, c, e.getValue()));
+                }
+            }
+        }
+        out.sort(byColour ? Comparator.comparingInt(Entry::colour).thenComparingInt(Entry::mould)
+                : Comparator.comparingInt(Entry::mould).thenComparingInt(Entry::colour));
+        shown = out;
+    }
+
+    private int maxScroll() {
+        return Math.max(0, (shown.size() + COLS - 1) / COLS - ROWS);
+    }
+
+    private int pieces() {
+        int n = 0;
+        for (int v : menu.bin().stock().values()) {
+            n += v;
+        }
+        return n;
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractBackground(g, mouseX, mouseY, partial);
+        layout();
+        scroll = Math.min(scroll, maxScroll());
+        int x = leftPos, y = topPos;
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, 0, W, H, 256, 256);
+        for (int i = 0; i < COLS * ROWS; i++) {
+            int index = scroll * COLS + i;
+            if (index >= shown.size()) {
+                break;
+            }
+            Entry e = shown.get(index);
+            int tx = x + GRID_X + 1 + (i % COLS) * 18, ty = y + GRID_Y + 1 + (i / COLS) * 18;
+            ScreenBits.tile(g, tx, ty, ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18), false);
+            g.fakeItem(PieceItem.stack(e.mould(), e.colour(), 1), tx + 1, ty + 1);
+        }
+        if (shown.isEmpty()) {
+            for (var line : font.split(Component.translatable(query.isBlank() ? "studworks.bin.empty" : "studworks.screen.no_match"), COLS * 18 - 8)) {
+                g.text(font, line, x + GRID_X + 4, y + GRID_Y + 6, ScreenBits.TEXT_HINT, false);
+                y += 10;
+            }
+            y = topPos;
+        }
+        ScreenBits.scroller(g, x + SCROLL_X - 1, y + SCROLL_Y + 1, SCROLL_H, scroll, maxScroll());
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, title, titleLabelX, titleLabelY, ScreenBits.TEXT, false);
+        Component kept = creative() ? Component.translatable("studworks.bin.creative")
+                : Component.translatable("studworks.bin.kept", pieces(), menu.plastic());
+        g.text(font, kept, 28, 21, ScreenBits.TEXT, false);
+        // The counts over the tiles (in front of the items).
+        for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
+            Entry e = shown.get(scroll * COLS + i);
+            if (e.count() < 0) {
+                continue;                                       // (creative: endless, no count)
+            }
+            String n = ScreenBits.count(e.count());
+            int tx = GRID_X + 1 + (i % COLS) * 18, ty = GRID_Y + 1 + (i / COLS) * 18;
+            g.text(font, n, tx + 18 - font.width(n), ty + 10, 0xFFFFFFFF, true);
+        }
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractRenderState(g, mouseX, mouseY, partial);
+        for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
+            int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
+            if (ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18)) {
+                Entry e = shown.get(scroll * COLS + i);
+                g.setTooltipForNextFrame(font, List.of(PieceItem.stack(e.mould(), e.colour(), 1).getHoverName(),
+                        Component.translatable("studworks.screen.part", Moulds.get(e.mould()).part()).withColor(ScreenBits.TEXT_HINT),
+                        Component.translatable("studworks.bin.take_hint").withColor(ScreenBits.TEXT_HINT)), java.util.Optional.empty(), mouseX, mouseY);
+            }
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
+            int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
+            if (ScreenBits.in(event.x(), event.y(), tx, ty, 18, 18)) {
+                Entry e = shown.get(scroll * COLS + i);
+                int mode = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0;
+                button(BrickBinMenu.TAKE + (mode << 16) + (e.mould() << 8) + e.colour());
+                ScreenBits.click();
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (ScreenBits.in(x, y, leftPos + GRID_X, topPos + GRID_Y, COLS * 18 + 14, ROWS * 18 + 2)) {
+            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
+            return true;
+        }
+        return super.mouseScrolled(x, y, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (search != null && search.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+            return search.keyPressed(event) || true;
+        }
+        return super.keyPressed(event);
+    }
+
+    /** (the reach the step button works within, for its tooltip) */
+    static double reach() {
+        return BrickBinBlockEntity.REACH;
+    }
+}

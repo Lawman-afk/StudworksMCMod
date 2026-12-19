@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "studworks:block/brick_press"
+    },
+    "facing=east": {
+      "model": "studworks:block/brick_press",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "studworks:block/brick_press",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "studworks:block/brick_press",
+      "y": 270
+    }
+  }
+}

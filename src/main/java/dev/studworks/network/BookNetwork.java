@@ -60,6 +60,11 @@ public final class BookNetwork {
         registrar.playToServer(SetBase.TYPE, SetBase.CODEC, SetBase::handle);
         registrar.playToServer(SetStep.TYPE, SetStep.CODEC, SetStep::handle);
         registrar.playToServer(Need.TYPE, Need.CODEC, Need::handle);
+        registrar.playToServer(GetStep.TYPE, GetStep.CODEC, (p, c) -> {
+            if (c.player() instanceof ServerPlayer player) {
+                dev.studworks.make.BrickBinBlockEntity.giveStep(player, dev.studworks.make.BrickBinBlockEntity.near(player));
+            }
+        });
         registrar.playToClient(Part.TYPE, Part.CODEC, (p, c) -> onPart.accept(p));
     }
 
@@ -216,6 +221,17 @@ public final class BookNetwork {
             if (set != null) {
                 book.set(SWRegistry.BOOK.get(), d.withStep(Math.clamp(p.step, 0, set.steps().size() - 1)));
             }
+        }
+    }
+
+    /** A player asks the nearest Brick Bin for their book's step's pieces (the key, G). */
+    public record GetStep() implements CustomPacketPayload {
+        public static final Type<GetStep> TYPE = payloadType("get_step");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GetStep> CODEC = StreamCodec.unit(new GetStep());
+
+        @Override
+        public Type<GetStep> type() {
+            return TYPE;
         }
     }
 
