@@ -39,13 +39,24 @@ public final class Model {
         return new BrickWorld.Placed(cell, piece);
     }
 
-    /** Whether a piece of the same mould already stands exactly where a planned piece goes (any colour). */
+    /**
+     * Whether a piece of the same mould already stands exactly where a planned piece goes (any colour). A part the mod
+     * lacks counts as built once any piece fills its stand-in's place (the player's own substitute).
+     */
     public static boolean built(BlockGetter level, Planned p, BlockPos base, int turns) {
-        if (!p.known()) {
-            return false;
-        }
         BrickWorld.Placed want = place(p, base, turns);
         AABB box = want.box();
+        if (!p.known()) {
+            AABB inside = box.deflate(1e-3);
+            for (BlockPos pos : BrickWorld.cells(box)) {
+                for (BrickWorld.Placed have : BrickWorld.piecesIn(level, pos)) {
+                    if (have.box().intersects(inside)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
         for (BlockPos pos : BrickWorld.cells(box)) {
             for (BrickWorld.Placed have : BrickWorld.piecesIn(level, pos)) {
                 if (have.piece().mould() == p.mould() && same(have.box(), box)) {
@@ -61,6 +72,16 @@ public final class Model {
         double e = 1e-3;
         return Math.abs(a.minX - b.minX) < e && Math.abs(a.minY - b.minY) < e && Math.abs(a.minZ - b.minZ) < e
                 && Math.abs(a.maxX - b.maxX) < e && Math.abs(a.maxY - b.maxY) < e && Math.abs(a.maxZ - b.maxZ) < e;
+    }
+
+    /** Whether the whole model stands: every step's pieces built (stand-ins filled). */
+    public static boolean finished(BlockGetter level, Instructions set, BlockPos base, int turns) {
+        for (int s = set.steps().size() - 1; s >= 0; s--) {     // (the last steps are the likeliest to be unbuilt)
+            if (!left(level, set, s, base, turns).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The step's pieces not built yet. */

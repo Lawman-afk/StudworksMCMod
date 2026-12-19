@@ -83,6 +83,7 @@ public final class Lab {
     private static BlockPos bookBase;
     private static BrickWorld.Placed snappedPlate;
     private static final int BOOK_SLOT = 1;
+    private static boolean unfinishedBeforeFill;
 
     private Lab() {}
 
@@ -321,6 +322,16 @@ public final class Lab {
                 }),
                 new View("book_step2", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> buildRest(mc)),
                 new View("book_built", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> hold(mc, -1)),
+                new View("book_last", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> {
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    server.execute(() -> unfinishedBeforeFill = !dev.studworks.instructions.Model.finished(server.overworld(), parsed, bookBase, 0));
+                }),
+                new View("book_finished", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> {
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    server.execute(() -> parsed.steps().get(3).stream().filter(q -> !q.known()).forEach(q ->
+                            BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(q, bookBase, 0))));   // a 1x1 brick where the slope goes
+                }),
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)));
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
     }
@@ -376,7 +387,7 @@ public final class Lab {
         var data = dev.studworks.instructions.InstructionBook.data(book);
         check(data.hasSet() && dev.studworks.instructions.Library.of(level.getServer()).get(data.set()) != null,
                 "the server kept the set and the book names it (" + data.name() + ")");
-        check(data.base().equals(java.util.Optional.of(bookBase)) && data.step() == 1, "the book's base is placed and it is on step 2 (" + data + ")");
+        check(data.base().equals(java.util.Optional.of(bookBase)) && data.step() == 3, "the book's base is placed and it was stepped to its last step (" + data + ")");
         check(snappedPlate != null && dev.studworks.instructions.Model.built(level, plate, bookBase, 0),
                 "aiming near step 1's ghost with the plate in hand put it exactly in its place (" + snappedPlate + ")");
         int built = 0, known = 0;
@@ -398,6 +409,9 @@ public final class Lab {
             boolean onRoof = Math.abs(stand.minY - (ground + 56 / 80.0)) < 1e-3;
             check(onStud && onRoof,
                     "the missing slope's stand-in stands on the roof, on a stud (" + stand + ")");
+            check(unfinishedBeforeFill, "with the stand-in empty the model isn't finished");
+            check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0),
+                    "a 1x1 brick on the stand-in's spot fills it, and the model is finished");
         }
     }
 

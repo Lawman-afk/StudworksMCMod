@@ -61,6 +61,8 @@ public final class BookClient {
     private static final Map<String, Instructions> sets = new HashMap<>();
     private static final Map<String, byte[][]> arriving = new HashMap<>();
     private static final Set<String> asked = new HashSet<>();
+    /** The finished model the chat was last told about (set and base), so it is told once. */
+    private static String finishedShown = "";
     /** Quarter turns of a model whose base is being chosen. */
     private static int turns;
 
@@ -309,6 +311,15 @@ public final class BookClient {
             return;
         }
         List<Planned> left = Model.left(mc.level, set, d.step(), d.base().get(), d.turns());
+        if (left.isEmpty() && d.step() + 1 >= set.steps().size()) {
+            // The last step built: the model is finished, and the book's panel and ghosts go away (after the user's look).
+            String done = d.set() + "@" + d.base().get().asLong();
+            if (!done.equals(finishedShown)) {
+                finishedShown = done;
+                mc.player.sendSystemMessage(Component.translatable("studworks.book.finished", d.name()));
+            }
+            return;
+        }
         Map<String, Integer> counts = new LinkedHashMap<>();
         Map<String, Planned> first = new HashMap<>();
         for (Planned p : left) {
@@ -321,9 +332,8 @@ public final class BookClient {
         g.fill(4, 4, 4 + w, 4 + h, 0xB0101418);
         g.outline(4, 4, w, h, 0xFFE03030);
         g.text(mc.font, Component.translatable("studworks.book.step", d.name(), d.step() + 1, set.steps().size()), 8, 8, 0xFFFFFFFF);
-        if (left.stream().noneMatch(Planned::known)) {
-            g.text(mc.font, Component.translatable(d.step() + 1 < set.steps().size() ? "studworks.book.step_done" : "studworks.book.all_done"),
-                    8, 20, 0xFF80E080);
+        if (left.isEmpty()) {
+            g.text(mc.font, Component.translatable("studworks.book.step_done"), 8, 20, 0xFF80E080);
             return;
         }
         int i = 0;

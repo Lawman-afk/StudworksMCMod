@@ -111,14 +111,14 @@ def main():
         "studworks.book.no_folder": "The instructions folder couldn't be made.",
         "studworks.book.unreadable": "%s couldn't be read: %s",
         "studworks.book.imported": "Imported %s: %s steps, %s pieces. Right-click a block to place its base (R turns it).",
-        "studworks.book.missing": "%s pieces are parts the mod doesn't have yet (shown as grey stand-ins): %s",
+        "studworks.book.missing": "%s pieces are parts the mod doesn't have yet (shown as grey stand-ins; any piece you put there fills one): %s",
         "studworks.book.bad_file": "The server couldn't read the set from %s.",
         "studworks.book.too_big": "%s is too big a set for this server.",
         "studworks.book.place_base": "%s: right-click a block to place the base",
         "studworks.book.place_base_hint": "R turns the model. Sneak and right-click to choose another file.",
         "studworks.book.step": "%s: step %s of %s",
         "studworks.book.step_done": "Step done! Press ] for the next.",
-        "studworks.book.all_done": "Finished!",
+        "studworks.book.finished": "Finished building %s!",
     }
     for c in cs:
         name = c["key"].replace("trans_", "trans ").replace("_classic", " (classic)").replace("_", " ").title()
