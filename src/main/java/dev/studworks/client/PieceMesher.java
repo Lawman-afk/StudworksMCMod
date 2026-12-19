@@ -40,7 +40,9 @@ public final class PieceMesher {
         List<AABB> bodies = new ArrayList<>(pieces.size() + covers.size());
         bodies.addAll(covers);
         for (Piece p : pieces) {
-            bodies.add(p.bodyBox());
+            if (!dev.studworks.brick.Palette.get(p.colour()).transparent()) {
+                bodies.add(p.bodyBox());                        // (studs show through a transparent piece)
+            }
         }
         for (Piece p : pieces) {
             piece(p, bodies, sink);

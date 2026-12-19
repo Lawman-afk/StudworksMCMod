@@ -347,6 +347,27 @@ by the port tools. Every feature goes to every version.
 - Checked in the Brick Lab (run/saves/brick_lab, copied to the Studwork26.3 instance as "Brick Lab"): 9 of 9 checks;
   a 5,000-piece field: 2,380 fps looking at it, 2,297 looking away (no measurable cost).
 
+## As built: §13 step 2, first pass (2026-12-20, 26.3)
+- **Reading files** (`instructions/LDrawReader`, `StudioFile`): LDraw .ldr/.mpd (FILE/NOFILE models, STEP/ROTSTEP,
+  colour 16 inherited, printed/assembled part numbers fall back to their base part), and Studio .io (its locked zip
+  opened with the well-known password; model.ldr inside). A sub-model's steps come before the step that places it.
+  Frames: LDraw y down, part origin at its top; the mod's y up, origin at the underside: a half turn about x
+  (`F = diag(1,-1,-1)`), the piece at `F (p + M (0, h, 0))` turned `F M F`. The model is set with its lowest point at
+  y = 0 and its middle at x = z = 0 by whole studs.
+- **Colours**: the palette grew to 64 (55 solid, 9 transparent, each with its LDraw code); colours a file names that
+  the palette lacks become light grey. Transparent pieces draw see-through (their own plastic texture, translucent).
+- **The Instruction Book** (`instructions/InstructionBook`, `BookData`, `Library`, `network/BookNetwork`,
+  `client/BookClient`, `client/BookScreen`): right-click opens a list of the files in the game folder's
+  `brick_instructions` folder (a button copies its path); the client reads the file and sends the set in 30 kB parts;
+  the server keeps it once per world (by a hash of its contents) and the book names it. Right-click a block to place the
+  model's base (the whole model shows faint first, R turns it); sneak + right-click picks the base up again. `]` and
+  `[` step forward and back. The step's pieces still to place show as ghosts in their colours, outlined red, and a
+  callout lists them with counts ("Step done!" when only the mod's missing parts are left). Holding a piece the step
+  needs and aiming near its ghost snaps it exactly into place (the right colour first; another colour is allowed).
+  Parts the mod lacks show as grey stand-in plates and are listed when the file is imported.
+- Checked in the Lab with `tools/test_car.mpd` (a plate, a brick, a two-step roof sub-model with a turned 1x2, a
+  transparent tile and a slope the mod lacks): 19 of 19 checks.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -356,6 +377,8 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | Creative pulls freely from the bin; survival feeds it materials, and it makes the needed batches itself | "give creative players the ability to just pull the bricks out ... the brick bin will automatically craft the needed batches" |
 | 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
 | 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
+| 2026-12-20 | §13 step 2 first pass: LDraw/Studio import, the Instruction Book, step ghosts, callout, snapping | "Please continue develpment" |
+| 2026-12-20 | No edge shading | "No, in real lego building blocks look mostly the same with only the seems visible, but we wont need to worry about that." |
 | 2026-12-20 | Bricks drawn at full size, no seam gaps | "the bricks don't take up the full space that they should, so theres gaps between them" |
 | 2026-12-20 | §13 step 1 first pass built and checked in the Brick Lab | (carrying on from the agreed design) |
 | 2026-12-20 | The name Studworks; the design agreed; instances made for all four versions (1.20.1 with Pehkui) | "That all sounds great. I have gone with the name Studworks, and I have created instances for all 4 versions. 1.20.1 already has pehkui installed with it." |

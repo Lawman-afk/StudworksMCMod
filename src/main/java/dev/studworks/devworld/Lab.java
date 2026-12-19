@@ -17,6 +17,8 @@ import dev.studworks.brick.Palette;
 import dev.studworks.brick.Piece;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.client.Placing;
+import dev.studworks.network.BookNetwork;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -75,6 +77,12 @@ public final class Lab {
     /** The piece the "placed" view put down by aiming, as a right-click does. */
     private static BrickWorld.Placed handPlaced;
     private static boolean sideFits;
+    /** The Instruction Book's walk-through: the test set as read, the base, the piece snapped into step 1. */
+    private static dev.studworks.instructions.Instructions parsed;
+    private static String parseError = "";
+    private static BlockPos bookBase;
+    private static BrickWorld.Placed snappedPlate;
+    private static final int BOOK_SLOT = 1;
 
     private Lab() {}
 
@@ -155,6 +163,7 @@ public final class Lab {
     }
 
     private static void finish(ServerLevel level) {
+        bookChecks(level);
         check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
@@ -280,6 +289,11 @@ public final class Lab {
         check(field == 5000, "the field holds 5,000 pieces (" + field + ")");
 
         sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns it");
+        // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
+        bookBase = new BlockPos(-10, ground, 6);
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        player.getInventory().setItem(BOOK_SLOT, new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
+        sign(level, -12, ground, 4, "Instruction Book:", "right-click it to", "import test_car", "then place its base");
 
         double eyeY = ground + 1.62;
         views = List.of(
@@ -295,8 +309,97 @@ public final class Lab {
                 new View("placed", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> handPlaced = Placing.placeNow(mc)),
                 new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
-                new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)));
+                new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)),
+                new View("book_import", new Vec3(-10, ground + 2, 4.8), 0f, 55f, Lab::importTestSet),
+                new View("book_base", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> ClientPacketDistributor.sendToServer(
+                        new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0))),
+                new View("book_step1", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> holdPiece(mc, Moulds.byPart("3020"), 7)),
+                new View("book_snap", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> snappedPlate = Placing.placeNow(mc)),
+                new View("book_next", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> {
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 1));
+                    holdPiece(mc, Moulds.byPart("3001"), 2);
+                }),
+                new View("book_step2", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> buildRest(mc)),
+                new View("book_built", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> hold(mc, -1)),
+                new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)));
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
+    }
+
+    /** Copies the test set (tools/test_car.mpd) into the game's instructions folder and imports it into the book. */
+    private static void importTestSet(Minecraft mc) {
+        try {
+            Path folder = mc.gameDirectory.toPath().resolve(dev.studworks.client.BookScreen.FOLDER);
+            Files.createDirectories(folder);
+            Path file = folder.resolve("test_car.mpd");
+            Files.copy(mc.gameDirectory.toPath().resolve("../tools/test_car.mpd"), file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            parsed = dev.studworks.client.BookScreen.importFile(BOOK_SLOT, file);
+        } catch (IOException | RuntimeException e) {
+            parseError = String.valueOf(e);
+            Studworks.LOGGER.error("Lab: the test set couldn't be imported", e);
+        }
+    }
+
+    /** Builds the rest of the test set straight into the world (on the server), for the finished picture. */
+    private static void buildRest(Minecraft mc) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null || parsed == null) {
+            return;
+        }
+        server.execute(() -> {
+            for (int s = 1; s < parsed.steps().size(); s++) {
+                for (dev.studworks.instructions.Planned p : parsed.steps().get(s)) {
+                    if (p.known()) {
+                        BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(p, bookBase, 0));
+                    }
+                }
+            }
+        });
+    }
+
+    /** The book's checks: the set as read, the server's copy, the base, the snapped piece. */
+    private static void bookChecks(ServerLevel level) {
+        check(parsed != null, "the test set was read (" + (parsed == null ? parseError : parsed.steps().size() + " steps") + ")");
+        if (parsed == null) {
+            return;
+        }
+        check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
+                "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
+        check(parsed.missing().equals(java.util.Map.of("3039", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        var plate = parsed.steps().get(0).get(0);
+        var brick = parsed.steps().get(1).get(0);
+        check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,
+                "the plate stands on the ground and the red brick on the plate (" + plate.y() + ", " + brick.y() + ")");
+        var turned = parsed.steps().get(3).get(0);
+        var box = dev.studworks.instructions.Model.place(turned, bookBase, 0).box();
+        check(Math.abs(box.getXsize() - 0.25) < 1e-3 && Math.abs(box.getZsize() - 0.5) < 1e-3, "the turned 1x2 lies across (" + box + ")");
+        var book = level.getServer().getPlayerList().getPlayers().getFirst().getInventory().getItem(BOOK_SLOT);
+        var data = dev.studworks.instructions.InstructionBook.data(book);
+        check(data.hasSet() && dev.studworks.instructions.Library.of(level.getServer()).get(data.set()) != null,
+                "the server kept the set and the book names it (" + data.name() + ")");
+        check(data.base().equals(java.util.Optional.of(bookBase)) && data.step() == 1, "the book's base is placed and it is on step 2 (" + data + ")");
+        check(snappedPlate != null && dev.studworks.instructions.Model.built(level, plate, bookBase, 0),
+                "aiming near step 1's ghost with the plate in hand put it exactly in its place (" + snappedPlate + ")");
+        int built = 0, known = 0;
+        for (var s : parsed.steps()) {
+            for (var p : s) {
+                if (p.known()) {
+                    known++;
+                    built += dev.studworks.instructions.Model.built(level, p, bookBase, 0) ? 1 : 0;
+                }
+            }
+        }
+        check(built == known, "every piece the mod has stands in its place (" + built + "/" + known + ")");
+    }
+
+    /** Puts a piece of a colour in the player's main hand. */
+    private static void holdPiece(Minecraft mc, int mould, int colour) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> {
+                ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                p.getInventory().setItem(p.getInventory().getSelectedSlot(), PieceItem.stack(mould, colour, 16));
+            });
+        }
     }
 
     /** Puts a piece (or nothing) in the player's main hand. */

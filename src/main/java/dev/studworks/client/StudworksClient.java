@@ -41,6 +41,7 @@ public class StudworksClient {
         modBus.addListener((RegisterColorHandlersEvent.ItemTintSources e) ->
                 e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece_colour"), PieceColour.CODEC));
         Placing.register(modBus);
+        BookClient.register(modBus);
     }
 
     /** An item model's tint: the piece's colour. */

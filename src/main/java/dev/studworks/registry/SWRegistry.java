@@ -44,6 +44,13 @@ public final class SWRegistry {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COLOUR = COMPONENTS.registerComponentType("colour",
             b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** What an Instruction Book holds. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.instructions.BookData>> BOOK = COMPONENTS.registerComponentType(
+            "book", b -> b.persistent(dev.studworks.instructions.BookData.CODEC).networkSynchronized(dev.studworks.instructions.BookData.STREAM_CODEC.cast()));
+
+    public static final DeferredItem<dev.studworks.instructions.InstructionBook> INSTRUCTION_BOOK = ITEMS.registerItem("instruction_book",
+            p -> new dev.studworks.instructions.InstructionBook(p.stacksTo(1)));
+
     /** One item per mould, in the catalogue's order. */
     public static final List<DeferredItem<PieceItem>> PIECES = new ArrayList<>();
 
@@ -58,6 +65,7 @@ public final class SWRegistry {
             .title(Component.translatable("itemGroup.studworks"))
             .icon(() -> PieceItem.stack(Moulds.byPart("3001"), 2, 1))
             .displayItems((params, out) -> {
+                out.accept(INSTRUCTION_BOOK.get());
                 for (int m = 0; m < Moulds.ALL.size(); m++) {
                     for (int c = 0; c < Palette.ALL.size(); c++) {
                         out.accept(PieceItem.stack(m, c, 1));

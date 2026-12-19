@@ -37,6 +37,7 @@ import org.joml.Vector3f;
 public final class BrickCellModel {
     public static final Identifier TYPE = Identifier.fromNamespaceAndPath(Studworks.MODID, "brick_cell");
     public static final Identifier PLASTIC = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
+    public static final Identifier PLASTIC_TRANS = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans");
 
     private BrickCellModel() {}
 
@@ -55,11 +56,12 @@ public final class BrickCellModel {
 
         @Override
         public BlockStateModel bake(ModelBaker baker) {
-            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()));
+            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()),
+                    baker.materials().get(new Material(PLASTIC_TRANS, true), () -> TYPE.toString()));
         }
     }
 
-    public record Baked(Material.Baked plastic) implements DynamicBlockStateModel {
+    public record Baked(Material.Baked plastic, Material.Baked clear) implements DynamicBlockStateModel {
         @Override
         public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
             List<Piece> pieces = level.getModelData(pos).get(BrickCellBlockEntity.PIECES);
@@ -67,7 +69,7 @@ public final class BrickCellModel {
                 return;
             }
             List<AABB> covers = level.getModelData(pos).get(BrickCellBlockEntity.COVERS);
-            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, plastic), plastic));
+            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, plastic, clear), plastic));
         }
 
         @Override
@@ -77,17 +79,20 @@ public final class BrickCellModel {
 
         @Override
         public int materialFlags() {
-            return 0;
+            return BakedQuad.FLAG_TRANSLUCENT;                  // (a cell may hold transparent pieces)
         }
     }
 
     /** The pieces as baked quads. */
-    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, Material.Baked plastic) {
+    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, Material.Baked plastic, Material.Baked clear) {
         List<BakedQuad> out = new ArrayList<>();
         QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
-        float u = (plastic.sprite().getU0() + plastic.sprite().getU1()) / 2, v = (plastic.sprite().getV0() + plastic.sprite().getV1()) / 2;
         PieceMesher.mesh(pieces, covers, (a, b, c, d, n, facing, colour) -> {
-            q.setSprite(plastic, Transparency.NONE);
+            boolean trans = dev.studworks.brick.Palette.get(colour).transparent();
+            Material.Baked m = trans ? clear : plastic;
+            // Every corner samples the middle of its own texture (each is one plain colour).
+            float u = (m.sprite().getU0() + m.sprite().getU1()) / 2, v = (m.sprite().getV0() + m.sprite().getV1()) / 2;
+            q.setSprite(m, trans ? Transparency.TRANSLUCENT : Transparency.NONE);
             q.setTintIndex(colour);
             q.setDirection(facing);
             q.setAmbientOcclusion(false);
@@ -105,7 +110,18 @@ public final class BrickCellModel {
     }
 
     /** A cell's quads: all of them unculled (pieces rarely fill a block face). */
-    record Part(List<BakedQuad> quads, Material.Baked plastic) implements BlockStateModelPart {
+    record Part(List<BakedQuad> quads, Material.Baked plastic, int flags) implements BlockStateModelPart {
+        Part(List<BakedQuad> quads, Material.Baked plastic) {
+            this(quads, plastic, flagsOf(quads));
+        }
+
+        private static int flagsOf(List<BakedQuad> quads) {
+            int f = 0;
+            for (BakedQuad q : quads) {
+                f |= q.materialInfo().flags();
+            }
+            return f;
+        }
         @Override
         public List<BakedQuad> getQuads(@Nullable Direction direction) {
             return direction == null ? quads : List.of();
@@ -123,7 +139,7 @@ public final class BrickCellModel {
 
         @Override
         public int materialFlags() {
-            return 0;
+            return flags;
         }
     }
 }

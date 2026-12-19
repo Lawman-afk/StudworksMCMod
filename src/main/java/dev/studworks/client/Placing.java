@@ -75,6 +75,8 @@ public final class Placing {
     private static final SubmitNodeCollector.CustomGeometryRenderer GHOST = Placing::ghost;
     private static final SubmitNodeCollector.CustomGeometryRenderer OUTLINE = Placing::outline;
     private static Vec3 cam = Vec3.ZERO;
+    /** The book's ghost pieces this frame. */
+    private static List<BookClient.Ghost> book = List.of();
 
     private Placing() {}
 
@@ -84,8 +86,10 @@ public final class Placing {
             e.register(TURN);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
-            while (TURN.consumeClick()) {
-                turns = (turns + 1) & 3;
+            if (pieceHand(Minecraft.getInstance()) != null) {
+                while (TURN.consumeClick()) {
+                    turns = (turns + 1) & 3;
+                }
             }
         });
         NeoForge.EVENT_BUS.addListener(Placing::input);
@@ -152,6 +156,11 @@ public final class Placing {
         if (!(held.getItem() instanceof PieceItem item) || mc.player == null || mc.level == null
                 || !(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
             return null;
+        }
+        BrickWorld.Placed snapped = BookClient.snap(mc, held);
+        if (snapped != null) {
+            fits = BrickWorld.blocked(mc.level, snapped.owned()) == null;
+            return snapped;                                     // its place in the book's step
         }
         Mould m = Moulds.get(item.mould());
         int scale = Piece.DEFAULT_SCALE, l = Mould.STUD * scale;
@@ -258,11 +267,12 @@ public final class Placing {
         InteractionHand hand = pieceHand(mc);
         aimed = hand == null ? null : aim(mc, mc.player.getItemInHand(hand));
         looked = hand == null && mc.player != null ? PieceRay.look(mc.player) : null;
-        if (aimed == null && looked == null) {
+        book = BookClient.ghosts(mc);
+        if (aimed == null && looked == null && book.isEmpty()) {
             return;
         }
         cam = event.getLevelRenderState().cameraRenderState.pos;
-        if (aimed != null) {
+        if (aimed != null || !book.isEmpty()) {
             STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.debugQuads(), GHOST));
         }
         STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.linesTranslucent(), OUTLINE));
@@ -289,12 +299,22 @@ public final class Placing {
 
     /** The held piece where it would go, in its colour (red if it doesn't fit), see-through. */
     private static void ghost(PoseStack.Pose pose, VertexConsumer buffer) {
-        BrickWorld.Placed at = aimed;
-        if (at == null) {
-            return;
+        for (BookClient.Ghost g : book) {
+            if (g.standIn()) {
+                // A part the mod doesn't have yet: a grey stand-in plate where it goes.
+                piece(pose, buffer, new BrickWorld.Placed(g.at().cell(), new Piece(Moulds.byPart("3024"), 6, g.at().piece().x(), g.at().piece().y(),
+                        g.at().piece().z(), 0, 0, 0, 1, g.at().piece().scale())), 0x80808080);
+            } else {
+                piece(pose, buffer, g.at(), g.argb());
+            }
         }
-        int rgb = fits ? Palette.get(at.piece().colour()).rgb() : 0xE02020;
-        int argb = (0x90 << 24) | rgb;
+        BrickWorld.Placed at = aimed;
+        if (at != null) {
+            piece(pose, buffer, at, (0x90 << 24) | (fits ? Palette.get(at.piece().colour()).rgb() : 0xE02020));
+        }
+    }
+
+    private static void piece(PoseStack.Pose pose, VertexConsumer buffer, BrickWorld.Placed at, int argb) {
         float ox = (float) (at.cell().getX() - cam.x), oy = (float) (at.cell().getY() - cam.y), oz = (float) (at.cell().getZ() - cam.z);
         List<AABB> none = new ArrayList<>();
         PieceMesher.piece(at.piece(), none, (a, b, c, d, n, facing, colour) -> {
@@ -318,6 +338,11 @@ public final class Placing {
 
     /** A thin outline round the piece that would be taken, or round the ghost. */
     private static void outline(PoseStack.Pose pose, VertexConsumer buffer) {
+        for (BookClient.Ghost g : book) {
+            if (g.outline() != 0) {
+                box(pose, buffer, g.at().piece().fullBox().move(g.at().cell().getX(), g.at().cell().getY(), g.at().cell().getZ()), g.outline());
+            }
+        }
         AABB box = null;
         int colour = 0xC0FFFFFF;
         if (aimed != null) {
@@ -327,9 +352,12 @@ public final class Placing {
             box = looked.piece().fullBox().move(looked.owner().getX(), looked.owner().getY(), looked.owner().getZ());
             colour = 0x90000000;
         }
-        if (box == null) {
-            return;
+        if (box != null) {
+            box(pose, buffer, box, colour);
         }
+    }
+
+    private static void box(PoseStack.Pose pose, VertexConsumer buffer, AABB box, int colour) {
         box = box.move(-cam.x, -cam.y, -cam.z).inflate(0.002);
         float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ, x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;
         line(buffer, pose, x0, y0, z0, x1, y0, z0, colour);

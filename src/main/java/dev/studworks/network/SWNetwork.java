@@ -36,6 +36,7 @@ public final class SWNetwork {
             var registrar = event.registrar(VERSION);
             registrar.playToServer(Place.TYPE, Place.CODEC, Place::handle);
             registrar.playToServer(Take.TYPE, Take.CODEC, Take::handle);
+            BookNetwork.register(event, VERSION);
         });
     }
 

@@ -15,7 +15,7 @@ JAVA = ROOT / "src/main/java/dev/studworks/brick"
 ASSETS = ROOT / "src/main/resources/assets/studworks"
 
 MOULD = re.compile(r'new Mould\("([^"]+)", "([^"]+)", Kind\.(\w+), (\d+), (\d+), (\d+)')
-COLOUR = re.compile(r'new Colour\("([^"]+)", (\d+), 0x([0-9A-Fa-f]{6})\)')
+COLOUR = re.compile(r'new Colour\("([^"]+)", (\d+), 0x([0-9A-Fa-f]{6})(?:, (true|false))?\)')
 
 KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
 
@@ -27,7 +27,7 @@ def moulds():
 
 def colours():
     text = (JAVA / "Palette.java").read_text(encoding="utf-8")
-    return [dict(key=c[0], ldraw=int(c[1]), rgb=c[2]) for c in COLOUR.findall(text)]
+    return [dict(key=c[0], ldraw=int(c[1]), rgb=c[2], trans=c[3] == "true") for c in COLOUR.findall(text)]
 
 
 def r(v):
@@ -85,18 +85,44 @@ def main():
         write(ASSETS / "models/item" / (m["key"] + ".json"), item_model(m))
         write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:model", "model": "studworks:item/" + m["key"],
                                                                    "tints": [{"type": "studworks:piece_colour"}]}})
+    write(ASSETS / "items/instruction_book.json", {"model": {"type": "minecraft:model", "model": "studworks:item/instruction_book"}})
+    write(ASSETS / "models/item/instruction_book.json", {"parent": "minecraft:item/generated", "layer0": None} if False else
+          {"parent": "minecraft:item/generated", "textures": {"layer0": "minecraft:item/writable_book"}})
     write(ASSETS / "blockstates/brick_cell.json", {"variants": {"": {"type": "studworks:brick_cell"}}})
     # Plain white plastic: the colour comes from the tint, the shading from the light.
     png(ASSETS / "textures/block/plastic.png", 16, (255, 255, 255, 255))
+    # Transparent plastic: the same white, see-through (the tint gives the colour).
+    png(ASSETS / "textures/block/plastic_trans.png", 16, (255, 255, 255, 150))
     lang = {
         "itemGroup.studworks": "Studworks",
         "item.studworks.piece": "%1$s %2$s",
         "block.studworks.brick_cell": "Bricks",
         "key.studworks.turn": "Turn piece",
         "key.category.studworks.studworks": "Studworks",
+        "key.studworks.next_step": "Next step",
+        "key.studworks.previous_step": "Previous step",
+        "item.studworks.instruction_book": "Instruction Book",
+        "item.studworks.instruction_book.named": "Instruction Book: %s",
+        "studworks.book.title": "Instruction Book",
+        "studworks.book.choose": "Choose a set's building file (LDraw .ldr or .mpd, or a Studio .io):",
+        "studworks.book.empty": "No building files yet. Put LDraw (.ldr, .mpd) or Studio (.io) files in the game folder's \"%s\" folder (Copy folder path gives its place), then open the book again.",
+        "studworks.book.copy_folder": "Copy folder path",
+        "studworks.book.copied": "Copied: %s",
+        "studworks.book.no_folder": "The instructions folder couldn't be made.",
+        "studworks.book.unreadable": "%s couldn't be read: %s",
+        "studworks.book.imported": "Imported %s: %s steps, %s pieces. Right-click a block to place its base (R turns it).",
+        "studworks.book.missing": "%s pieces are parts the mod doesn't have yet (shown as grey stand-ins): %s",
+        "studworks.book.bad_file": "The server couldn't read the set from %s.",
+        "studworks.book.too_big": "%s is too big a set for this server.",
+        "studworks.book.place_base": "%s: right-click a block to place the base",
+        "studworks.book.place_base_hint": "R turns the model. Sneak and right-click to choose another file.",
+        "studworks.book.step": "%s: step %s of %s",
+        "studworks.book.step_done": "Step done! Press ] for the next.",
+        "studworks.book.all_done": "Finished!",
     }
     for c in cs:
-        lang["colour.studworks." + c["key"]] = c["key"].replace("_", " ").title().replace("Grey", "Grey")
+        name = c["key"].replace("trans_", "trans ").replace("_classic", " (classic)").replace("_", " ").title()
+        lang["colour.studworks." + c["key"]] = name.replace("Trans ", "Trans-")
     for m in ms:
         lang["mould.studworks." + m["key"]] = "%dx%d %s" % (m["d"], m["w"], KIND_NAMES[m["kind"]])
         lang["item.studworks." + m["key"]] = "%dx%d %s" % (m["d"], m["w"], KIND_NAMES[m["kind"]])

@@ -147,7 +147,7 @@ public class BrickCellBlockEntity extends BlockEntity {
             AABB studs = new AABB(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + Mould.STUD_HEIGHT / (double) p.lduPerBlock(), body.maxZ);
             for (BlockPos pos : BrickWorld.cells(studs)) {
                 for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
-                    if (!other.cell().equals(worldPosition) && seen.add(other.piece())) {
+                    if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && seen.add(other.piece())) {
                         out.add(other.box().move(-worldPosition.getX(), -worldPosition.getY(), -worldPosition.getZ()));
                     }
                 }
