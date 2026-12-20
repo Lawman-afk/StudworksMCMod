@@ -36,9 +36,13 @@ public class StudworksClient {
             for (Palette.Colour c : Palette.ALL) {
                 palette.add(BlockTintSources.constant(0xFF000000 | c.rgb()));
             }
-            // Then each colour's seam (PieceMesher.SHADE_OFFSET on): a black line, whatever the colour.
-            for (int i = 0; i < Palette.ALL.size(); i++) {
-                palette.add(BlockTintSources.constant(0xFF000000 | PieceMesher.SEAM_COLOUR));
+            // Then every colour at each seam shade (PieceMesher.SHADES, one palette's length apart).
+            for (float k : PieceMesher.SHADES) {
+                for (Palette.Colour c : Palette.ALL) {
+                    int r = Math.min(255, (int) (((c.rgb() >> 16) & 0xFF) * k)), g = Math.min(255, (int) (((c.rgb() >> 8) & 0xFF) * k)),
+                            b = Math.min(255, (int) ((c.rgb() & 0xFF) * k));
+                    palette.add(BlockTintSources.constant(0xFF000000 | r << 16 | g << 8 | b));
+                }
             }
             e.register(palette, SWRegistry.CELL.get());
         });

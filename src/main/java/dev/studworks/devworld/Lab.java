@@ -548,6 +548,7 @@ public final class Lab {
                 new View("overview", new Vec3(8, ground + 5, -9), 0f, 30f, mc -> hold(mc, -1)),
                 new View("moulds", new Vec3(9, ground + 1.2, -4.5), 0f, 25f, mc -> hold(mc, -1)),
                 new View("wall", new Vec3(4.2, ground + 1.0, 1.6), 0f, 15f, mc -> hold(mc, -1)),
+                new View("wall_close", new Vec3(3.55, ground + 1.62, 3.35), 0f, 18f, mc -> {}),
                 new View("house", new Vec3(12, ground + 2.2, 0.2), 0f, 30f, mc -> hold(mc, -1)),
                 new View("studs", new Vec3(2.5, ground + 1.75, 7.2), 0f, 50f, mc -> hold(mc, -1)),
                 new View("studs_across", new Vec3(5.6, ground + 1.75, 7.3), 0f, 55f, mc -> hold(mc, -1)),

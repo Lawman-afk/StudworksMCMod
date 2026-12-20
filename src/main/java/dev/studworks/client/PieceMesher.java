@@ -18,7 +18,7 @@ import org.joml.Vector3f;
 public final class PieceMesher {
     /** Sides of a stud: round at any distance a stud can be seen at (a stud is 4 pixels across at 4 studs a block). */
     static final int SIDES = 12;
-    /** Seam quads' colour index: the piece's plus this (the darker half of the cell's tint list). */
+    /** Seam quads' colour index: the piece's plus this times (1 + its shade level in {@link #SHADES}). */
     public static final int SHADE_OFFSET = dev.studworks.brick.Palette.ALL.size();
     /** Sides of a round body: rounder than a stud, as it is bigger. */
     static final int ROUND_SIDES = 24;
@@ -54,11 +54,14 @@ public final class PieceMesher {
     }
 
     /**
-     * How wide a seam's line is drawn on each of the two touching faces (LDU), and its colour: a thin black line, as the
-     * user asked after seeing a darker shade of the brick's own colour.
+     * Seams the way brick renders and games make them (researched 2026-12-20, after a darker shade and then a black line
+     * both looked wrong to the user): not a drawn line but rounded edges. Where two pieces meet, a strip {@link #SEAM}
+     * wide along each face's edge is shaded as if it turned toward the edge (lighter where it would face up, darker where
+     * it would face down or sideways), with a thin {@link #CORE} crease in shadow at the very edge. Sizes don't change.
      */
-    public static final float SEAM = 0.45f;
-    public static final int SEAM_COLOUR = 0x141414;
+    public static final float SEAM = 1.2f, CORE = 0.3f;
+    /** Shades a seam strip can take (shares of the colour); the cell's tint list holds each colour at each of them. */
+    public static final float[] SHADES = {0.40f, 0.55f, 0.68f, 0.78f, 0.86f, 0.93f, 1.0f, 1.07f, 1.14f};
 
     /**
      * How far a ghost is drawn in from the piece's true faces (LDU): a ghost's faces lying exactly on the surface under
@@ -275,27 +278,84 @@ public final class PieceMesher {
             List<float[]> left = runs(axis, plane, sign, va, ua, v0 + w, v1 - w, u0, -1);
             List<float[]> right = runs(axis, plane, sign, va, ua, v0 + w, v1 - w, u1, 1);
             rect(axis, high, plane, u0 + w, u1 - w, v0 + w, v1 - w, colour);
+            float c = CORE;
+            int bev0 = bevel(axis, sign, va, -1), bev1 = bevel(axis, sign, va, 1), bevL = bevel(axis, sign, ua, -1), bevR = bevel(axis, sign, ua, 1);
+            int crease = shaded(0);
             for (float[] r : bottom) {
-                rect(axis, high, plane, r[0], r[1], v0, v0 + w, r[2] > 0 ? colour + SHADE_OFFSET : colour);
+                if (r[2] > 0) {
+                    rect(axis, high, plane, r[0], r[1], v0, v0 + c, crease);
+                    rect(axis, high, plane, r[0], r[1], v0 + c, v0 + w, bev0);
+                } else {
+                    rect(axis, high, plane, r[0], r[1], v0, v0 + w, colour);
+                }
             }
             for (float[] r : top) {
-                rect(axis, high, plane, r[0], r[1], v1 - w, v1, r[2] > 0 ? colour + SHADE_OFFSET : colour);
+                if (r[2] > 0) {
+                    rect(axis, high, plane, r[0], r[1], v1 - c, v1, crease);
+                    rect(axis, high, plane, r[0], r[1], v1 - w, v1 - c, bev1);
+                } else {
+                    rect(axis, high, plane, r[0], r[1], v1 - w, v1, colour);
+                }
             }
             for (float[] r : left) {
-                rect(axis, high, plane, u0, u0 + w, r[0], r[1], r[2] > 0 ? colour + SHADE_OFFSET : colour);
+                if (r[2] > 0) {
+                    rect(axis, high, plane, u0, u0 + c, r[0], r[1], crease);
+                    rect(axis, high, plane, u0 + c, u0 + w, r[0], r[1], bevL);
+                } else {
+                    rect(axis, high, plane, u0, u0 + w, r[0], r[1], colour);
+                }
             }
             for (float[] r : right) {
-                rect(axis, high, plane, u1 - w, u1, r[0], r[1], r[2] > 0 ? colour + SHADE_OFFSET : colour);
+                if (r[2] > 0) {
+                    rect(axis, high, plane, u1 - c, u1, r[0], r[1], crease);
+                    rect(axis, high, plane, u1 - w, u1 - c, r[0], r[1], bevR);
+                } else {
+                    rect(axis, high, plane, u1 - w, u1, r[0], r[1], colour);
+                }
             }
-            // Corners: dark where either edge's seam reaches them.
-            rect(axis, high, plane, u0, u0 + w, v0, v0 + w, dark(bottom.getFirst(), left.getFirst()));
-            rect(axis, high, plane, u1 - w, u1, v0, v0 + w, dark(bottom.getLast(), right.getFirst()));
-            rect(axis, high, plane, u0, u0 + w, v1 - w, v1, dark(top.getFirst(), left.getLast()));
-            rect(axis, high, plane, u1 - w, u1, v1 - w, v1, dark(top.getLast(), right.getLast()));
+            // Corners: as the seam reaching them (the darker of two), or plain.
+            rect(axis, high, plane, u0, u0 + w, v0, v0 + w, corner(bottom.getFirst(), bev0, left.getFirst(), bevL));
+            rect(axis, high, plane, u1 - w, u1, v0, v0 + w, corner(bottom.getLast(), bev0, right.getFirst(), bevR));
+            rect(axis, high, plane, u0, u0 + w, v1 - w, v1, corner(top.getFirst(), bev1, left.getLast(), bevL));
+            rect(axis, high, plane, u1 - w, u1, v1 - w, v1, corner(top.getLast(), bev1, right.getLast(), bevR));
         }
 
-        private int dark(float[] a, float[] b) {
-            return a[2] > 0 || b[2] > 0 ? colour + SHADE_OFFSET : colour;
+        private int corner(float[] a, int shadeA, float[] b, int shadeB) {
+            if (a[2] > 0 && b[2] > 0) {
+                return Math.min(shadeA, shadeB);                // (the darker of the two: lower levels are darker)
+            }
+            return a[2] > 0 ? shadeA : b[2] > 0 ? shadeB : colour;
+        }
+
+        /** The colour index for shade {@code level} of {@link #SHADES}. */
+        private int shaded(int level) {
+            return colour + SHADE_OFFSET * (1 + level);
+        }
+
+        /**
+         * A seam strip's shade: the face's normal turned 45 degrees toward its edge (along {@code ea}, toward {@code dir}),
+         * lit as the game lights faces (up brightest, down darkest, the sides between), against the face's own light.
+         */
+        private int bevel(int axis, float sign, int ea, float dir) {
+            float[] n = new float[3], t = new float[3];
+            n[axis] = sign;
+            t[axis] = sign;
+            t[ea] = dir;
+            float face = light(n), turned = light(t);
+            float k = turned / face;
+            int best = 0;
+            for (int i = 1; i < SHADES.length; i++) {
+                if (Math.abs(SHADES[i] - k) < Math.abs(SHADES[best] - k)) {
+                    best = i;
+                }
+            }
+            return shaded(best);
+        }
+
+        /** How bright the game lights a direction (of the piece's frame, turned into the world): its face shading. */
+        private float light(float[] v) {
+            Vector3f w = q.transform(new Vector3f(v[0], v[1], v[2])).normalize();
+            return 0.6f * w.x * w.x + 0.8f * w.z * w.z + (w.y > 0 ? 1.0f : 0.5f) * w.y * w.y;
         }
 
         /**

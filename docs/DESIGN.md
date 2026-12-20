@@ -423,9 +423,11 @@ by the port tools. Every feature goes to every version.
 - Still to come in step 4: brackets (need bodies of more than one box), Technic holes and pins, clips and bars, hinges.
 
 ## As built: seams (2026-12-20, 26.3)
-- Where two pieces meet, each face draws a thin black strip (0.45 LDU, #141414; first a darker shade of the colour,
-  which the user turned down: "it should be a thin black line") along that edge: the seam real bricks show, with every
-  piece still at its full size. A face is cut into a middle, edge strips (in runs of ~5
+- Where two pieces meet, each face shades a 1.2 LDU strip along that edge as a rounded edge would light (its normal
+  turned 45 degrees toward the edge, lit as the game lights faces: lighter facing up, darker facing down or sideways),
+  with a 0.3 LDU crease at 40 % at the very edge. Researched after a darker shade and then a thin black line both
+  looked wrong to the user ("That still looks bad. Can you reserach how to make it look good?"): brick renders and games
+  show seams through small bevels catching light, not drawn lines. Every piece keeps its full size. A face is cut into a middle, edge strips (in runs of ~5
   LDU, dark where another body lies just past the edge and just behind the face) and corners (`PieceMesher.face`).
   Outer edges stay plain (no outlines). Dark shades are the cell's tint list's second half (`SHADE_OFFSET`).
 - Cells now take as covers every other cell's piece touching theirs (not only those on their studs), and a change
@@ -450,6 +452,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | The headlight brick modelled from its part file; side studs at LDraw's height; the Instruction Book's own item texture | "Yes model that, and make a new book texture for the instructions book. Groundburst is a good example of how to make a great book" |
 | 2026-12-20 | Seams where pieces meet, drawn as thin darker strips; sizes unchanged | "is there a way to recreate the seems shown when lego bricks are connected/next to each other? Without changing their size?" |
 | 2026-12-20 | Seams are thin black lines, not a darker shade | "No that doesnt look right, it should be a thin black line" |
+| 2026-12-20 | Seams as rounded edges (light above, shade below, a hairline crease), after research | "That still looks bad. Can you reserach how to make it look good?" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |
