@@ -54,7 +54,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     public static final int INPUT = 0;
     /** How near (blocks) a player must be to get a step's pieces from a bin. */
-    public static final double REACH = 16;
+    public static final double REACH = 8;
 
     private final Materials materials = new Materials(this::changed);
     /** Pieces by (mould << 8 | colour). */

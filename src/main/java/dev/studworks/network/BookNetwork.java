@@ -196,7 +196,12 @@ public final class BookNetwork {
                 return;
             }
             ItemStack book = player.getInventory().getItem(p.slot);
-            book.set(SWRegistry.BOOK.get(), InstructionBook.data(book).withBase(p.base, Math.floorMod(p.turns, 4)));
+            BookData d = InstructionBook.data(book);
+            // Placing the model (it had no base): building starts at step 1 (the user saw it start on the last step).
+            if (p.base.isPresent() && d.base().isEmpty()) {
+                d = d.withStep(0);
+            }
+            book.set(SWRegistry.BOOK.get(), d.withBase(p.base, Math.floorMod(p.turns, 4)));
         }
     }
 

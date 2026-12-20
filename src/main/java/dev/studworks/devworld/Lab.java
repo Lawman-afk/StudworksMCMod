@@ -194,6 +194,9 @@ public final class Lab {
         }
         Studworks.LOGGER.info("Lab checks: {} of {} passed{}", checks.stream().filter(c -> c.startsWith("PASS")).count(), checks.size(),
                 ok ? "" : " (SOME FAILED)");
+        // The world is left for the user to try: a fresh Instruction Book, not the one the checks stepped through.
+        level.getServer().getPlayerList().getPlayers().getFirst().getInventory().setItem(BOOK_SLOT,
+                new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
     }
 
     private static net.minecraft.world.item.Item dyeItem(String colour) {
@@ -695,10 +698,12 @@ public final class Lab {
                         ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
                         var d = dev.studworks.instructions.InstructionBook.data(p.getInventory().getItem(BOOK_SLOT));
                         int tiles = p.getOffhandItem().getCount();
-                        offhandResult = (d.base().isPresent() && tiles == 16 ? "ok" : "wrong") + ": base " + d.base() + ", tiles left " + tiles;
+                        offhandResult = (d.base().isPresent() && tiles == 16 && d.step() == 0 ? "ok" : "wrong") + ": base " + d.base() + ", step " + d.step()
+                                + ", tiles left " + tiles;
                         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                     });
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0));
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                 }));
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
     }
@@ -777,7 +782,8 @@ public final class Lab {
             check(onStud && onRoof,
                     "the missing slope's stand-in stands on the roof, on a stud (" + stand + ")");
             check(unfinishedBeforeFill, "with the stand-in empty the model isn't finished");
-            check(offhandResult.startsWith("ok"), "a right-click with the book places its base and not the off-hand piece (" + offhandResult + ")");
+            check(offhandResult.startsWith("ok"), "a right-click with the book places its base (building from step 1) and not the off-hand piece ("
+                    + offhandResult + ")");
             check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0),
                     "a 1x1 brick on the stand-in's spot fills it, and the model is finished");
         }
