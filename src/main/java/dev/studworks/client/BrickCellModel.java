@@ -88,7 +88,7 @@ public final class BrickCellModel {
         List<BakedQuad> out = new ArrayList<>();
         QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
         PieceMesher.mesh(pieces, covers, (a, b, c, d, n, facing, colour) -> {
-            boolean trans = dev.studworks.brick.Palette.get(colour).transparent();
+            boolean trans = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET).transparent();
             Material.Baked m = trans ? clear : plastic;
             // Every corner samples the middle of its own texture (each is one plain colour).
             float u = (m.sprite().getU0() + m.sprite().getU1()) / 2, v = (m.sprite().getV0() + m.sprite().getV1()) / 2;

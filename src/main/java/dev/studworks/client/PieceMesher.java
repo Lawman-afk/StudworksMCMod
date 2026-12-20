@@ -18,6 +18,8 @@ import org.joml.Vector3f;
 public final class PieceMesher {
     /** Sides of a stud: round at any distance a stud can be seen at (a stud is 4 pixels across at 4 studs a block). */
     static final int SIDES = 12;
+    /** Seam quads' colour index: the piece's plus this (the darker half of the cell's tint list). */
+    public static final int SHADE_OFFSET = dev.studworks.brick.Palette.ALL.size();
     /** Sides of a round body: rounder than a stud, as it is bigger. */
     static final int ROUND_SIDES = 24;
     private static final float[] COS = new float[SIDES + 1], SIN = new float[SIDES + 1];
@@ -47,9 +49,12 @@ public final class PieceMesher {
             }
         }
         for (Piece p : pieces) {
-            piece(p, bodies, sink);
+            piece(p, bodies, 0, sink, true);
         }
     }
+
+    /** How wide a seam line is drawn on each of the two touching faces (LDU), and how dark (a share of the colour). */
+    public static final float SEAM = 0.8f, SEAM_SHADE = 0.68f;
 
     /**
      * How far a ghost is drawn in from the piece's true faces (LDU): a ghost's faces lying exactly on the surface under
@@ -64,9 +69,22 @@ public final class PieceMesher {
 
     /** One piece, every face {@code inset} LDU in from where it truly lies (0 for the world's pieces). */
     public static void piece(Piece p, List<AABB> covers, float inset, Sink sink) {
+        piece(p, covers, inset, sink, false);
+    }
+
+    /**
+     * One piece; with {@code seams}, a thin darker line along each face edge where another piece's body lies just past
+     * it (the seam real bricks show where they meet; the pieces keep their full size). Seam quads come with the colour
+     * index plus the palette's size (the cell's tint list has the darker colours there).
+     */
+    public static void piece(Piece p, List<AABB> covers, float inset, Sink sink, boolean seams) {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
+        if (seams && !dev.studworks.brick.Palette.get(p.colour()).transparent()) {
+            c.others = covers;
+            c.self = p.bodyBoxes();
+        }
         // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
         if (m.round()) {
             c.round(0, inset, h - inset, 0, hw - inset);
@@ -111,6 +129,8 @@ public final class PieceMesher {
         private final Quaternionfc q;
         private final float s;
         private final int colour;
+        /** The colour index the next quad gets (the piece's, or its seam shade). */
+        private int colourNow;
         private final Vector3f a = new Vector3f(), b = new Vector3f(), c = new Vector3f(), d = new Vector3f(), n = new Vector3f();
 
         Ctx(Piece p, Sink sink) {
@@ -119,6 +139,7 @@ public final class PieceMesher {
             this.q = p.rotation();
             this.s = 1f / p.lduPerBlock();
             this.colour = p.colour();
+            this.colourNow = colour;
         }
 
         private void at(Vector3f out, float x, float y, float z) {
@@ -146,10 +167,22 @@ public final class PieceMesher {
             at(d, x3, y3, z3);
             n.set(nx, ny, nz);
             q.transform(n).normalize();
-            sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colour);
+            sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
         }
 
+        /** With seams: the bodies around (blocks, cell frame) and this piece's own; null for none. */
+        List<AABB> others, self;
+        private final Vector3f probe = new Vector3f();
+
         void box(float x0, float y0, float z0, float x1, float y1, float z1) {
+            if (others != null) {
+                float[] lo = {x0, y0, z0}, hi = {x1, y1, z1};
+                for (int axis = 0; axis < 3; axis++) {
+                    face(axis, false, lo, hi);
+                    face(axis, true, lo, hi);
+                }
+                return;
+            }
             quad(x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0);
             quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0);
             quad(x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, 0, 0, -1);
@@ -215,6 +248,108 @@ public final class PieceMesher {
                 }
                 quad(tx, ty, tz, rim[0][0], rim[0][1], rim[0][2], rim[1][0], rim[1][1], rim[1][2], rim[2][0], rim[2][1], rim[2][2], nx, ny, nz);
             }
+        }
+
+        /**
+         * One face of a box (across {@code axis}, at its high or low side), cut into a middle, four edge strips and four
+         * corners; strip pieces where another body lies just past the edge (in the face's plane, just behind it) are
+         * drawn darker: the seam.
+         */
+        private void face(int axis, boolean high, float[] lo, float[] hi) {
+            int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+            float plane = high ? hi[axis] : lo[axis];
+            float u0 = lo[ua], u1 = hi[ua], v0 = lo[va], v1 = hi[va];
+            float w = SEAM;
+            if (u1 - u0 < 3 * w || v1 - v0 < 3 * w) {
+                rect(axis, high, plane, u0, u1, v0, v1, colour);
+                return;
+            }
+            float sign = high ? 1 : -1;
+            // Each edge's seam runs: [edge][run] = {start, end, dark}.
+            List<float[]> bottom = runs(axis, plane, sign, ua, va, u0 + w, u1 - w, v0, -1);
+            List<float[]> top = runs(axis, plane, sign, ua, va, u0 + w, u1 - w, v1, 1);
+            List<float[]> left = runs(axis, plane, sign, va, ua, v0 + w, v1 - w, u0, -1);
+            List<float[]> right = runs(axis, plane, sign, va, ua, v0 + w, v1 - w, u1, 1);
+            rect(axis, high, plane, u0 + w, u1 - w, v0 + w, v1 - w, colour);
+            for (float[] r : bottom) {
+                rect(axis, high, plane, r[0], r[1], v0, v0 + w, r[2] > 0 ? colour + SHADE_OFFSET : colour);
+            }
+            for (float[] r : top) {
+                rect(axis, high, plane, r[0], r[1], v1 - w, v1, r[2] > 0 ? colour + SHADE_OFFSET : colour);
+            }
+            for (float[] r : left) {
+                rect(axis, high, plane, u0, u0 + w, r[0], r[1], r[2] > 0 ? colour + SHADE_OFFSET : colour);
+            }
+            for (float[] r : right) {
+                rect(axis, high, plane, u1 - w, u1, r[0], r[1], r[2] > 0 ? colour + SHADE_OFFSET : colour);
+            }
+            // Corners: dark where either edge's seam reaches them.
+            rect(axis, high, plane, u0, u0 + w, v0, v0 + w, dark(bottom.getFirst(), left.getFirst()));
+            rect(axis, high, plane, u1 - w, u1, v0, v0 + w, dark(bottom.getLast(), right.getFirst()));
+            rect(axis, high, plane, u0, u0 + w, v1 - w, v1, dark(top.getFirst(), left.getLast()));
+            rect(axis, high, plane, u1 - w, u1, v1 - w, v1, dark(top.getLast(), right.getLast()));
+        }
+
+        private int dark(float[] a, float[] b) {
+            return a[2] > 0 || b[2] > 0 ? colour + SHADE_OFFSET : colour;
+        }
+
+        /**
+         * Along one edge (running along axis {@code ra} from {@code from} to {@code to}, lying at {@code at} on axis
+         * {@code oa}, beyond it toward {@code out}): runs of whether another body lies just past it, merged.
+         */
+        private List<float[]> runs(int axis, float plane, float sign, int ra, int oa, float from, float to, float at, float out) {
+            List<float[]> list = new ArrayList<>();
+            int n = Math.max(1, Math.round((to - from) / 5f));
+            float step = (to - from) / n;
+            for (int i = 0; i < n; i++) {
+                float a = from + step * i, b = a + step;
+                float[] pt = new float[3];
+                pt[axis] = plane - sign * 0.5f;                  // just behind the face
+                pt[ra] = (a + b) / 2;
+                pt[oa] = at + out * 0.5f;                        // just past the edge
+                boolean d = touches(pt);
+                if (!list.isEmpty() && (list.getLast()[2] > 0) == d) {
+                    list.getLast()[1] = b;
+                } else {
+                    list.add(new float[] {a, b, d ? 1 : 0});
+                }
+            }
+            return list;
+        }
+
+        /** Whether a point of the piece's frame lies in another body (not one of this piece's own). */
+        private boolean touches(float[] pt) {
+            p.toCell(pt[0], pt[1], pt[2], probe).mul(s);
+            for (AABB b : self) {
+                if (probe.x > b.minX && probe.x < b.maxX && probe.y > b.minY && probe.y < b.maxY && probe.z > b.minZ && probe.z < b.maxZ) {
+                    return false;
+                }
+            }
+            for (AABB b : others) {
+                if (probe.x > b.minX && probe.x < b.maxX && probe.y > b.minY && probe.y < b.maxY && probe.z > b.minZ && probe.z < b.maxZ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** A face rectangle across {@code axis} at {@code plane}, spanning (u, v) on the next two axes, facing out. */
+        private void rect(int axis, boolean high, float plane, float u0, float u1, float v0, float v1, int col) {
+            int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+            float[][] c = new float[4][3];
+            float[][] uv = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+            for (int k = 0; k < 4; k++) {
+                c[k][axis] = plane;
+                c[k][ua] = uv[k][0];
+                c[k][va] = uv[k][1];
+            }
+            float[] nrm = new float[3];
+            nrm[axis] = high ? 1 : -1;
+            int keep = colour;
+            colourNow = col;
+            quad(c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2], c[2][0], c[2][1], c[2][2], c[3][0], c[3][1], c[3][2], nrm[0], nrm[1], nrm[2]);
+            colourNow = keep;
         }
 
         /** A round stud standing on y0, up to y1, centred at (x, z). */

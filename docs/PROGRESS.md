@@ -21,3 +21,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: side studs; connectors in any direction; Lab 38 of 38.
 - 2026-12-20: anchor key V; Lab 40 of 40.
 - 2026-12-20: headlight brick modelled; side studs at LDraw's height; book item texture; Lab 41 of 41.
+- 2026-12-20: seams; Lab 41 of 41. Next (agreed): slopes and brackets (non-box bodies), then catalogue growth from Rebrickable data (download needs the user's OK).

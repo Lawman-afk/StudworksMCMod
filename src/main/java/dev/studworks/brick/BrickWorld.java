@@ -208,11 +208,15 @@ public final class BrickWorld {
         }
     }
 
-    /** On a client: the cells whose studs a cell's pieces sit on are redrawn (studs under a piece are left out). */
+    /**
+     * On a client: the cells of the pieces a cell's pieces touch or sit on are redrawn (studs under a piece are left out,
+     * and seams show where pieces meet).
+     */
     static void refreshBelow(Level level, BlockPos ownerPos, List<Piece> pieces) {
         for (Piece p : pieces) {
             AABB b = new Placed(ownerPos, p).box();
-            AABB under = new AABB(b.minX, b.minY - Mould.STUD_HEIGHT / (double) p.lduPerBlock(), b.minZ, b.maxX, b.minY, b.maxZ);
+            double e = 1.0 / p.lduPerBlock();
+            AABB under = b.inflate(e).expandTowards(0, -Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
             for (BlockPos pos : cells(under)) {
                 for (Placed below : piecesIn(level, pos)) {
                     if (!below.cell().equals(ownerPos) && level.getBlockEntity(below.cell()) instanceof BrickCellBlockEntity cell) {

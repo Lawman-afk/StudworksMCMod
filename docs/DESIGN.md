@@ -422,6 +422,15 @@ by the port tools. Every feature goes to every version.
   vanilla's book shape as a building-instructions booklet: blue cover, a red 2x2 brick, a yellow stripe, white pages.
 - Still to come in step 4: brackets (need bodies of more than one box), Technic holes and pins, clips and bars, hinges.
 
+## As built: seams (2026-12-20, 26.3)
+- Where two pieces meet, each face draws a thin darker strip (0.8 LDU, 68 % of the colour) along that edge: the seam
+  real bricks show, with every piece still at its full size. A face is cut into a middle, edge strips (in runs of ~5
+  LDU, dark where another body lies just past the edge and just behind the face) and corners (`PieceMesher.face`).
+  Outer edges stay plain (no outlines). Dark shades are the cell's tint list's second half (`SHADE_OFFSET`).
+- Cells now take as covers every other cell's piece touching theirs (not only those on their studs), and a change
+  redraws the cells of every piece it touches, so seams run across block borders.
+- Cost: a cell's mesh ~5x the quads where pieces meet (Lab mesh timing 38 to 199 us); frame rate unchanged.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -438,6 +447,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Lag fix (cell shapes), then side studs and connectors in every direction | "Im getting some lag spikes as I place angled bricks. And then keep it up" |
 | 2026-12-20 | An anchor key (V) chooses the held piece's joining hole | "we need a way of adjust which stud is the \"main\" controlled one the player places" |
 | 2026-12-20 | The headlight brick modelled from its part file; side studs at LDraw's height; the Instruction Book's own item texture | "Yes model that, and make a new book texture for the instructions book. Groundburst is a good example of how to make a great book" |
+| 2026-12-20 | Seams where pieces meet, drawn as thin darker strips; sizes unchanged | "is there a way to recreate the seems shown when lego bricks are connected/next to each other? Without changing their size?" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

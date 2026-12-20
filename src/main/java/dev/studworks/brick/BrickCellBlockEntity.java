@@ -149,7 +149,10 @@ public class BrickCellBlockEntity extends BlockEntity {
         return modelData;
     }
 
-    /** Other cells' pieces sitting on this cell's studs (on the client, as the model is asked for). */
+    /**
+     * Other cells' pieces that sit on this cell's studs or touch its pieces (on the client, as the model is asked for):
+     * they hide studs and show seams.
+     */
     private List<AABB> covers() {
         if (level == null) {
             return List.of();
@@ -158,7 +161,7 @@ public class BrickCellBlockEntity extends BlockEntity {
         java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (Piece p : pieces) {
             AABB body = p.bodyBox().move(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
-            AABB studs = new AABB(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + Mould.STUD_HEIGHT / (double) p.lduPerBlock(), body.maxZ);
+            AABB studs = body.inflate(1.0 / p.lduPerBlock()).expandTowards(0, Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
             for (BlockPos pos : BrickWorld.cells(studs)) {
                 for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
                     if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && seen.add(other.piece())) {
