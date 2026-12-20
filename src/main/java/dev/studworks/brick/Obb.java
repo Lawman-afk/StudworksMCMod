@@ -17,6 +17,11 @@ public final class Obb {
     private double[][] axis = new double[3][3];
     private final double[] half = new double[3];
 
+    /** Its middle (blocks). */
+    public org.joml.Vector3d centre() {
+        return new org.joml.Vector3d(cx, cy, cz);
+    }
+
     private Obb(double cx, double cy, double cz) {
         this.cx = cx;
         this.cy = cy;

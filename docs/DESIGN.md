@@ -518,6 +518,17 @@ by the port tools. Every feature goes to every version.
   holes (a second, darker tint) and round shafts as rings of slabs at their true angles.
 - Coverage of real sets since 2000: 64.4 % of pieces (from 56.5 %), median set 57.4 %.
 
+## As built: clips and bars (2026-12-20, 26.3)
+- 17 moulds (197 in all): bars 3L, 4L and 6L with stop; plates with clips (on the side, two, vertical, on the end, on
+  top), the clip tile, the ring plate; plates with handles (closed, free ends, round, on the end), the round plate with
+  a bar, the plate with a bar up. Shapes from the LDraw files (read with tools/ldraw_peek.py).
+- Grips (Mould.Grip): a bar stretch, a clip (or closed ring), a bar hole (hollow studs of round 1x1 plates and bricks
+  and the 1x1 cone, their undersides). A clip goes onto a bar where the aim falls along it and turns about it (R); a bar
+  goes into a clip at steps of 10 along it (V); a bar's end goes into a bar hole; a round plate goes onto a bar's end.
+  Bodies may overlap where they join by a bar (BrickWorld.overlap, and hollow studs in Connect.studsHit).
+- Clip rings reach 1.4 below the plate, as the real parts: a clip plate can't lie flat on the ground or beside a stud.
+- Coverage of real sets since 2000: 67.1 % of pieces (from 64.4 %), median set 61.9 %, a quarter of sets 75 %+.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -559,3 +570,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | Connectors, not a grid: holes, angled placement | "for things like th eholes placed in ceratin bricks we can add more spots for bricks to go on them, and angled placements as seen in the picture are wanted as well if possible" |
 | 2026-12-20 | Curved slopes get the real parts' underside cut-outs; holes may carry a height; icons never show slanted faces as steps; ghosts drawn whole | "Are the curved slope pieces supposed to have cutouts undeath that let them be placed on stepped surfaces?"; "The cone shapes have the same problem in the inventory as the othe slopes did"; "the 2x2 corner tile is segemented in the preview placement" |
 | 2026-12-20 | Technic first: pin holes, pins, axles, beams, joiners as joints along an axis; pins turn freely | "Okay good, let's keep it going then." (step 4's rest, agreed earlier: Technic, then clips/bars, hinges) |
+| 2026-12-20 | Clips and bars: grips (bar, clip, bar hole); clips slide along bars and turn about them | "Good, let's move on to clips and bars please." |

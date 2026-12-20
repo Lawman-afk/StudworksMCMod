@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.studworks.brick.Mould.Grip;
+import dev.studworks.brick.Mould.GripKind;
 import dev.studworks.brick.Mould.Joint;
 import dev.studworks.brick.Mould.Solid;
 import dev.studworks.brick.Mould.Stud;
@@ -21,9 +23,14 @@ import dev.studworks.brick.Mould.Stud;
 public final class MouldShapes {
     /** A shape: solids, studs, holes ({x, z} pairs) and LDraw origin ({x, y, z}); null for the mould's usual. */
     public record Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
-                        @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ) {
+                        @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ, @Nullable List<Grip> grips) {
         public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin) {
-            this(solids, studs, holes, ldrawOrigin, null, null, false);
+            this(solids, studs, holes, ldrawOrigin, null, null, false, null);
+        }
+
+        public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
+                     @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ) {
+            this(solids, studs, holes, ldrawOrigin, pinHoles, shafts, ldrawAlongZ, null);
         }
     }
 
@@ -114,7 +121,8 @@ public final class MouldShapes {
             Map.entry("plate_round_6x6", round(60, 8, true)),
             Map.entry("brick_round_4x4", round(40, 24, true)),
             Map.entry("tile_round_3x3", round(30, 8, false)),
-            Map.entry("cone_1x1", new Shape(List.of(Solid.cone(0, 24, 10, 6)), List.of(new Stud(0, 24, 0, 0, 1, 0)), List.of(new float[] {0, 0}), null)),
+            Map.entry("cone_1x1", new Shape(List.of(Solid.cone(0, 24, 10, 6)), List.of(new Stud(0, 24, 0, 0, 1, 0)), List.of(new float[] {0, 0}), null,
+                    null, null, false, roundHoles(28, 8))),
             Map.entry("cone_2x2x2", new Shape(List.of(Solid.cone(0, 4, 20, 20), Solid.cone(4, 36, 16, 8), Solid.cone(36, 48, 8, 8)),
                     List.of(new Stud(0, 48, 0, 0, 1, 0)), null, null)),
             Map.entry("cone_3x3x2", new Shape(List.of(Solid.cone(0, 8, 30, 30), Solid.cone(8, 48, 30, 20)),
@@ -161,9 +169,216 @@ public final class MouldShapes {
             Map.entry("axle_12", shaft("AAAAAAAAAAAA")),
             Map.entry("bush", joiner(1, true, 6.5f, 9, true)),
             Map.entry("axle_joiner", joiner(2, true, 8, 0, true)),
-            Map.entry("pin_joiner", joiner(2, false, 8, 0, false)));
+            Map.entry("pin_joiner", joiner(2, false, 8, 0, false)),
+            // Bars and clips (LDraw files read 2026-12-20; a bar is 8 across, a clip 8 wide, its ring 4 in and about 7.4
+            // out). Bars stand up from their lower end; clips and handles on a plate's side stand off its front (+z).
+            Map.entry("round_plate_1x1", new Shape(null, null, null, null, null, null, false, roundHoles(12, 8))),
+            Map.entry("round_brick_1x1", new Shape(null, null, null, null, null, null, false, roundHoles(28, 8))),
+            Map.entry("bar_3", bar(60, 0, 0)),
+            Map.entry("bar_4", bar(80, 0, 0)),
+            Map.entry("bar_6_stop", bar(120.5f, 18, 25.5f)),
+            Map.entry("plate_1x1_clip", clipped(1, 1, false, List.of(ringX(0, 6, 18, 7.4f, 0)), 0)),
+            Map.entry("plate_1x2_two_clips", clipped(2, 1, false, List.of(ringX(-10, 6, 18, 7.4f, 0), ringX(10, 6, 18, 7.4f, 0)), 0)),
+            Map.entry("plate_1x2_clip_side", clipped(2, 1, false, List.of(ringX(0, 6, 18, 7.4f, 0)), 0)),
+            Map.entry("plate_1x1_clip_vertical", clipped(1, 1, false, List.of(ringY(0, 4, 18, 7.4f)), 0)),
+            Map.entry("plate_1x2_clip_end", clipped(1, 2, true, List.of(ringX(0, 6, -30, 7.4f, 180)), 0)),
+            Map.entry("plate_1x2_top_clip", clipped(1, 2, true, List.of(ringX(0, 14, -10, 7.5f, 90)), 1)),
+            Map.entry("tile_1x1_clip", clipped(1, 1, true, List.of(ringX(0, 14, 0, 7.5f, 90)), 2)),
+            Map.entry("plate_1x1_clip_ring", clipped(1, 1, false, List.of(ringX(0, 6, 20, 8, -1)), 0)),
+            Map.entry("plate_1x2_handle", handled(2, 1, false, 0, 6, 20, -14, 14, new float[] {-20, -14, 14, 20}, false)),
+            Map.entry("plate_1x2_handle_free", handled(2, 1, false, 0, 6, 20, -20, 20, new float[] {-12, -6, 6, 12}, false)),
+            Map.entry("plate_1x1_round_handle", handled(1, 1, false, 0, 6, 20, -4, 4, new float[] {-10, -4, 4, 10}, true)),
+            Map.entry("plate_1x2_handle_end", handled(1, 2, true, 0, 6, -30, -4, 4, new float[] {-10, -4, 4, 10}, false)),
+            Map.entry("round_plate_1x1_bar", roundBar()),
+            Map.entry("plate_1x2_bar_up", barUp()));
 
     private MouldShapes() {}
+
+    /** One clip ring: its middle, its axis ('x' or 'y'), its outer radius, and which way it opens (degrees; -1: closed). */
+    private record Ring(float x, float y, float z, char axis, float rOut, float open) {}
+
+    /** A ring along x: open toward {@code open} degrees in the (z, y) plane (0: front, 90: up, 180: back). */
+    private static Ring ringX(float x, float y, float z, float rOut, float open) {
+        return new Ring(x, y, z, 'x', rOut, open);
+    }
+
+    /** A ring standing up (along y), open to the front. */
+    private static Ring ringY(float x, float y, float z, float rOut) {
+        return new Ring(x, y, z, 'y', rOut, 90);
+    }
+
+    /**
+     * A plate (or a tile, {@code top} 2; a plate with one stud at its +z end, {@code top} 1) {@code w} by {@code d} with
+     * clips: each ring as sectors (convex pieces) round its axis, the opening left out, and a neck to the body.
+     */
+    private static Shape clipped(int w, int d, boolean alongZ, List<Ring> rings, int top) {
+        float hw = w * 10f, hd = d * 10f;
+        List<Solid> solids = new java.util.ArrayList<>();
+        solids.add(Solid.box(-hw, 0, -hd, hw, 8, hd));
+        List<Grip> grips = new java.util.ArrayList<>();
+        for (Ring r : rings) {
+            solids.addAll(ring(r));
+            float rIn = Mould.BAR_RADIUS;
+            if (r.axis == 'x') {
+                float zc = r.z, yc = r.y;
+                if (Math.abs(zc) > hd) {                         // a neck from the body's edge to the ring
+                    float edge = Math.signum(zc) * hd, near = zc - Math.signum(zc) * (r.rOut - 1);
+                    solids.add(Solid.box(r.x - 4, Math.max(0, yc - 4), Math.min(edge, near), r.x + 4, Math.min(8, yc + 4), Math.max(edge, near)));
+                } else if (yc > 8) {
+                    solids.add(Solid.box(r.x - 4, 8, zc - 3, r.x + 4, yc - rIn + 0.5f, zc + 3));
+                }
+                grips.add(new Grip(r.x, r.y, r.z, 1, 0, 0, GripKind.CLIP, Mould.CLIP_WIDTH, false));
+            } else {
+                float near = r.z - (r.rOut - 1);
+                solids.add(Solid.box(r.x - 4, 0, hd, r.x + 4, 8, near));
+                grips.add(new Grip(r.x, r.y, r.z, 0, 1, 0, GripKind.CLIP, Mould.CLIP_WIDTH, false));
+            }
+        }
+        List<Stud> studs = null;
+        if (top == 1) {
+            studs = List.of(new Stud(0, 8, 10, 0, 1, 0));
+        } else if (top == 2) {
+            studs = List.of();
+        }
+        return new Shape(solids, studs, null, null, null, null, alongZ, grips);
+    }
+
+    /** A clip ring's solids: 16 sectors round its axis, those in its opening (about 100 degrees) left out. */
+    private static List<Solid> ring(Ring r) {
+        List<Solid> out = new java.util.ArrayList<>();
+        int n = 16;
+        float rIn = Mould.BAR_RADIUS + 0.2f, h = Mould.CLIP_WIDTH / 2;
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n, am = Math.toDegrees((a0 + a1) / 2);
+            if (r.open >= 0) {
+                double off = Math.abs(((am - r.open) % 360 + 540) % 360 - 180);
+                if (off < 50) {
+                    continue;
+                }
+            }
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+            if (r.axis == 'x') {
+                // outline (z, y) about the ring's middle: 0 degrees toward +z, 90 up
+                out.add(new Solid(r.x - h, r.x + h, new float[] {r.z + rIn * c0, r.y + rIn * s0, r.z + r.rOut * c0, r.y + r.rOut * s0,
+                        r.z + r.rOut * c1, r.y + r.rOut * s1, r.z + rIn * c1, r.y + rIn * s1}));
+            } else {
+                // outline (x, z) about the ring's middle: 0 degrees toward +x, 90 toward +z
+                out.add(Solid.upright(r.y - h, r.y + h, new float[] {r.x + rIn * c0, r.z + rIn * s0, r.x + r.rOut * c0, r.z + r.rOut * s0,
+                        r.x + r.rOut * c1, r.z + r.rOut * s1, r.x + rIn * c1, r.z + rIn * s1}));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A plate {@code w} by {@code d} (round 1x1 if {@code round}) with a handle: a bar along x at (bx, by, bz) from
+     * {@code x0} to {@code x1}, held by blocks from the plate's edge between each pair of {@code supports} (x ranges).
+     */
+    private static Shape handled(int w, int d, boolean alongZ, float bx, float by, float bz, float x0, float x1, float[] supports, boolean round) {
+        float hw = w * 10f, hd = d * 10f;
+        List<Solid> solids = new java.util.ArrayList<>();
+        if (!round) {
+            solids.add(Solid.box(-hw, 0, -hd, hw, 8, hd));
+        } else {
+            solids.add(Solid.cone(0, 8, 10, 10));
+        }
+        float edge = Math.signum(bz) * hd;
+        for (int i = 0; i + 1 < supports.length; i += 2) {
+            solids.add(Solid.box(supports[i], 0, Math.min(edge, bz + Math.signum(bz) * 6), supports[i + 1], 12, Math.max(edge, bz + Math.signum(bz) * 6)));
+        }
+        solids.addAll(barX(x0, x1, by, bz));
+        // The bar's stretches between the supports are what a clip can hold.
+        List<Grip> grips = new java.util.ArrayList<>();
+        float from = x0;
+        List<float[]> cuts = new java.util.ArrayList<>();
+        for (int i = 0; i + 1 < supports.length; i += 2) {
+            cuts.add(new float[] {supports[i], supports[i + 1]});
+        }
+        cuts.sort((p, q) -> Float.compare(p[0], q[0]));
+        for (float[] c : cuts) {
+            if (c[0] - from >= Mould.CLIP_WIDTH - 0.01f) {
+                grips.add(new Grip(bx + (from + c[0]) / 2, by, bz, 1, 0, 0, GripKind.BAR, c[0] - from, false));
+            }
+            from = Math.max(from, c[1]);
+        }
+        if (x1 - from >= Mould.CLIP_WIDTH - 0.01f) {
+            grips.add(new Grip(bx + (from + x1) / 2, by, bz, 1, 0, 0, GripKind.BAR, x1 - from, false));
+        }
+        return new Shape(solids, null, null, null, null, null, alongZ, grips);
+    }
+
+    /** A bar along x from x0 to x1 at (y, z): 5 long round pieces (so a clipped stretch can be told apart). */
+    private static List<Solid> barX(float x0, float x1, float y, float z) {
+        List<Solid> out = new java.util.ArrayList<>();
+        float[] c = circle(Mould.BAR_RADIUS, 16);
+        for (int i = 0; i < c.length; i += 2) {
+            c[i] += z;
+            c[i + 1] += y;
+        }
+        int n = Math.max(1, Math.round((x1 - x0) / 5));
+        for (int i = 0; i < n; i++) {
+            out.add(new Solid(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, c));
+        }
+        return out;
+    }
+
+    /** A bar standing up from 0 to {@code len}, 10 long round pieces; with a stop (radius 6) from s0 to s1 if s1 > s0. */
+    private static Shape bar(float len, float s0, float s1) {
+        List<Solid> solids = new java.util.ArrayList<>();
+        List<Float> cuts = new java.util.ArrayList<>(List.of(0f, len));
+        for (float y = 10; y < len - 0.5f; y += 10) {
+            cuts.add(y);
+        }
+        if (s1 > s0) {
+            cuts.add(s0);
+            cuts.add(s1);
+        }
+        java.util.Collections.sort(cuts);
+        for (int i = 0; i + 1 < cuts.size(); i++) {
+            float a = cuts.get(i), b = cuts.get(i + 1);
+            if (b - a < 0.01f) {
+                continue;
+            }
+            float r = s1 > s0 && a >= s0 - 0.01f && b <= s1 + 0.01f ? 6 : Mould.BAR_RADIUS;
+            solids.add(Solid.cone(a, b, r, r));
+        }
+        List<Grip> grips = new java.util.ArrayList<>();
+        if (s1 > s0) {
+            grips.add(new Grip(0, s0 / 2, 0, 0, 1, 0, GripKind.BAR, s0, true));
+            grips.add(new Grip(0, (s1 + len) / 2, 0, 0, 1, 0, GripKind.BAR, len - s1, true));
+        } else {
+            grips.add(new Grip(0, len / 2, 0, 0, 1, 0, GripKind.BAR, len, false));
+        }
+        return new Shape(solids, List.of(), List.of(), new float[] {0, s1 > s0 ? s0 : len, 0}, null, null, false, grips);
+    }
+
+    /** A round 1x1 piece's bar holes: its hollow stud on top (mouth at {@code top}) and its underside, each {@code deep}. */
+    private static List<Grip> roundHoles(float top, float deep) {
+        return List.of(new Grip(0, top, 0, 0, 1, 0, GripKind.HOLE, deep, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, deep, false));
+    }
+
+    /** The round 1x1 plate with a bar out of its side (32828): the plate, a hollow stud, the bar along x from 10 to 30. */
+    private static Shape roundBar() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.cone(0, 8, 10, 10)));
+        solids.addAll(barX(8, 30, 6, 0));
+        List<Grip> grips = new java.util.ArrayList<>(roundHoles(12, 8));
+        grips.add(new Grip(21, 6, 0, 1, 0, 0, GripKind.BAR, 18, false));
+        return new Shape(solids, null, null, null, null, null, false, grips);
+    }
+
+    /** The 1x2 plate with a bar up on a short arm off its front (88072): the bar stands at z 20 from 0 to 24. */
+    private static Shape barUp() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(-4, 0, 10, 4, 8, 17)));
+        float[] c = circle(Mould.BAR_RADIUS, 16);
+        for (int i = 1; i < c.length; i += 2) {
+            c[i] += 20;                                         // (x, z) about the bar: moved to z 20
+        }
+        for (float y = 0; y < 24; y += 8) {
+            solids.add(Solid.upright(y, y + 8, c));
+        }
+        List<Grip> grips = List.of(new Grip(0, 16, 20, 0, 1, 0, GripKind.BAR, 16, false));
+        return new Shape(solids, null, null, null, null, null, false, grips);
+    }
 
     /** A Technic brick {@code n} studs long (1 deep, a brick high): pin holes along z, 14 up, at these x. */
     private static Shape technic(int n, float... xs) {

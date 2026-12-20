@@ -183,6 +183,255 @@ public final class Connect {
         return ways;
     }
 
+    /** A bar joint in the world: its middle (a hole: its mouth), axis, kind, length (a hole: depth). */
+    record GripAt(Vector3d at, Vector3d axis, Mould.GripKind kind, double len, boolean flip) {}
+
+    static List<GripAt> grips(BrickWorld.Placed p) {
+        Vector3d o = origin(p);
+        Quaterniond q = turn(p.piece());
+        List<GripAt> out = new ArrayList<>();
+        for (Mould.Grip g : p.piece().shape().grips()) {
+            out.add(new GripAt(q.transform(new Vector3d(g.x(), g.y(), g.z())).add(o), q.transform(new Vector3d(g.ax(), g.ay(), g.az())), g.kind(), g.len(), g.flip()));
+        }
+        return out;
+    }
+
+    /** Whether a mould is a bar alone (its ends free to go into bar holes). */
+    static boolean barPiece(Mould m) {
+        return !m.grips().isEmpty() && m.allStuds().isEmpty() && m.grips().stream().allMatch(g -> g.kind() == Mould.GripKind.BAR);
+    }
+
+    /** The turn taking direction {@code from} (piece frame) to {@code to} (world), then {@code rel} about {@code to}. */
+    private static Quaterniond onto(Vector3d from, Vector3d to, double rel) {
+        return new Quaterniond().rotateAxis(rel, to.x, to.y, to.z).mul(new Quaterniond().rotationTo(from.x, from.y, from.z, to.x, to.y, to.z));
+    }
+
+    /**
+     * Bar places (DESIGN §7): a held clip onto a target's bar, where the aim falls along it (either way round; the
+     * angle turns it about the bar); a held bar or handle into a target's clip (the anchor steps along the bar and turns
+     * it end for end); a held bar's end into a bar hole opening on the aimed face; a held piece's bar hole onto a target
+     * bar's free end.
+     */
+    private static void bars(BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor, List<Spot> out) {
+        List<Mould.Grip> hg = held.grips();
+        if (hg.isEmpty()) {
+            return;
+        }
+        List<GripAt> tg = grips(target);
+        if (tg.isEmpty()) {
+            return;
+        }
+        List<Vector3d> seen = new ArrayList<>();
+        Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
+        double clip = Mould.CLIP_WIDTH;
+        // (1) A clip onto a bar.
+        List<int[]> clipWays = new ArrayList<>();
+        for (int i = 0; i < hg.size(); i++) {
+            if (hg.get(i).kind() == Mould.GripKind.CLIP) {
+                clipWays.add(new int[] {i, 1});
+                clipWays.add(new int[] {i, -1});
+            }
+        }
+        for (GripAt b : tg) {
+            if (b.kind != Mould.GripKind.BAR || clipWays.isEmpty()) {
+                continue;
+            }
+            double room = Math.max(0, b.len / 2 - clip / 2);
+            double t = Math.max(-room, Math.min(room, new Vector3d(aim).sub(b.at).dot(b.axis)));
+            t = Math.round(t);
+            Vector3d at0 = new Vector3d(b.axis).mul(t).add(b.at);
+            for (int w = 0; w < clipWays.size(); w++) {
+                if (anchor >= 0 && w != Math.floorMod(anchor, clipWays.size())) {
+                    continue;
+                }
+                Mould.Grip c = hg.get(clipWays.get(w)[0]);
+                Quaterniond q = onto(new Vector3d(c.ax(), c.ay(), c.az()), new Vector3d(b.axis).mul(clipWays.get(w)[1]), rel);
+                Vector3d at = new Vector3d(at0).sub(q.transform(new Vector3d(c.x(), c.y(), c.z())));
+                put(out, seen, at, q, at0.distance(aim) + w * 0.01, at0);
+            }
+        }
+        // (2) A bar (or handle) into a clip: along the bar in steps of 10 from its middle, either way round if it differs.
+        List<double[]> barWays = barWays(held);
+        for (GripAt c : tg) {
+            if (c.kind != Mould.GripKind.CLIP || barWays.isEmpty()) {
+                continue;
+            }
+            for (int w = 0; w < barWays.size(); w++) {
+                if (anchor >= 0 && w != Math.floorMod(anchor, barWays.size())) {
+                    continue;
+                }
+                double[] bw = barWays.get(w);
+                Mould.Grip g = hg.get((int) bw[0]);
+                Vector3d ax = new Vector3d(g.ax(), g.ay(), g.az());
+                Quaterniond q = onto(ax, new Vector3d(c.axis).mul(bw[2]), rel);
+                Vector3d local = new Vector3d(ax).mul(bw[1]).add(g.x(), g.y(), g.z());
+                Vector3d at = new Vector3d(c.at).sub(q.transform(local));
+                put(out, seen, at, q, c.at.distance(aim) + w * 0.001, c.at);
+            }
+        }
+        // (3) A bar's end into a bar hole on the aimed face.
+        if (barPiece(held)) {
+            List<double[]> ends = new ArrayList<>();
+            float[] bb = held.bounds();
+            for (int i = 0; i < hg.size(); i++) {
+                Mould.Grip g = hg.get(i);
+                for (int e : new int[] {1, -1}) {
+                    Vector3d end = new Vector3d(g.ax(), g.ay(), g.az()).mul(e * g.len() / 2).add(g.x(), g.y(), g.z());
+                    boolean real = Math.abs(end.y - bb[1]) < 0.5 || Math.abs(end.y - bb[4]) < 0.5;     // (bars stand along y)
+                    if (real) {
+                        ends.add(new double[] {i, e});
+                    }
+                }
+            }
+            for (GripAt h : tg) {
+                if (h.kind != Mould.GripKind.HOLE || h.axis.dot(faceN) < 0.999) {
+                    continue;
+                }
+                if (!hg.stream().anyMatch(Mould.Grip::flip) && ends.size() == 2) {
+                    // A plain bar is the same either end: the end that keeps it the way it stands (its foot into a hole
+                    // facing up), so V shows no repeats.
+                    Mould.Grip g = hg.get((int) ends.get(0)[0]);
+                    double up = new Vector3d(g.ax(), g.ay(), g.az()).dot(new Vector3d(h.axis).negate());
+                    double keep = up >= 0 ? 1 : -1;
+                    ends.removeIf(en -> en[1] != keep);
+                }
+                Vector3d deep = new Vector3d(h.axis).mul(-h.len).add(h.at);
+                for (int w = 0; w < ends.size(); w++) {
+                    if (anchor >= 0 && w != Math.floorMod(anchor, ends.size())) {
+                        continue;
+                    }
+                    Mould.Grip g = hg.get((int) ends.get(w)[0]);
+                    double e = ends.get(w)[1];
+                    Vector3d ax = new Vector3d(g.ax(), g.ay(), g.az()).mul(e);
+                    Quaterniond q = onto(ax, new Vector3d(h.axis).negate(), rel);
+                    Vector3d end = new Vector3d(ax).mul(g.len() / 2).add(g.x(), g.y(), g.z());
+                    Vector3d at = new Vector3d(deep).sub(q.transform(end));
+                    put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), h.axis) + w * 0.01, h.at);
+                }
+            }
+        }
+        // (4) A bar hole onto a bar's free end.
+        Mould tm = target.piece().shape();
+        if (barPiece(tm)) {
+            float[] bb = tm.bounds();
+            List<Integer> holes = new ArrayList<>();
+            for (int i = 0; i < hg.size(); i++) {
+                if (hg.get(i).kind() == Mould.GripKind.HOLE) {
+                    holes.add(i);
+                }
+            }
+            List<Mould.Grip> own = tm.grips();
+            List<GripAt> bars = grips(target);
+            for (int k = 0; k < bars.size(); k++) {
+                Mould.Grip g = own.get(k);
+                GripAt b = bars.get(k);
+                for (int e : new int[] {1, -1}) {
+                    float endY = g.y() + e * g.len() / 2 * g.ay();
+                    if (!(Math.abs(endY - bb[1]) < 0.5 || Math.abs(endY - bb[4]) < 0.5)) {
+                        continue;
+                    }
+                    Vector3d d = new Vector3d(b.axis).mul(e);
+                    Vector3d end = new Vector3d(d).mul(b.len / 2).add(b.at);
+                    for (int w = 0; w < holes.size(); w++) {
+                        if (anchor >= 0 && w != Math.floorMod(anchor, holes.size())) {
+                            continue;
+                        }
+                        Mould.Grip h = hg.get(holes.get(w));
+                        Quaterniond q = onto(new Vector3d(h.ax(), h.ay(), h.az()), new Vector3d(d).negate(), rel);
+                        Vector3d mouth = new Vector3d(d).mul(-h.len()).add(end);
+                        Vector3d at = new Vector3d(mouth).sub(q.transform(new Vector3d(h.x(), h.y(), h.z())));
+                        put(out, seen, at, q, end.distance(aim) + w * 0.01, end);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A held bar's ways into a clip: {grip, offset along it, way round}, its middle first. */
+    private static List<double[]> barWays(Mould held) {
+        List<Mould.Grip> hg = held.grips();
+        List<double[]> barWays = new ArrayList<>();
+        for (int i = 0; i < hg.size(); i++) {
+            Mould.Grip g = hg.get(i);
+            if (g.kind() != Mould.GripKind.BAR) {
+                continue;
+            }
+            double room = Math.max(0, g.len() / 2 - Mould.CLIP_WIDTH / 2);
+            List<Double> offs = new ArrayList<>(List.of(0.0));
+            for (double o = 10; o <= room + 1e-6; o += 10) {
+                offs.add(o);
+                offs.add(-o);
+            }
+            if (room > 0 && Math.abs(room % 10) > 1e-6) {
+                offs.add(room);
+                offs.add(-room);
+            }
+            for (double o : offs) {
+                barWays.add(new double[] {i, o, 1});
+                if (g.flip() || !barPiece(held)) {
+                    barWays.add(new double[] {i, o, -1});
+                }
+            }
+        }
+        return barWays;
+    }
+
+    /** How many choices the anchor key steps through for a held mould (the most any kind of joint offers). */
+    public static int anchorCount(Mould m) {
+        int clips = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.CLIP).count() * 2;
+        int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE).count();
+        int ends = barPiece(m) ? m.grips().size() * 2 : 0;
+        return Math.max(Math.max(m.holePoints().size(), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
+                Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
+    }
+
+    /**
+     * Where two pieces join by a bar (a clip on it, its end in a hole): the stretch of axis each such joint takes, as
+     * {point, axis, from, to} (BrickWorld.overlap lets bodies overlap there).
+     */
+    public static List<Vector3d[]> barJoins(BrickWorld.Placed a, BrickWorld.Placed b) {
+        List<Vector3d[]> out = new ArrayList<>();
+        if (a.piece().shape().grips().isEmpty() || b.piece().shape().grips().isEmpty()) {
+            return out;
+        }
+        List<GripAt> ga = grips(a), gb = grips(b);
+        for (int pass = 0; pass < 2; pass++) {
+            List<GripAt> holders = pass == 0 ? ga : gb, bars = pass == 0 ? gb : ga;
+            for (GripAt h : holders) {
+                if (h.kind == Mould.GripKind.BAR) {
+                    continue;
+                }
+                for (GripAt bar : bars) {
+                    if (bar.kind != Mould.GripKind.BAR || Math.abs(h.axis.dot(bar.axis)) < 0.999) {
+                        continue;
+                    }
+                    Vector3d rel = new Vector3d(h.at).sub(bar.at);
+                    double along = rel.dot(bar.axis);
+                    double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+                    if (off > TOL) {
+                        continue;
+                    }
+                    double lo, hi;
+                    if (h.kind == Mould.GripKind.CLIP) {
+                        if (Math.abs(along) > bar.len / 2 + 0.5) {
+                            continue;
+                        }
+                        lo = -Mould.CLIP_WIDTH / 2 - 1;
+                        hi = Mould.CLIP_WIDTH / 2 + 1;
+                        out.add(new Vector3d[] {new Vector3d(h.at), new Vector3d(h.axis), new Vector3d(lo, hi, 0)});
+                    } else {
+                        // a hole: from its mouth in to its depth, if the bar reaches in
+                        if (Math.abs(along) > bar.len / 2 + h.len + 0.5) {
+                            continue;
+                        }
+                        out.add(new Vector3d[] {new Vector3d(h.at), new Vector3d(h.axis), new Vector3d(-h.len - 1, 1, 0)});
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** Whether a shaft segment already sits in some other piece's hole. */
     private static boolean taken(BlockGetter level, BrickWorld.Placed shaftPiece, Axis seg) {
         int l = shaftPiece.piece().lduPerBlock();
@@ -252,6 +501,7 @@ public final class Connect {
     public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor) {
         List<Spot> out = new ArrayList<>();
         technic(level, target, face, held, rel, aim, anchor, out);
+        bars(target, face, held, rel, aim, anchor, out);
         Piece t = target.piece();
         Quaterniond qt = turn(t);
         Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
@@ -449,7 +699,7 @@ public final class Connect {
                 }
                 List<Obb> pBody = Obb.of(p);
                 for (int i = 0; i < hStuds.size(); i++) {
-                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p)) {
+                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)) {
                         return "studs";
                     }
                 }
@@ -459,7 +709,7 @@ public final class Connect {
                     hBody = Obb.of(h);
                 }
                 for (int i = 0; i < pStuds.size(); i++) {
-                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h)) {
+                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)) {
                         return "studs";
                     }
                 }
@@ -469,6 +719,20 @@ public final class Connect {
             }
         }
         return null;
+    }
+
+    /** Whether a stud is a hollow one a bar of the other piece goes into (its middle within the bar's join). */
+    private static boolean barThrough(Point stud, BrickWorld.Placed a, BrickWorld.Placed b) {
+        Vector3d c = new Vector3d(stud.n).mul(Mould.STUD_HEIGHT / 2.0).add(stud.at);
+        for (Vector3d[] j : barJoins(a, b)) {
+            Vector3d rel = new Vector3d(c).sub(j[0]);
+            double along = rel.dot(j[1]);
+            double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+            if (along >= j[2].x && along <= j[2].y && off < 9) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** How much two solids may overlap (blocks): 0.5 LDU, as for bodies. */

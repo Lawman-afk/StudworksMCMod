@@ -61,6 +61,24 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
      */
     public record Joint(float x, float y, float z, float ax, float ay, float az, boolean cross) {}
 
+    /**
+     * A bar joint, in the piece's own frame (LDU): a stretch of bar (a bar piece or a handle), a clip that grips a bar
+     * (or a closed ring a bar runs through), or a bar hole (a hollow stud, a round plate's underside) a bar's end goes
+     * into. By its middle (a hole: its mouth) and axis (a hole: pointing out of the piece), and its length along the axis
+     * (a hole: how deep). {@code flip}: turned end for end, a bar piece is not the same (a bar with a stop).
+     */
+    public record Grip(float x, float y, float z, float ax, float ay, float az, GripKind kind, float len, boolean flip) {}
+
+    public enum GripKind { BAR, CLIP, HOLE }
+
+    /** A bar's radius (LDU; 3.2 mm) and a clip's width along its bar. */
+    public static final float BAR_RADIUS = 4, CLIP_WIDTH = 8;
+
+    /** The piece's bar joints (cached). */
+    public List<Grip> grips() {
+        return Points.of(this).grips;
+    }
+
     /** A Technic hole's radius and a joint's length along its axis (LDU; LDraw's peghole). */
     public static final float PIN_RADIUS = 6, JOINT_LENGTH = 20;
 
@@ -278,7 +296,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /** The connector points of each mould, worked out once. */
     private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds,
-                          List<Joint> pinHoles, List<Joint> shafts) {
+                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -404,7 +422,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                 }
             }
             return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b,
-                    List.copyOf(pinHoles), List.copyOf(shafts));
+                    List.copyOf(pinHoles), List.copyOf(shafts), sh != null && sh.grips() != null ? List.copyOf(sh.grips()) : List.of());
         }
     }
 }

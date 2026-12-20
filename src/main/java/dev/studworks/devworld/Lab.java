@@ -484,7 +484,8 @@ public final class Lab {
         double tx = ox + 20, tz = oz - 480;
         for (String part : List.of("6541", "3700", "32000", "3701", "3894", "3702", "2730", "3895", "3703", "18654", "32523", "32316", "32524",
                 "40490", "32525", "41239", "32278", "2780", "6558", "43093", "3704", "4519", "3705", "32073", "3706", "44294", "3707", "3737",
-                "3708", "3713", "59443", "62462")) {
+                "3708", "3713", "59443", "62462", "87994", "30374", "63965", "61252", "60470b", "11476", "60897", "63868", "44861", "15712",
+                "4081b", "48336", "2540", "26047", "60478", "32828", "88072")) {
             int mi = Moulds.byPart(part);
             if (mi < 0) {
                 check(false, "a Technic part is in the catalogue: " + part);
@@ -589,6 +590,57 @@ public final class Lab {
             }
         }
         check(roundIn && crossIn, "an axle pin goes into a hole by either end (round " + roundIn + ", cross " + crossIn + ")");
+        // Bars and clips: a clip onto a standing bar, a bar into a clip, a bar into a round plate and one onto its top,
+        // a clip on a handle; two clips can't share a place on a bar.
+        put(level, "4073", 4, ox + 650, gy, cz + 75, 0);
+        BrickWorld.Placed rp = placedAt(level, ox + 650, gy, cz + 75);
+        Connect.Spot barIn = rp == null ? null : fit(level, rp, Direction.UP, "30374", 0, 0, new Vector3d(ox + 650, gy + 12, cz + 75));
+        String whyIn = "";
+        if (barIn == null && rp != null) {
+            for (Connect.Spot sp : Connect.onto(level, rp, Direction.UP, Moulds.get(Moulds.byPart("30374")), 0, new Vector3d(ox + 650, gy + 12, cz + 75))) {
+                whyIn += " [" + sp + " " + BrickWorld.blocked(level, spotPlaced("30374", 0, sp).owned()) + "]";
+            }
+        }
+        check(barIn != null && Math.abs(barIn.y() - (gy + 12 - 8)) < 0.01, "a bar's end goes into a round plate's hollow stud" + whyIn + (barIn != null ? " " + barIn : ""));
+        BrickWorld.Placed barP = barIn == null ? null : placedAt(level, barIn.x(), barIn.y(), barIn.z());
+        Connect.Spot topPlate = barP == null ? null : fit(level, barP, Direction.UP, "4073", 1, 0, new Vector3d(ox + 650, gy + 84, cz + 75));
+        check(topPlate != null, "a round plate goes onto the bar's top end by its underside");
+        Connect.Spot clipOn = barP == null ? null : fit(level, barP, Direction.SOUTH, "61252", 14, 0, new Vector3d(ox + 650, gy + 40, cz + 79));
+        check(clipOn != null, "a clip goes onto the bar where it is aimed");
+        boolean twoClips = false;
+        if (barP != null) {
+            for (Connect.Spot sp : Connect.onto(level, barP, Direction.SOUTH, Moulds.get(Moulds.byPart("61252")), 0, new Vector3d(ox + 650, gy + 40, cz + 79))) {
+                twoClips |= Math.abs(sp.y() - clipOn.y()) < 3 && BrickWorld.blocked(level, spotPlaced("61252", 2, sp).owned()) == null;
+            }
+        }
+        check(clipOn != null && !twoClips, "two clips can't take the same place on a bar");
+        put(level, "3024", 4, ox + 900, gy, cz + 75, 0);             // (the clip's ring reaches 1.4 below the plate)
+        boolean cpPut = put(level, "61252", 1, ox + 900, gy + 8, cz + 75, 0);
+        BrickWorld.Placed cp = placedAt(level, ox + 900, gy + 8, cz + 75);
+        if (!cpPut) {
+            BlockPos cc = BlockPos.containing((ox + 900) / L, (gy + 8) / L, (cz + 75) / L);
+            Piece pc = Piece.of(Moulds.byPart("61252"), 1, (float) (ox + 900 - cc.getX() * (double) L), (float) (gy + 8 - cc.getY() * (double) L),
+                    (float) (cz + 75 - cc.getZ() * (double) L), 0, Piece.DEFAULT_SCALE);
+            check(false, "the clip plate for the bar test is placed: " + BrickWorld.blocked(level, new BrickWorld.Placed(cc, pc)));
+        }
+        Connect.Spot barClipped = cp == null ? null : fit(level, cp, Direction.SOUTH, "87994", 4, 0, new Vector3d(ox + 900, gy + 14, cz + 93));
+        String whyBar = "";
+        if (barClipped == null && cp != null) {
+            for (Connect.Spot sp : Connect.onto(level, cp, Direction.SOUTH, Moulds.get(Moulds.byPart("87994")), 0, new Vector3d(ox + 900, gy + 14, cz + 93))) {
+                whyBar += " [" + sp + " " + BrickWorld.blocked(level, spotPlaced("87994", 4, sp).owned()) + "]";
+                if (whyBar.length() > 900) {
+                    break;
+                }
+            }
+        }
+        check(barClipped != null, "a bar goes into a clip, lying along it" + whyBar);
+        put(level, "48336", 15, ox + 800, gy, cz + 75, 0);
+        BrickWorld.Placed hp = placedAt(level, ox + 800, gy, cz + 75);
+        Connect.Spot onHandle = null;
+        for (int k = 0; k < 4 && hp != null && onHandle == null; k++) {
+            onHandle = fit(level, hp, Direction.SOUTH, "61252", 2, k * Math.PI / 2, new Vector3d(ox + 800, gy + 6, cz + 99));
+        }
+        check(onHandle != null, "a clip goes onto a plate's handle");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -828,6 +880,8 @@ public final class Lab {
                 new View("cutouts", new Vec3(32.9, ground + 1.65, -10.2), 125f, 38f, mc -> hotbar(mc, List.of("4589", "3942c", "6233", "11477", "61678", "93273", "50950"))),
                 new View("technic", new Vec3(34.2, ground + 1.7, -9.9), 150f, 35f, mc -> hotbar(mc, List.of("3700", "3701", "32523", "32316", "2780", "4519", "59443"))),
                 new View("technic_close", new Vec3(33.3, ground + 1.62, -10.5), 160f, 50f, mc -> hotbar(mc, List.of("43093", "6558", "3713", "62462", "18654", "32000", "3706"))),
+                new View("bars", new Vec3(38.6, ground + 1.7, -9.8), 150f, 30f, mc -> hotbar(mc, List.of("61252", "60470b", "60897", "44861", "15712", "4081b", "48336"))),
+                new View("bars_close", new Vec3(37.4, ground + 1.62, -10.4), 170f, 35f, mc -> hotbar(mc, List.of("2540", "26047", "60478", "32828", "88072", "30374", "63965"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

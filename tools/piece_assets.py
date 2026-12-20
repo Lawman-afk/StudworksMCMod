@@ -249,27 +249,77 @@ def beam_icon(n):
     return prism_y(0, 20, pts, steps=max(8, 4 * n)) + [("hole", 0, 20, -end + 20 * i, "y", 6) for i in range(n)]
 
 
-def cyl_x(a, b, r, sides=16):
-    """A cylinder along x from a to b, radius r, as a closed ring of thin slabs, one per side, each turned about x
-    to its side's true angle (multiples of 22.5 degrees: a quarter turn by swapping axes, the rest a turn of at most
-    45, so the older versions' item models can take it too). No bands, no ribs (after the user's look)."""
-    t = min(2.4, r * 0.6)
-    w = 2 * r * math.tan(math.pi / sides) + 0.05
-    out = [("bbox", a, -r, -r, b, r, r)]
+def cyl_x(a, b, r, sides=16, cy=0.0, cz=0.0):
+    """A cylinder along x from a to b, radius r, about (cy, cz), as a closed ring of thin slabs, one per side, each
+    turned about x to its side's true angle (multiples of 22.5 degrees: a quarter turn by swapping axes, the rest a turn
+    of at most 45, so the older versions' item models can take it too). No bands, no ribs (after the user's look)."""
+    return ring_x(a, b, cy, cz, max(0.0, r - min(2.4, r * 0.6)), r, -1, sides) + [("bbox", a, cy - r, cz - r, b, cy + r, cz + r)]
+
+
+def cyl_y(y0, y1, r, cx=0.0, cz=0.0, sides=16):
+    """A cylinder standing up from y0 to y1, radius r, about (cx, cz): slabs turned about y (as cyl_x)."""
+    return ring_y(y0, y1, cx, cz, max(0.0, r - min(2.4, r * 0.6)), r, -1, sides) + [("bbox", cx - r, y0, cz - r, cx + r, y1, cz + r)]
+
+
+def _quarter(ang):
+    k = int(round(ang / 90.0)) % 4
+    return k, ang - 90.0 * round(ang / 90.0)
+
+
+def ring_x(a, b, cy, cz, rin, rout, open_deg=-1, sides=16):
+    """A ring along x from a to b about (cy, cz): one slab per 22.5 degrees (0 toward +z, 90 up), those within 50 degrees
+    of {@code open_deg} left out (a clip's opening; -1 for none). Each slab turned about x to its true angle."""
+    w = 2 * rout * math.tan(math.pi / sides) + 0.05
+    out = []
     for i in range(sides):
         ang = 360.0 * i / sides
-        k = int(round(ang / 90.0)) % 4
-        rest = ang - 90.0 * round(ang / 90.0)
+        if open_deg >= 0 and abs((ang - open_deg + 540) % 360 - 180) < 50:
+            continue
+        k, rest = _quarter(ang)
         if k == 0:
-            box = (a, r - t, -w / 2, b, r, w / 2)
+            box = (a, cy - w / 2, cz + rin, b, cy + w / 2, cz + rout)
         elif k == 1:
-            box = (a, -w / 2, r - t, b, w / 2, r)
+            box = (a, cy + rin, cz - w / 2, b, cy + rout, cz + w / 2)
         elif k == 2:
-            box = (a, -r, -w / 2, b, -r + t, w / 2)
+            box = (a, cy - w / 2, cz - rout, b, cy + w / 2, cz - rin)
         else:
-            box = (a, -w / 2, -r, b, w / 2, -r + t)
-        out.append(box + ((rest, (0, 0, 0)),) if abs(rest) > 1e-6 else box)
+            box = (a, cy - rout, cz - w / 2, b, cy - rin, cz + w / 2)
+        out.append(box + ((rest, (0, cy, cz)),) if abs(rest) > 1e-6 else box)
     return out
+
+
+def ring_y(y0, y1, cx, cz, rin, rout, open_deg=-1, sides=16):
+    """A ring standing up from y0 to y1 about (cx, cz): 0 degrees toward +x, 90 toward +z (as ring_x, turned about y)."""
+    w = 2 * rout * math.tan(math.pi / sides) + 0.05
+    out = []
+    for i in range(sides):
+        ang = 360.0 * i / sides
+        if open_deg >= 0 and abs((ang - open_deg + 540) % 360 - 180) < 50:
+            continue
+        k, rest = _quarter(ang)
+        if k == 0:
+            box = (cx + rin, y0, cz - w / 2, cx + rout, y1, cz + w / 2)
+        elif k == 1:
+            box = (cx - w / 2, y0, cz + rin, cx + w / 2, y1, cz + rout)
+        elif k == 2:
+            box = (cx - rout, y0, cz - w / 2, cx - rin, y1, cz + w / 2)
+        else:
+            box = (cx - w / 2, y0, cz - rout, cx + w / 2, y1, cz - rin)
+        out.append(box + (("y", rest, (cx, y0, cz)),) if abs(rest) > 1e-6 else box)
+    return out
+
+
+def clip_icon(w, d, rings, top="grid", necks=()):
+    """A plate (or tile) with clip rings: rings as (axis, x, y, z, rout, open); necks as boxes."""
+    hw, hd = w * 10.0, d * 10.0
+    out = [(-hw, 0, -hd, hw, 8, hd)] + list(necks)
+    for (ax, x, y, z, rout, op) in rings:
+        out += ring_x(x - 4, x + 4, y, z, 4.2, rout, op) if ax == "x" else ring_y(y - 4, y + 4, x, z, 4.2, rout, op)
+    return out
+
+
+def plate_studs(w, d, y=8):
+    return [(-w * 10 + 10 + 20 * i, y, -d * 10 + 10 + 20 * j, "y") for i in range(w) for j in range(d)]
 
 
 def shaft_icon(segs):
@@ -416,6 +466,28 @@ SPECIAL = {
     "bush": ("Technic Bush", joiner_icon(1, 6.5, 9, True), []),
     "axle_joiner": ("Technic Axle Joiner", joiner_icon(2, 8, cross=True), []),
     "pin_joiner": ("Technic Pin Joiner", joiner_icon(2, 8), []),
+    "bar_3": ("Bar 3L", cyl_y(0, 60, 4), []),
+    "bar_4": ("Bar 4L", cyl_y(0, 80, 4), []),
+    "bar_6_stop": ("Bar 6L with Stop", cyl_y(0, 18, 4) + cyl_y(18, 25.5, 6) + cyl_y(25.5, 120.5, 4), []),
+    "plate_1x1_clip": ("1x1 Plate with Clip", clip_icon(1, 1, [("x", 0, 6, 18, 7.4, 0)], necks=[(-4, 2, 10, 4, 8, 11.6)]), plate_studs(1, 1)),
+    "plate_1x2_two_clips": ("1x2 Plate with 2 Clips", clip_icon(2, 1, [("x", -10, 6, 18, 7.4, 0), ("x", 10, 6, 18, 7.4, 0)],
+                                                                 necks=[(-14, 2, 10, -6, 8, 11.6), (6, 2, 10, 14, 8, 11.6)]), plate_studs(2, 1)),
+    "plate_1x2_clip_side": ("1x2 Plate with Clip on Side", clip_icon(2, 1, [("x", 0, 6, 18, 7.4, 0)], necks=[(-4, 2, 10, 4, 8, 11.6)]), plate_studs(2, 1)),
+    "plate_1x1_clip_vertical": ("1x1 Plate with Vertical Clip", clip_icon(1, 1, [("y", 0, 4, 18, 7.4, 90)], necks=[(-4, 0, 10, 4, 8, 11.6)]), plate_studs(1, 1)),
+    "plate_1x2_clip_end": ("1x2 Plate with Clip on End", clip_icon(1, 2, [("x", 0, 6, -30, 7.4, 180)], necks=[(-4, 2, -23.6, 4, 8, -20)]), plate_studs(1, 2)),
+    "plate_1x2_top_clip": ("1x2 Plate with Clip on Top", clip_icon(1, 2, [("x", 0, 14, -10, 7.5, 90)], necks=[(-4, 8, -13, 4, 10.5, -7)]), [(0, 8, 10, "y")]),
+    "tile_1x1_clip": ("1x1 Tile with Clip", clip_icon(1, 1, [("x", 0, 14, 0, 7.5, 90)], necks=[(-4, 8, -3, 4, 10.5, 3)]), []),
+    "plate_1x1_clip_ring": ("1x1 Plate with Ring", clip_icon(1, 1, [("x", 0, 6, 20, 8, -1)], necks=[(-4, 2, 10, 4, 8, 13)]), plate_studs(1, 1)),
+    "plate_1x2_handle": ("1x2 Plate with Handle", [(-20, 0, -10, 20, 8, 10), (-20, 0, 10, -14, 12, 26), (14, 0, 10, 20, 12, 26)]
+                         + cyl_x(-14, 14, 4, cy=6, cz=20), plate_studs(2, 1)),
+    "plate_1x2_handle_free": ("1x2 Plate with Free Handle", [(-20, 0, -10, 20, 8, 10), (-12, 0, 10, -6, 12, 26), (6, 0, 10, 12, 12, 26)]
+                              + cyl_x(-20, 20, 4, cy=6, cz=20), plate_studs(2, 1)),
+    "plate_1x1_round_handle": ("1x1 Round Plate with Handle", cone_boxes([(0, 8, 10, 10)]) + [(-10, 0, 10, -4, 12, 26), (4, 0, 10, 10, 12, 26)]
+                               + cyl_x(-4, 4, 4, cy=6, cz=20), [(0, 8, 0, "y")]),
+    "plate_1x2_handle_end": ("1x2 Plate with Handle on End", [(-10, 0, -20, 10, 8, 20), (-10, 0, -36, -4, 12, -20), (4, 0, -36, 10, 12, -20)]
+                             + cyl_x(-4, 4, 4, cy=6, cz=-30), plate_studs(1, 2)),
+    "round_plate_1x1_bar": ("1x1 Round Plate with Bar", cone_boxes([(0, 8, 10, 10)]) + cyl_x(8, 30, 4, cy=6, cz=0), [(0, 8, 0, "y")]),
+    "plate_1x2_bar_up": ("1x2 Plate with Bar Up", [(-20, 0, -10, 20, 8, 10), (-4, 0, 10, 4, 8, 17)] + cyl_y(0, 24, 4, cx=0, cz=20), plate_studs(2, 1)),
 }
 
 
@@ -692,6 +764,7 @@ def main():
         "key.studworks.anchor": "Choose anchor stud",
         "studworks.anchor.none": "Anchor: none (the piece's middle goes where you aim). V chooses one.",
         "studworks.anchor.hole": "Anchor %s of %s: this hole goes on the stud you aim at (marked yellow). V for the next.",
+        "studworks.anchor.way": "Way %s of %s: where along the bar, and which way round (marked yellow). V for the next.",
         "studworks.anchor.end": "Way %s of %s: this end goes into the hole you aim at, the rest standing out (marked yellow). V for the next.",
         "key.category.studworks.studworks": "Studworks",
         "key.studworks.next_step": "Next step",

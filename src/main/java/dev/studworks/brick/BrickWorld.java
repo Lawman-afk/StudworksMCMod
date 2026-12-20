@@ -114,20 +114,39 @@ public final class BrickWorld {
      */
     private static boolean overlap(Placed a, List<Obb> aBoxes, Placed b, List<Obb> bBoxes) {
         boolean aShaft = !a.piece().shape().shafts().isEmpty(), bShaft = !b.piece().shape().shafts().isEmpty();
-        if (!aShaft && !bShaft) {
+        List<org.joml.Vector3d[]> joins = Connect.barJoins(a, b);
+        if (!aShaft && !bShaft && joins.isEmpty()) {
             return Obb.any(aBoxes, bBoxes, PLAY);
         }
+        double l = a.piece().lduPerBlock();
         for (int i = 0; i < aBoxes.size(); i++) {
-            if (aShaft && Connect.seated(a, i, b)) {
+            if (aShaft && Connect.seated(a, i, b) || inJoin(aBoxes.get(i), joins, l)) {
                 continue;
             }
             for (int j = 0; j < bBoxes.size(); j++) {
-                if (bShaft && Connect.seated(b, j, a)) {
+                if (bShaft && Connect.seated(b, j, a) || inJoin(bBoxes.get(j), joins, l)) {
                     continue;
                 }
                 if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a body box's middle lies where two pieces join by a bar (within 9 LDU of the bar's axis there). */
+    private static boolean inJoin(Obb box, List<org.joml.Vector3d[]> joins, double l) {
+        if (joins.isEmpty()) {
+            return false;
+        }
+        org.joml.Vector3d c = box.centre().mul(l);
+        for (org.joml.Vector3d[] j : joins) {
+            org.joml.Vector3d rel = new org.joml.Vector3d(c).sub(j[0]);
+            double along = rel.dot(j[1]);
+            double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+            if (along >= j[2].x && along <= j[2].y && off < 9) {
+                return true;
             }
         }
         return false;

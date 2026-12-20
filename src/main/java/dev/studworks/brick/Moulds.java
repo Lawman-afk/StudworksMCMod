@@ -204,7 +204,25 @@ public final class Moulds {
             new Mould("3708", "axle_12", Kind.TILE, 12, 1, 1),
             new Mould("3713", "bush", Kind.TILE, 1, 1, 1),
             new Mould("59443", "axle_joiner", Kind.TILE, 2, 1, 1, "6538c", "6538b", "6538"),
-            new Mould("62462", "pin_joiner", Kind.TILE, 2, 1, 1));
+            new Mould("62462", "pin_joiner", Kind.TILE, 2, 1, 1),
+            // Bars and clips (2026-12-20): bars, plates with clips, plates with handles (shapes in MouldShapes)
+            new Mould("87994", "bar_3", Kind.TILE, 1, 1, 1),
+            new Mould("30374", "bar_4", Kind.TILE, 1, 1, 1),
+            new Mould("63965", "bar_6_stop", Kind.TILE, 1, 1, 1),
+            new Mould("61252", "plate_1x1_clip", Kind.PLATE, 1, 1, 1),
+            new Mould("60470b", "plate_1x2_two_clips", Kind.PLATE, 2, 1, 1, "60470a", "60470"),
+            new Mould("11476", "plate_1x2_clip_side", Kind.PLATE, 2, 1, 1),
+            new Mould("60897", "plate_1x1_clip_vertical", Kind.PLATE, 1, 1, 1),
+            new Mould("63868", "plate_1x2_clip_end", Kind.PLATE, 1, 2, 1),
+            new Mould("44861", "plate_1x2_top_clip", Kind.PLATE, 1, 2, 1),
+            new Mould("15712", "tile_1x1_clip", Kind.TILE, 1, 1, 1),
+            new Mould("4081b", "plate_1x1_clip_ring", Kind.PLATE, 1, 1, 1, "4081a", "4081"),
+            new Mould("48336", "plate_1x2_handle", Kind.PLATE, 2, 1, 1),
+            new Mould("2540", "plate_1x2_handle_free", Kind.PLATE, 2, 1, 1),
+            new Mould("26047", "plate_1x1_round_handle", Kind.PLATE, 1, 1, 1),
+            new Mould("60478", "plate_1x2_handle_end", Kind.PLATE, 1, 2, 1),
+            new Mould("32828", "round_plate_1x1_bar", Kind.PLATE, 1, 1, 1),
+            new Mould("88072", "plate_1x2_bar_up", Kind.PLATE, 2, 1, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 
