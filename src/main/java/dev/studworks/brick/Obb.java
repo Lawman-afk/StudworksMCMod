@@ -50,6 +50,16 @@ public final class Obb {
         return out;
     }
 
+    /** A box from its middle, its three unit axes and half sizes (all in blocks). */
+    public static Obb of(double cx, double cy, double cz, double[][] axes, double[] halves) {
+        Obb o = new Obb(cx, cy, cz);
+        for (int a = 0; a < 3; a++) {
+            o.axis[a] = axes[a].clone();
+            o.half[a] = halves[a];
+        }
+        return o;
+    }
+
     /** Whether any of one list's boxes overlaps any of the other's by more than {@code play}. */
     public static boolean any(java.util.List<Obb> a, java.util.List<Obb> b, double play) {
         for (Obb x : a) {

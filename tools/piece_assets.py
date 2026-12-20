@@ -30,40 +30,35 @@ def moulds():
 # Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
 # piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
 # or "z" (facing the front). Slopes are drawn as steps in the icon.
-def slope_boxes(hw, hd, run, angle=45.0, inverted=False, top=24.0, lip=4.0):
-    """A slope for its icon: the back block, a slab tilted to the slope's face (item models tilt only in steps of 22.5
-    degrees, so a 33 degree slope shows at 22.5), and steps under the slab to fill the wedge. Each box is
-    (x0, y0, z0, x1, y1, z1) or, tilted, (x0, y0, z0, x1, y1, z1, (angle, origin))."""
+def slope_boxes(hw, hd, run, angle=None, inverted=False, top=24.0, lip=4.0):
+    """A slope for its icon: the back block, a slab lying on the slope's face at its true angle (item models take any
+    angle in 26.3), and steps tucked under the slab to fill the wedge. Each box is (x0, y0, z0, x1, y1, z1) or, tilted,
+    (x0, y0, z0, x1, y1, z1, (angle, origin)). {@code angle} is ignored (kept for old calls)."""
     back = hd - run
-    t = math.radians(angle)
-    drop = run * math.tan(t)                         # how far the face falls over its run
-    if not inverted and top != 24:
-        # A tall slope (65, 75 degrees): the back block, then steps falling to the lip (too steep for a tilted slab).
-        boxes = [(-hw, 0, -hd, hw, top, back)]
-        for k in range(6):
-            z0, z1 = back + run * k / 6, back + run * (k + 1) / 6
-            boxes.append((-hw, 0, z0, hw, top - (top - lip) * (k + 0.5) / 6, z1))
-        return boxes
-    slab = 3.0
-    length = run / math.cos(t)
+    rise = top - lip
+    t = math.atan2(rise, run)
+    length = math.hypot(run, rise)
+    slab = 4.0
+    sink = slab / math.cos(t)                        # how far below the face the slab's underside is, straight down
     if not inverted:
-        boxes = [(-hw, 0, -hd, hw, 24, back)]
-        # The slab: lying along the top line from (z=back, y=24), tilted down toward the front about its top back edge.
-        boxes.append((-hw, 24 - slab, back, hw, 24, back + length, (angle, (0, 24, back))))
-        for k in range(4):
-            z0, z1 = back + run * k / 4, back + run * (k + 1) / 4
-            top = 24 - drop * (k + 1) / 4 - 0.5
-            if top > 0:
-                boxes.append((-hw, 0, z0, hw, top, z1))
+        boxes = [(-hw, 0, -hd, hw, top, back)] if back > -hd + 0.01 else []
+        boxes.append((-hw, top - slab, back, hw, top, back + length, (math.degrees(t), (0, top, back))))
+        steps = 12
+        for k in range(steps):
+            z0, z1 = back + run * k / steps, back + run * (k + 1) / steps
+            y = top - rise * (k + 1) / steps - sink - 0.2
+            if y > 0.5:
+                boxes.append((-hw, 0, z0, hw, y, z1))
         return boxes
-    # Inverted: the top block whole, the slab under it tilted up toward the front, steps above the slab.
-    boxes = [(-hw, 0, -hd, hw, 24, back), (-hw, 24 - 4, back, hw, 24, hd)]
-    boxes.append((-hw, 0, back, hw, slab, back + length, (-angle, (0, 0, back))))
-    for k in range(4):
-        z0, z1 = back + run * k / 4, back + run * (k + 1) / 4
-        bottom = drop * (k + 1) / 4 + 0.5
-        if bottom < 20:
-            boxes.append((-hw, bottom, z0, hw, 20, z1))
+    # Inverted: the top block whole; underneath, flat at the back, then the slab sloping up to the front.
+    boxes = ([(-hw, 0, -hd, hw, top, back)] if back > -hd + 0.01 else []) + [(-hw, top - lip, back, hw, top, hd)]
+    boxes.append((-hw, 0, back, hw, slab, back + length, (-math.degrees(t), (0, 0, back))))
+    steps = 12
+    for k in range(steps):
+        z0, z1 = back + run * k / steps, back + run * (k + 1) / steps
+        y = rise * (k + 1) / steps + sink + 0.2
+        if y < top - lip:
+            boxes.append((-hw, y, z0, hw, top - lip, z1))
     return boxes
 
 
@@ -82,10 +77,9 @@ SPECIAL = {
     "slope_65_2x1x2": ("2x1x2 Slope 65", slope_boxes(10, 20, 20, top=48), [(0, 48, -10, "y")]),
     "slope_65_2x2x2": ("2x2x2 Slope 65", slope_boxes(20, 20, 20, top=48), [(-10, 48, -10, "y"), (10, 48, -10, "y")]),
     "slope_75_2x1x3": ("2x1x3 Slope 75", slope_boxes(10, 20, 20, top=72, lip=0), [(0, 72, -10, "y")]),
-    "slope_inv_33_3x2": ("3x2 Inverted Slope 33", [(-20, 0, -30, 20, 24, -10), (-20, 8, -10, 20, 24, 10), (-20, 16, 10, 20, 24, 30)],
+    "slope_inv_33_3x2": ("3x2 Inverted Slope 33", slope_boxes(20, 30, 40, inverted=True, lip=3),
                          [(x, 24, z, "y") for x in (-10, 10) for z in (-20, 0, 20)]),
-    "slope_30_1x2": ("1x2 Slope 30", [(-20, 0, -10, 20, 16, -8), (-20, 13.5, -8, 20, 16.5, -8 + 18 / math.cos(math.radians(22.5)), (22.5, (0, 16.5, -8))),
-                                     (-20, 0, -8, 20, 12, -2), (-20, 0, -2, 20, 9.5, 4), (-20, 0, 4, 20, 7, 10)], []),
+    "slope_30_1x2": ("1x2 Slope 30", slope_boxes(20, 10, 20, top=16), []),
     "plate_2x2_corner": ("2x2 Corner Plate", corner_boxes(8), [(-10, 8, 10, "y"), (10, 8, 10, "y"), (-10, 8, -10, "y")]),
     "brick_2x2_corner": ("2x2 Corner Brick", corner_boxes(24), [(-10, 24, 10, "y"), (10, 24, 10, "y"), (-10, 24, -10, "y")]),
     "tile_2x2_corner": ("2x2 Corner Tile", corner_boxes(8), []),
@@ -116,8 +110,7 @@ SPECIAL = {
                          [(x, 24, z, "y") for x in (-10, 10) for z in (-10, 10)]),
     "slope_inv_45_2x1": ("2x1 Inverted Slope 45", slope_boxes(10, 20, 20, 45, True),
                          [(0, 24, z, "y") for z in (-10, 10)]),
-    "cheese_slope": ("1x1 Cheese Slope", [(-10, 0, -10, 10, 16, -8), (-10, 13.5, -8, 10, 16.5, -8 + 18 / math.cos(math.radians(22.5)), (22.5, (0, 16.5, -8))),
-                                          (-10, 0, -8, 10, 12, -2), (-10, 0, -2, 10, 9.5, 4), (-10, 0, 4, 10, 7, 10)], []),
+    "cheese_slope": ("1x1 Cheese Slope", slope_boxes(10, 10, 20, top=16), []),
     "bracket_1x2_1x2_down": ("1x2 - 1x2 Bracket (Down)", [(-20, 0, -10, 20, 8, 10), (-20, -32, 10, 20, 8, 14)],
                              [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, -2, 14, "z"), (10, -2, 14, "z")]),
     "bracket_1x2_1x2_up": ("1x2 - 1x2 Bracket (Up)", [(-20, 0, -10, 20, 8, 10), (-20, 0, 10, 20, 20, 14)],

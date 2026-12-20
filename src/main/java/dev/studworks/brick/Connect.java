@@ -275,6 +275,90 @@ public final class Connect {
         return null;
     }
 
+    /**
+     * Studs are solid: null when none of the piece's studs goes into another piece's body or stud, and no other
+     * piece's stud goes into its body, except a stud sitting in a hole of the underside it meets; else why not.
+     * (Found by the user: a 1x1 brick with studs on 4 sides went right next to another, their studs in each other.)
+     */
+    public static @Nullable String studsHit(BlockGetter level, BrickWorld.Placed h) {
+        Piece hp = h.piece();
+        int l = hp.lduPerBlock();
+        AABB around = hp.fullBox().move(h.cell().getX(), h.cell().getY(), h.cell().getZ()).inflate(Mould.STUD_HEIGHT / (double) l);
+        List<Obb> hBody = null;
+        List<Point> hStuds = studs(h);
+        List<Obb> hStudBoxes = studBoxes(hStuds, l);
+        java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (BlockPos pos : BrickWorld.cells(around)) {
+            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+                Piece pp = p.piece();
+                if (!done.add(pp) || pp == hp) {
+                    continue;
+                }
+                AABB pBox = pp.fullBox().move(p.cell().getX(), p.cell().getY(), p.cell().getZ());
+                if (!pBox.intersects(around)) {
+                    continue;
+                }
+                List<Obb> pBody = Obb.of(p);
+                for (int i = 0; i < hStuds.size(); i++) {
+                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p)) {
+                        return "studs";
+                    }
+                }
+                List<Point> pStuds = studs(p);
+                List<Obb> pStudBoxes = studBoxes(pStuds, l);
+                if (hBody == null) {
+                    hBody = Obb.of(h);
+                }
+                for (int i = 0; i < pStuds.size(); i++) {
+                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h)) {
+                        return "studs";
+                    }
+                }
+                if (!hStudBoxes.isEmpty() && !pStudBoxes.isEmpty() && Obb.any(hStudBoxes, pStudBoxes, PLAY)) {
+                    return "studs";
+                }
+            }
+        }
+        return null;
+    }
+
+    /** How much two solids may overlap (blocks): 0.5 LDU, as for bodies. */
+    private static final double PLAY = 0.5 / 80.0;
+
+    /** Each stud's solid: a box round its round post (12 across, 4 out from its base), in blocks. */
+    private static List<Obb> studBoxes(List<Point> studs, int l) {
+        List<Obb> out = new ArrayList<>(studs.size());
+        double s = 1.0 / l;
+        for (Point st : studs) {
+            Vector3d n = st.n;
+            Vector3d a = Math.abs(n.y) < 0.9 ? new Vector3d(n).cross(0, 1, 0).normalize() : new Vector3d(1, 0, 0);
+            Vector3d b = new Vector3d(n).cross(a).normalize();
+            Vector3d c = new Vector3d(n).mul(Mould.STUD_HEIGHT / 2.0).add(st.at);
+            out.add(Obb.of(c.x * s, c.y * s, c.z * s, new double[][] {{a.x, a.y, a.z}, {n.x, n.y, n.z}, {b.x, b.y, b.z}},
+                    new double[] {Mould.STUD_DIAMETER / 2.0 * s, Mould.STUD_HEIGHT / 2.0 * s, Mould.STUD_DIAMETER / 2.0 * s}));
+        }
+        return out;
+    }
+
+    /** Whether a stud sits in one of a piece's holes (pointing into its underside, on its plane, at a hole). */
+    private static boolean inHole(Point stud, BrickWorld.Placed p) {
+        Quaterniond q = turn(p.piece());
+        Vector3d up = q.transform(new Vector3d(0, 1, 0));
+        if (stud.n.dot(up) < 0.999) {
+            return false;
+        }
+        Vector3d local = new Quaterniond(q).conjugate().transform(new Vector3d(stud.at).sub(origin(p)));
+        if (Math.abs(local.y) > LEVEL) {
+            return false;
+        }
+        for (float[] hole : p.piece().shape().holePoints()) {
+            if (Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether a stud is clear of a piece's underside (pointing another way, off its plane or beside it), or in a hole. */
     private static boolean seated(Point stud, BrickWorld.Placed p) {
         Quaterniond q = turn(p.piece());
@@ -288,8 +372,18 @@ public final class Connect {
         }
         Mould m = p.piece().shape();
         double reach = Mould.STUD_DIAMETER / 2.0 - TOL;             // (a stud just touching the edge is clear)
-        double hw = m.width() * Mould.STUD / 2.0, hd = m.depth() * Mould.STUD / 2.0;
-        boolean under = m.round() ? Math.hypot(local.x, local.z) < hw + reach : Math.abs(local.x) < hw + reach && Math.abs(local.z) < hd + reach;
+        double hw = m.width() * Mould.STUD / 2.0;
+        boolean under = false;
+        if (m.round()) {
+            under = Math.hypot(local.x, local.z) < hw + reach;
+        } else {
+            for (float[] b : m.boxes()) {                           // (the boxes the underside is made of: a corner's L)
+                if (Math.abs(b[1]) < LEVEL && local.x > b[0] - reach && local.x < b[3] + reach && local.z > b[2] - reach && local.z < b[5] + reach) {
+                    under = true;
+                    break;
+                }
+            }
+        }
         if (!under) {
             return true;
         }

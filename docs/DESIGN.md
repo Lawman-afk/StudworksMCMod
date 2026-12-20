@@ -474,6 +474,19 @@ by the port tools. Every feature goes to every version.
 - Next for coverage: shapes along other axes (wedge plates, quarter tiles), curved slopes (outlines with arcs), cones,
   then the rest of step 4 (Technic holes and pins, clips and bars, hinges). The test car's unknown part is now 3700.
 
+## As built: solid studs (2026-12-20, 26.3)
+- Studs are solid in the fit check (`Connect.studsHit`, after `clash` in `BrickWorld.blocked`): each stud is a box
+  12 across and 4 out from its base, along its direction; it may not overlap another piece's body or stud (0.5 LDU
+  play), unless it sits in a hole of the underside it meets (`inHole`). Found by the user: 1x1 bricks with studs on 4
+  sides went side by side with their studs in each other, and a 1x1 down bracket's flap went through one.
+- The older stud rule (`seated`) now takes a piece's underside from its boxes, so a corner piece's missing quarter is
+  open underneath.
+- A 2x2 inverted slope sits on a 2x2 brick: its front studs fit under the slope (the earlier Lab check had it wrong).
+- Lab: 3 checks (no 4-sided brick next to another or to a plain brick; no bracket flap through a side stud; two with
+  their studs just touching fit).
+- Slope icons: every slope a slab at its true angle (26.3 item models take any angle; 1.21.1 and 1.20.1 allow only
+  22.5 degree steps: their ports will need the nearest step) over fine steps.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -498,6 +511,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Placing the book's base starts at step 1; the Brick Bin reaches 8 blocks (was 16); bevels removed | "The instruction book starts the step on the last step of the instructions, rather than the first. Also whats the range of the brick bin because it seems kind of far. And remove the bevelled edges" |
 | 2026-12-20 | A Brick Bin reaches the 3x3 chunks around its own | "You can set it to a 3x3 chunk radius actually, with the chunk the bin is placed in acting as the centre." |
 | 2026-12-20 | Rebrickable data downloaded; catalogue grown by 45 moulds to 99 (coverage 41 % to 51 % of set pieces) | "Yes, download the Rebrickable data please" |
+| 2026-12-20 | Studs are solid in the fit check; every slope icon a true slope | "the new slopes all still show up as steps ... the 1x1 brick with studs on 4 sides incorectly allows them to be placed directly next to another one ... It also let the 1x1 down bracket intersect it." |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

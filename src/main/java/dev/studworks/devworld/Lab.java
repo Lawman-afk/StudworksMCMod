@@ -430,8 +430,8 @@ public final class Lab {
         org.joml.Vector3f upDir = onFlap == null ? new org.joml.Vector3f() : onFlap.turn().transform(new org.joml.Vector3f(0, 1, 0));
         check(onFlap != null && upDir.z > 0.999f && Math.abs(onFlap.z() - (oz + 154)) < 0.01,
                 "a 1x2 plate goes on an up bracket's flap studs, facing front (" + onFlap + ")");
-        // A slope's studs take a plate; nothing goes on its sloped face; and a 2x2 inverted slope can't sit on a 2x2
-        // brick (its front studs would hit the sloped underside) but can on a 1x2 brick under its back row.
+        // A slope's studs take a plate; nothing goes on its sloped face; and a 2x2 inverted slope sits on a 2x2 brick (the
+        // front studs fit under its slope, as on real bricks) and on a 1x2 brick under its back row.
         BrickWorld.Placed slope = placedAt(level, ox + 40, gy, oz + 40);
         boolean onStuds = false;
         if (slope != null) {
@@ -444,9 +444,17 @@ public final class Lab {
         }
         check(onStuds, "a 1x2 plate goes on a 2x2 slope's back studs");
         put(level, "3003", 0, ox + 420, gy, oz + 40, 0);
-        check(!put(level, "3660", 2, ox + 420, gy + 24, oz + 40, 0), "a 2x2 inverted slope can't sit on a 2x2 brick");
+        check(put(level, "3660", 2, ox + 420, gy + 24, oz + 40, 0), "a 2x2 inverted slope sits on a 2x2 brick (its front studs fit under the slope)");
         put(level, "3004", 0, ox + 420, gy, oz + 110, 0);
         check(put(level, "3660", 2, ox + 420, gy + 24, oz + 120, 0), "a 2x2 inverted slope sits on a 1x2 brick under its back row");
+        // Studs are solid (the user found 4-sided bricks side by side with their studs in each other): a 1x1 brick with
+        // studs on 4 sides can't go next to another, nor next to a plain brick, nor with a bracket's flap in its stud.
+        double sx = ox + 520, sz = oz + 40;
+        put(level, "4733", 3, sx, gy, sz, 0);
+        check(!put(level, "4733", 3, sx + 20, gy, sz, 0) && !put(level, "4733", 3, sx + 26, gy, sz, 0) && !put(level, "3005", 3, sx, gy, sz + 20, 0),
+                "a brick with studs on 4 sides can't go right next to another or a plain brick (studs are solid)");
+        check(!put(level, "36841", 3, sx, gy + 24, sz + 24, 2), "a bracket's flap can't go through a side stud");
+        check(put(level, "4733", 3, sx + 28, gy, sz, 0), "two bricks with side studs fit with their studs just touching");
         // The newest pieces in a row (z about -11), to look at.
         double rx = ox + 20;
         for (String part : List.of("3038", "3037", "4286", "60481", "3678b", "4460b", "3747b", "85984", "2420", "2357", "14719", "33909",
@@ -677,7 +685,7 @@ public final class Lab {
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
-                new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "3660", "54200", "99781", "99780", "44728"))),
+                new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "4286", "60481", "4460b", "3747b", "54200"))),
                 new View("newest", new Vec3(31.5, ground + 2.2, -8.6), 200f, 30f, mc -> {}),
                 new View("newest_far", new Vec3(36.0, ground + 2.6, -8.4), 160f, 28f, mc -> {}),
                 new View("brackets", new Vec3(31.6, ground + 2.6, -4.3), 140f, 22f, mc -> hotbar(mc, List.of())),

@@ -27,3 +27,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: book starts at step 1 when placed; the Lab leaves a fresh book; Brick Bin range 8; bevels removed; Lab 46 of 46.
 - 2026-12-20: Brick Bin reach = 3x3 chunks around its own (BrickBinBlockEntity.CHUNKS); Lab 47 of 47.
 - 2026-12-20: catalogue +45 moulds (99), 50.7 % of set pieces covered (was 41.3 %); Lab 47 of 47.
+- 2026-12-20: solid studs (studsHit), corner-aware stud rule, true-angle slope icons; Lab 50 of 50.

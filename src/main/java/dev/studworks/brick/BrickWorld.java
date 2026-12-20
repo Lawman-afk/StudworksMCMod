@@ -104,7 +104,8 @@ public final class BrickWorld {
                 return "block";
             }
         }
-        return Connect.clash(level, placed);
+        String clash = Connect.clash(level, placed);
+        return clash != null ? clash : Connect.studsHit(level, placed);
     }
 
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */
