@@ -54,7 +54,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     public static final int INPUT = 0;
     /** How near (blocks) a player must be to get a step's pieces from a bin. */
-    public static final double REACH = 8;
+    /** How many chunks a bin reaches each way from its own: 1, the 3x3 chunks around it. */
+    public static final int CHUNKS = 1;
 
     private final Materials materials = new Materials(this::changed);
     /** Pieces by (mould << 8 | colour). */
@@ -183,7 +184,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     public static void giveStep(ServerPlayer player, @Nullable BrickBinBlockEntity bin) {
         boolean free = player.getAbilities().instabuild;
         if (bin == null && !free) {
-            player.sendOverlayMessage(Component.translatable("studworks.bin.none_near", (int) REACH));
+            player.sendOverlayMessage(Component.translatable("studworks.bin.none_near"));
             return;
         }
         ItemStack book = InstructionBook.active(player);
@@ -254,18 +255,33 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    /** The nearest bin within reach of a player, or null. */
+    /**
+     * The nearest bin a player is in reach of, or null: a bin reaches the 3x3 chunks around its own (its chunk the
+     * middle; the user's choice), so the bins in reach are those in the player's chunk and the eight around it.
+     */
     public static @Nullable BrickBinBlockEntity near(ServerPlayer player) {
+        return near(player.level(), player.position());
+    }
+
+    /** The nearest bin whose 3x3 chunks hold the point, or null. */
+    public static @Nullable BrickBinBlockEntity near(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 at) {
         BrickBinBlockEntity best = null;
-        double bestD = REACH * REACH;
-        BlockPos at = player.blockPosition();
-        int r = (int) REACH;
-        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r))) {
-            if (player.level().getBlockEntity(pos) instanceof BrickBinBlockEntity bin) {
-                double d = pos.distToCenterSqr(player.position());
-                if (d < bestD) {
-                    bestD = d;
-                    best = bin;
+        double bestD = Double.MAX_VALUE;
+        int cx = net.minecraft.core.SectionPos.blockToSectionCoord(at.x), cz = net.minecraft.core.SectionPos.blockToSectionCoord(at.z);
+        for (int dx = -CHUNKS; dx <= CHUNKS; dx++) {
+            for (int dz = -CHUNKS; dz <= CHUNKS; dz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx + dx, cz + dz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof BrickBinBlockEntity bin && !bin.isRemoved()) {
+                        double d = bin.getBlockPos().distToCenterSqr(at);
+                        if (d < bestD) {
+                            bestD = d;
+                            best = bin;
+                        }
+                    }
                 }
             }
         }

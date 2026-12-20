@@ -52,7 +52,7 @@
   "studworks.bin.get_step": "Get this step's pieces",
   "studworks.bin.take_hint": "Click: a stack. Right-click: one.",
   "studworks.bin.no_book": "No Instruction Book with a placed model in your inventory.",
-  "studworks.bin.none_near": "No Brick Bin within %s blocks.",
+  "studworks.bin.none_near": "No Brick Bin in reach: a Brick Bin reaches its own chunk and the eight around it.",
   "studworks.bin.have_all": "You already have this step's pieces.",
   "studworks.bin.given": "Got %s pieces for this step.",
   "studworks.bin.short": "The bin couldn't make everything. Missing: %s",

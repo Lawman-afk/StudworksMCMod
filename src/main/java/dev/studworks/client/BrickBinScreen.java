@@ -230,9 +230,4 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
         }
         return super.keyPressed(event);
     }
-
-    /** (the reach the step button works within, for its tooltip) */
-    static double reach() {
-        return BrickBinBlockEntity.REACH;
-    }
 }

@@ -295,7 +295,7 @@ The parts bin builders keep by their desk:
   - Leftovers from a batch stay in the bin for later steps.
   - If materials run short, the screen and the callout say exactly what's missing (e.g. "3 Plastic, 1 lime dye").
 - **Creative:** pull any piece in any amount from an empty bin, and each step's pieces come free.
-- **Reach:** a player within a set distance of the bin (8 blocks; a config later) gets pieces from it while building
+- **Reach:** a player within a set distance of the bin (the 3x3 chunks around the bin's own, its chunk the middle: the user's choice) gets pieces from it while building
   with its book. A big build can have the bin beside it.
 
 ## 11. Name and trademark
@@ -382,7 +382,7 @@ by the port tools. Every feature goes to every version.
   the cost shows under the choice; hoppers/pipes in (Plastic, dyes) and out (pieces). Creative makes free.
 - **The Brick Bin** (`make/BrickBin*`, `client/BrickBinScreen`): one slot takes in pieces (by count), Plastic and dyes;
   a searchable grid sorted by piece or colour (click a stack, right-click one); creative shows every piece, endless.
-  "Get this step's pieces" (and the G key within 8 blocks of a bin) gives the active book's step's pieces less what the
+  "Get this step's pieces" (and the G key in a bin's 3x3 chunks) gives the active book's step's pieces less what the
   player carries, from the stock, making missing ones in batches (leftovers kept) and saying what's short. A creative
   player gets them with no bin near.
 - Recipes: the Press (iron, a piston, plastic, a furnace), the Bin (plastic round a chest), the Instruction Book
@@ -480,6 +480,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Seams off; slopes and brackets with bodies of several solids, shapes from the LDraw files | "Nevermind just scratch that idea for now and move on" |
 | 2026-12-20 | A very slight bevel on every box edge makes the seams; icons face the viewer and show real slopes | "Maybe give everything a very slight bevelled edge to create the seam? Also the slopes should have the slop facing the player in the inventory, and the slopes appear as steps" |
 | 2026-12-20 | Placing the book's base starts at step 1; the Brick Bin reaches 8 blocks (was 16); bevels removed | "The instruction book starts the step on the last step of the instructions, rather than the first. Also whats the range of the brick bin because it seems kind of far. And remove the bevelled edges" |
+| 2026-12-20 | A Brick Bin reaches the 3x3 chunks around its own | "You can set it to a 3x3 chunk radius actually, with the chunk the bin is placed in acting as the centre." |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

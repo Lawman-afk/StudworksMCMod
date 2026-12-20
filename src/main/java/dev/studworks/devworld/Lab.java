@@ -797,6 +797,11 @@ public final class Lab {
         level.setBlock(binPos, SWRegistry.BIN.get().defaultBlockState(), 3);
         sign(level, -16, ground, 4, "Brick Press:", "Plastic + dyes in,", "pick a mould and", "colour, make 10");
         sign(level, -18, ground, 4, "Brick Bin: pieces", "and materials in;", "G or its button", "gives a step's");
+        // A bin reaches the 3x3 chunks around its own (it stands in chunk x -2): one chunk over (x -40) yes, two (x -60) no.
+        var binNear = dev.studworks.make.BrickBinBlockEntity.near(level, new net.minecraft.world.phys.Vec3(-40, ground, 6));
+        var binFar = dev.studworks.make.BrickBinBlockEntity.near(level, new net.minecraft.world.phys.Vec3(-60, ground, 6));
+        check(binNear != null && binNear.getBlockPos().equals(binPos) && binFar == null,
+                "a Brick Bin reaches the chunk next to its own but not the one beyond (" + binNear + ", " + binFar + ")");
         var press = (dev.studworks.make.BrickPressBlockEntity) level.getBlockEntity(pressPos);
         var plastic = new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 5);
         press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, plastic);
