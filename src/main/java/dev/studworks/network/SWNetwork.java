@@ -173,7 +173,11 @@ public final class SWNetwork {
                 }
             }
             dev.studworks.brick.Assembly build = dev.studworks.brick.Assembly.of(group);
-            for (BrickWorld.Placed g : group) {
+            boolean copy = dev.studworks.tool.BuildLifter.isCopier(tool);
+            if (copy && !player.getAbilities().instabuild) {
+                return;                                         // (the copier is creative's)
+            }
+            for (BrickWorld.Placed g : copy ? java.util.List.<BrickWorld.Placed>of() : group) {
                 if (level.getBlockEntity(g.cell()) instanceof BrickCellBlockEntity owner) {
                     int i = owner.pieces().indexOf(g.piece());
                     if (i >= 0) {
@@ -218,9 +222,15 @@ public final class SWNetwork {
                     return;
                 }
             }
+            boolean copy = dev.studworks.tool.BuildLifter.isCopier(tool);
+            if (copy && !player.getAbilities().instabuild) {
+                return;
+            }
             if (BrickWorld.placeAll(level, placed)) {
-                dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(dev.studworks.tool.BuildLifter.ref(tool).id());
-                tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+                if (!copy) {                                    // (the copier keeps its build: another copy, and another)
+                    dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(dev.studworks.tool.BuildLifter.ref(tool).id());
+                    tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+                }
                 AABB box = new BrickWorld.Placed(p.cell, at).box();
                 level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.4f);
             }
@@ -253,7 +263,7 @@ public final class SWNetwork {
             }
             dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(ref.id());
             tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
-            for (Piece q : player.getAbilities().instabuild ? java.util.List.<Piece>of() : build.parts()) {
+            for (Piece q : player.getAbilities().instabuild || dev.studworks.tool.BuildLifter.isCopier(tool) ? java.util.List.<Piece>of() : build.parts()) {
                 player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1), net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }

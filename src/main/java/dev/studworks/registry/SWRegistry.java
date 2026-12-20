@@ -76,6 +76,9 @@ public final class SWRegistry {
 
     public static final DeferredItem<dev.studworks.tool.BuildLifter> BUILD_LIFTER = ITEMS.registerItem("build_lifter",
             p -> new dev.studworks.tool.BuildLifter(p.stacksTo(1)));
+    /** The creative Build Copier: copies a build and sets down as many copies as wanted (creative only, not crafted). */
+    public static final DeferredItem<dev.studworks.tool.BuildLifter> BUILD_COPIER = ITEMS.registerItem("build_copier",
+            p -> new dev.studworks.tool.BuildLifter(p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC), true));
 
     public static final DeferredItem<dev.studworks.instructions.InstructionBook> INSTRUCTION_BOOK = ITEMS.registerItem("instruction_book",
             p -> new dev.studworks.instructions.InstructionBook(p.stacksTo(1)));
@@ -96,6 +99,7 @@ public final class SWRegistry {
             .displayItems((params, out) -> {
                 out.accept(INSTRUCTION_BOOK.get());
                 out.accept(BUILD_LIFTER.get());
+                out.accept(BUILD_COPIER.get());
                 out.accept(PRESS_ITEM.get());
                 out.accept(BIN_ITEM.get());
                 out.accept(PLASTIC.get());

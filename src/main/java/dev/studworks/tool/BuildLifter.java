@@ -17,8 +17,25 @@ import net.minecraft.world.item.component.TooltipDisplay;
  * in the air puts the pieces back into the inventory. The lifted build is kept with the world (LiftedBuilds), the tool holding its id (SWRegistry.LIFTED).
  */
 public class BuildLifter extends Item {
+    /** The creative copier: lifting copies the build (the original stays), setting down keeps it, Shift clears it. */
+    private final boolean copier;
+
     public BuildLifter(Properties properties) {
+        this(properties, false);
+    }
+
+    public BuildLifter(Properties properties, boolean copier) {
         super(properties);
+        this.copier = copier;
+    }
+
+    public boolean copier() {
+        return copier;
+    }
+
+    /** Whether a stack is the creative Build Copier. */
+    public static boolean isCopier(ItemStack stack) {
+        return stack.getItem() instanceof BuildLifter l && l.copier;
     }
 
     /** What the tool holds (its build's id and count), or null if empty. */
@@ -36,10 +53,10 @@ public class BuildLifter extends Item {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
         LiftRef a = ref(stack);
         if (a == null) {
-            out.accept(Component.translatable("studworks.lifter.empty").withStyle(ChatFormatting.GRAY));
+            out.accept(Component.translatable(copier ? "studworks.copier.empty" : "studworks.lifter.empty").withStyle(ChatFormatting.GRAY));
         } else {
             out.accept(Component.translatable("studworks.lifter.holding", a.count()).withStyle(ChatFormatting.GRAY));
-            out.accept(Component.translatable("studworks.lifter.place").withStyle(ChatFormatting.DARK_GRAY));
+            out.accept(Component.translatable(copier ? "studworks.copier.place" : "studworks.lifter.place").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

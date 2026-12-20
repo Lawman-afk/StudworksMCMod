@@ -561,6 +561,11 @@ by the port tools. Every feature goes to every version.
   picks which of the build's pieces joins (Shift+V back). It goes down only if every piece fits (the server checks
   each, then places all). Shift+right-click in the air puts the pieces into the inventory.
 
+## As built: the Build Copier (2026-12-21, 26.3)
+- The Build Lifter's creative twin (purple brick in its sprite, epic rarity, in the creative tab only, never crafted,
+  works only for players in creative): right-click a piece to copy it and all joined to it (the build stays where it
+  is); every right-click sets down another copy (R, V as the Lifter); Shift+right-click anywhere clears it.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -607,3 +612,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Items drawn from the world mesh; open studs with real depths, through holes | "Why do things in the inventory keep appearing different to the real world object?"; "for ones that are supposed to be hollow all the way through, should be that" |
 | 2026-12-21 | The Build Lifter: lift a joined build, set it down by any of its pieces | "Can we add a tool that allows the player to pick up built brick connections ... many instructions have builds done in large pieces and then stuck together" |
 | 2026-12-21 | The Build Lifter takes whole models (100,000 pieces, kept with the world); the lowest piece joins first | "The limit should not be that small. I want entire builds to be picked up with it. Also it should default to having the lowest piece be the first" |
+| 2026-12-21 | A creative Build Copier: copies a build, sets down as many copies as wanted, Shift clears | "Can you add a creative version that holds a purple brick in the texture ... place as many copies as it wants? Only being cleared on shift right click" |

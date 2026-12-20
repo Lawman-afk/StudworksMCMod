@@ -332,7 +332,8 @@ public final class Placing {
                     ClientPacketDistributor.sendToServer(new SWNetwork.Lift(hit.owner(), hit.index(), hit.piece()));
                     liftOf = null;
                 }
-            } else if (mc.hasShiftDown() && PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK)) {
+            } else if (mc.hasShiftDown() && (dev.studworks.tool.BuildLifter.isCopier(tool)
+                    || PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK))) {
                 event.setSwingHand(true);
                 ClientPacketDistributor.sendToServer(new SWNetwork.Unload());
             } else {

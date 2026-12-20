@@ -741,6 +741,17 @@ public final class Lab {
             Studworks.LOGGER.info("Lab timing: setting down a {}-piece build took {} ms", tall, (System.nanoTime() - t2) / 1_000_000);
         }
         check(bigDown, "the " + tall + "-piece build goes down on the ground by its lowest piece");
+        // The creative Build Copier: the same tool, copying (one build, set down again and again).
+        var copierStack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_COPIER.get());
+        var lifterStack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
+        boolean twice = false;
+        if (lifted != null) {
+            var one = BrickWorld.at(lifted.parts().getFirst().mould(), 4, ox + 1600, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            var two = BrickWorld.at(lifted.parts().getFirst().mould(), 4, ox + 1700, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            twice = BrickWorld.placeAll(level, lifted.place(0, one)) && BrickWorld.placeAll(level, lifted.place(0, two));
+        }
+        check(dev.studworks.tool.BuildLifter.isCopier(copierStack) && !dev.studworks.tool.BuildLifter.isCopier(lifterStack) && twice,
+                "the Build Copier is the copying one, and one build sets down twice (" + twice + ")");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -1003,6 +1014,7 @@ public final class Lab {
                 new View("ghost_cone", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("3942c"), 4)),
                 // The Build Lifter holding a little build (a plate with a brick on it), aimed at a 2x4 brick.
                 new View("lifter_aim", new Vec3(44.0, ground + 1.7, -10.0), 0f, 62f, mc -> holdLifter(mc)),
+                new View("copier_aim", new Vec3(44.0, ground + 1.7, -10.0), 0f, 62f, mc -> holdLifter(mc, true)),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
@@ -1249,13 +1261,19 @@ public final class Lab {
 
     /** Puts a Build Lifter holding a small build (a 2x4 plate, a 1x2 brick on it) in the player's hand. */
     private static void holdLifter(Minecraft mc) {
+        holdLifter(mc, false);
+    }
+
+    /** As {@link #holdLifter(Minecraft)}; {@code copier}: the creative Build Copier instead. */
+    private static void holdLifter(Minecraft mc, boolean copier) {
         MinecraftServer server = mc.getSingleplayerServer();
         if (server == null) {
             return;
         }
         server.execute(() -> {
             ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-            var stack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
+            var stack = new net.minecraft.world.item.ItemStack(copier ? dev.studworks.registry.SWRegistry.BUILD_COPIER.get()
+                    : dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
             dev.studworks.brick.Assembly small = new dev.studworks.brick.Assembly(List.of(
                     new Piece(Moulds.byPart("3020"), 4, 0, 0, 0, 0, 0, 0, 1, Piece.DEFAULT_SCALE),
                     new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE)));
