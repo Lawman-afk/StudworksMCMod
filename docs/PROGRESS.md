@@ -31,3 +31,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: +49 moulds (148): curved slopes, wedge plates, round shapes, cones, more sizes; 56.5 % of set pieces; Lab 52 of 52.
 - 2026-12-20: curved slopes cut out under their high ends (as the real parts; holes with heights), cone icons tapered (no steps), ghosts drawn whole without inner faces (the corner tile looked cut); Lab 56 of 56.
 - 2026-12-20: Technic first part: 32 moulds (180), joints (holes and shaft segments), real holes drawn, smooth round icons; 64.4 % of set pieces; Lab 63 of 63.
+- 2026-12-20: V steps a pin or axle through every segment both ways round (an axle pin's round end can go in); Lab 64 of 64.

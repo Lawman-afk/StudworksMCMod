@@ -565,6 +565,30 @@ public final class Lab {
             }
         }
         check(!pinInCross, "a pin does not go into an axle hole");
+        // An axle pin goes in either end first (the anchor key steps through both ways round; after the user's look).
+        put(level, "3700", 15, ox + 590, gy, cz + 75, 0);
+        BrickWorld.Placed tb3 = placedAt(level, ox + 590, gy, cz + 75);
+        boolean roundIn = false, crossIn = false;
+        if (tb3 != null) {
+            dev.studworks.brick.Mould ap = Moulds.get(Moulds.byPart("43093"));
+            Vector3d hole = new Vector3d(ox + 590, gy + 14, cz + 75);
+            for (int an = 0; an < ap.shafts().size() * 2; an++) {
+                for (Connect.Spot sp : Connect.onto(level, tb3, Direction.SOUTH, ap, 0, new Vector3d(ox + 590, gy + 14, cz + 86), an)) {
+                    if (BrickWorld.blocked(level, spotPlaced("43093", 1, sp).owned()) != null) {
+                        continue;
+                    }
+                    for (dev.studworks.brick.Mould.Joint j : ap.shafts()) {
+                        Vector3d at = new Vector3d(j.x(), j.y(), j.z());
+                        new org.joml.Quaterniond(sp.turn().x, sp.turn().y, sp.turn().z, sp.turn().w).transform(at).add(sp.x(), sp.y(), sp.z());
+                        if (at.distance(hole) < 0.5) {
+                            roundIn |= !j.cross();
+                            crossIn |= j.cross();
+                        }
+                    }
+                }
+            }
+        }
+        check(roundIn && crossIn, "an axle pin goes into a hole by either end (round " + roundIn + ", cross " + crossIn + ")");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {

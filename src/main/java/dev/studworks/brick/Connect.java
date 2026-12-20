@@ -125,18 +125,23 @@ public final class Connect {
                 if (Math.abs(h.axis.dot(faceN)) < 0.999) {
                     continue;
                 }
-                // The shaft's x along the face's normal, turned about it; segment j at the hole's middle.
-                Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(1, 0, 0, faceN.x, faceN.y, faceN.z));
-                for (int j = 0; j < shafts.size(); j++) {
-                    if (anchor >= 0 && j != Math.floorMod(anchor, shafts.size())) {
+                // Segment j at the hole's middle, the shaft either way round (its x out of the face, or into it), so
+                // either end can go in: the anchor key steps through every segment both ways (after the user's look:
+                // an axle pin's round end could not go in). Unanchored, the most standing out comes first.
+                List<int[]> ways = shaftWays(shafts.size());
+                for (int w = 0; w < ways.size(); w++) {
+                    if (anchor >= 0 && w != Math.floorMod(anchor, ways.size())) {
                         continue;
                     }
+                    int j = ways.get(w)[0], dir = ways.get(w)[1];
                     Mould.Joint sj = shafts.get(j);
-                    if (sj.cross() ? false : h.cross) {
+                    if (!sj.cross() && h.cross) {
                         continue;                               // (a pin's segment in an axle hole)
                     }
+                    Vector3d way = new Vector3d(faceN).mul(dir);
+                    Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(1, 0, 0, way.x, way.y, way.z));
                     Vector3d at = new Vector3d(h.at).sub(q.transform(new Vector3d(sj.x(), sj.y(), sj.z())));
-                    put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), faceN) + j * 0.01, h.at);
+                    put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), faceN) + w * 0.01, h.at);
                 }
             }
         }
@@ -162,6 +167,20 @@ public final class Connect {
                 }
             }
         }
+    }
+
+    /**
+     * The ways a shaft of {@code n} segments goes into a hole: {segment, 1} with its x out of the face (the segments
+     * after it stand out), {segment, -1} the other way round; the most standing out first, then segment order.
+     */
+    public static List<int[]> shaftWays(int n) {
+        List<int[]> ways = new ArrayList<>();
+        for (int j = 0; j < n; j++) {
+            ways.add(new int[] {j, 1});
+            ways.add(new int[] {j, -1});
+        }
+        ways.sort(Comparator.comparingInt((int[] w) -> -(w[1] > 0 ? n - 1 - w[0] : w[0])).thenComparingInt(w -> w[1] > 0 ? 0 : 1).thenComparingInt(w -> w[0]));
+        return ways;
     }
 
     /** Whether a shaft segment already sits in some other piece's hole. */

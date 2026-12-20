@@ -511,7 +511,7 @@ by the port tools. Every feature goes to every version.
 - 32 moulds (180 in all): Technic bricks 1x1 to 1x16 with pin holes (and the 1x2 with two), studless beams 1 to 15
   holes, pins (2L, 3L, axle pin), axles 2 to 12, the bush, the axle and pin joiners. Shapes from the LDraw files.
 - Joints: a Technic hole or a 20 long shaft segment, by its middle and axis (Mould.Joint). A held pin or axle goes into
-  a hole on the aimed face, one segment in, the rest standing out (the anchor key picks the segment); a held piece with
+  a hole on the aimed face, one segment in, the rest standing out (the anchor key picks the segment and which way round, so either end can go in); a held piece with
   holes goes onto a pin's or axle's free segment (the anchor picks the hole), turned about it by the angle keys (pins
   turn freely). Pins need round holes; axles go in round or cross holes. A segment in a hole may overlap that piece.
 - Holes are cut through the bodies (each face fanned from a 16-sided rim) with their insides drawn; icons show dark
