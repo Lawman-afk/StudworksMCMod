@@ -15,3 +15,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 | Scales, miniatures, player shrinking (DESIGN §3) | — |
 | Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
 - 2026-12-20: dye mixes are hand-made recipes of sensible dyes (dark grey = grey dye; greys never take colourful dyes); Lab 28 of 28.
+- 2026-12-20: right-click hand order fixed (book in main hand never places an off-hand piece); Lab check 29, which fails on the old code.

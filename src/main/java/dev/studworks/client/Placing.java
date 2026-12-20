@@ -108,16 +108,21 @@ public final class Placing {
         });
     }
 
+    /**
+     * The hand whose piece a right-click places: the main hand first, as vanilla; an off-hand piece only when the main
+     * hand holds no Instruction Book (the book's right-click wins, so placing a book never also places a piece).
+     */
     private static @Nullable InteractionHand pieceHand(Minecraft mc) {
         if (mc.player == null) {
             return null;
         }
-        for (InteractionHand hand : InteractionHand.values()) {
-            if (mc.player.getItemInHand(hand).getItem() instanceof PieceItem) {
-                return hand;
-            }
+        if (mc.player.getMainHandItem().getItem() instanceof PieceItem) {
+            return InteractionHand.MAIN_HAND;
         }
-        return null;
+        if (mc.player.getMainHandItem().getItem() instanceof dev.studworks.instructions.InstructionBook) {
+            return null;
+        }
+        return mc.player.getOffhandItem().getItem() instanceof PieceItem ? InteractionHand.OFF_HAND : null;
     }
 
     /** Right-click places the held piece; left-click on a piece takes it. */

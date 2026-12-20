@@ -84,6 +84,8 @@ public final class Lab {
     private static BrickWorld.Placed snappedPlate;
     private static final int BOOK_SLOT = 1;
     private static boolean unfinishedBeforeFill;
+    /** Placing the book by a real right-click with a piece in the off hand: what happened ("not run" until it does). */
+    private static String offhandResult = "not run";
     /** The Brick Press and Brick Bin corner (x -18..-14, z 4..8), and what their checks found. */
     private static BlockPos pressPos, binPos;
     private static String binResult = "not run";
@@ -356,7 +358,32 @@ public final class Lab {
                 new View("bin_screen", new Vec3(-18, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, binPos)),
                 new View("makers", new Vec3(-17, ground + 1.8, 3.4), 0f, 25f, mc -> mc.getSingleplayerServer().execute(() ->
                         mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().closeContainer())),
-                new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)));
+                new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)),
+                // The book in the main hand, a clear 1x2 tile in the off hand: a right-click places the book, never the tile.
+                new View("book_offhand", new Vec3(-5.5, eyeY, 1.5), 0f, 50f, mc -> {
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0));
+                    mc.player.getInventory().setSelectedSlot(BOOK_SLOT);
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    server.execute(() -> {
+                        ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                        p.getInventory().setSelectedSlot(BOOK_SLOT);
+                        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,
+                                PieceItem.stack(Moulds.byPart("3069b"), dev.studworks.brick.Palette.byLdraw(47), 16));
+                    });
+                }),
+                new View("book_offhand_click", new Vec3(-5.5, eyeY, 1.5), 0f, 50f,
+                        mc -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey())),
+                new View("book_offhand_placed", new Vec3(-5.5, eyeY + 0.6, 1.0), 0f, 50f, mc -> {
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    server.execute(() -> {
+                        ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                        var d = dev.studworks.instructions.InstructionBook.data(p.getInventory().getItem(BOOK_SLOT));
+                        int tiles = p.getOffhandItem().getCount();
+                        offhandResult = (d.base().isPresent() && tiles == 16 ? "ok" : "wrong") + ": base " + d.base() + ", tiles left " + tiles;
+                        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                    });
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0));
+                }));
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
     }
 
@@ -434,6 +461,7 @@ public final class Lab {
             check(onStud && onRoof,
                     "the missing slope's stand-in stands on the roof, on a stud (" + stand + ")");
             check(unfinishedBeforeFill, "with the stand-in empty the model isn't finished");
+            check(offhandResult.startsWith("ok"), "a right-click with the book places its base and not the off-hand piece (" + offhandResult + ")");
             check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0),
                     "a 1x1 brick on the stand-in's spot fills it, and the model is finished");
         }

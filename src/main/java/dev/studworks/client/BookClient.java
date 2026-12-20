@@ -162,13 +162,15 @@ public final class BookClient {
         }
     }
 
+    /** The hand whose book a right-click uses: the main hand first, as vanilla; an off-hand book only when no piece is in the main hand. */
     private static @Nullable InteractionHand heldBook(Minecraft mc) {
-        for (InteractionHand hand : InteractionHand.values()) {
-            if (mc.player.getItemInHand(hand).getItem() instanceof InstructionBook) {
-                return hand;
-            }
+        if (mc.player.getMainHandItem().getItem() instanceof InstructionBook) {
+            return InteractionHand.MAIN_HAND;
         }
-        return null;
+        if (mc.player.getMainHandItem().getItem() instanceof dev.studworks.brick.PieceItem) {
+            return null;
+        }
+        return mc.player.getOffhandItem().getItem() instanceof InstructionBook ? InteractionHand.OFF_HAND : null;
     }
 
     private static int slotOf(Minecraft mc, InteractionHand hand) {
