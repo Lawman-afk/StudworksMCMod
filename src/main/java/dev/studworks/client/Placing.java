@@ -62,12 +62,21 @@ public final class Placing {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Studworks.MODID, "studworks"));
     public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
             InputConstants.KEY_R, CATEGORY);
+    /** Chooses which of the held piece's holes (its anchor) goes on the stud aimed at: V forward, Shift+V back. */
+    public static final KeyMapping ANCHOR = new KeyMapping("key.studworks.anchor", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_V, CATEGORY);
 
     /** Ticks before the next piece may be taken (or a block broken) after taking one: creative's pause between blocks. */
     private static final int TAKE_PAUSE = 5;
     private static int takeDelay;
     /** The held piece's turn, in degrees (whole quarter turns, or 15 degree steps with Shift+R). */
     private static int angle;
+    /** The held piece's anchor: which hole joins the stud aimed at; -1 for none (its middle goes nearest the aim). */
+    private static int anchor = -1;
+    /** The mould the anchor was chosen for (another mould in hand starts again with none). */
+    private static int anchorMould = -1;
+    /** Where the aimed piece's anchor joins, world LDU, to mark on the ghost (null: no anchor chosen). */
+    private static org.joml.@Nullable Vector3d pin;
     /** Where the held piece would go this frame, and whether it fits. */
     private static BrickWorld.@Nullable Placed aimed;
     private static boolean fits;
@@ -89,6 +98,7 @@ public final class Placing {
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.registerCategory(CATEGORY);
             e.register(TURN);
+            e.register(ANCHOR);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             if (takeDelay > 0) {
@@ -97,6 +107,9 @@ public final class Placing {
             if (pieceHand(Minecraft.getInstance()) != null) {
                 while (TURN.consumeClick()) {
                     angle = Math.floorMod(angle + (Minecraft.getInstance().hasShiftDown() ? 15 : 90), 360);
+                }
+                while (ANCHOR.consumeClick()) {
+                    cycleAnchor(Minecraft.getInstance());
                 }
             }
         });
@@ -125,6 +138,28 @@ public final class Placing {
             return null;
         }
         return mc.player.getOffhandItem().getItem() instanceof PieceItem ? InteractionHand.OFF_HAND : null;
+    }
+
+    /** V: the next of the held piece's holes as its anchor (Shift+V the one before); past the last, none again. */
+    private static void cycleAnchor(Minecraft mc) {
+        InteractionHand hand = pieceHand(mc);
+        if (hand == null || !(mc.player.getItemInHand(hand).getItem() instanceof PieceItem item)) {
+            return;
+        }
+        int count = Moulds.get(item.mould()).holePoints().size();
+        if (item.mould() != anchorMould) {
+            anchor = -1;
+            anchorMould = item.mould();
+        }
+        // -1, 0, 1, ... count - 1, then back to -1.
+        anchor = Math.floorMod(anchor + 1 + (mc.hasShiftDown() ? -1 : 1), count + 1) - 1;
+        mc.player.sendOverlayMessage(anchor < 0 ? net.minecraft.network.chat.Component.translatable("studworks.anchor.none")
+                : net.minecraft.network.chat.Component.translatable("studworks.anchor.hole", anchor + 1, count));
+    }
+
+    /** The anchor for the held mould (none if it was chosen for another). */
+    private static int anchorFor(int mould) {
+        return mould == anchorMould ? anchor : -1;
     }
 
     /** Right-click places the held piece; left-click on a piece takes it. */
@@ -176,6 +211,7 @@ public final class Placing {
      */
     static BrickWorld.@Nullable Placed aim(Minecraft mc, ItemStack held) {
         fits = false;
+        pin = null;
         if (!(held.getItem() instanceof PieceItem item) || mc.player == null || mc.level == null
                 || !(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
             return null;
@@ -195,17 +231,20 @@ public final class Placing {
         if (ph != null) {
             // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
+            int an = anchorFor(item.mould());
             List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face(), m, rel,
-                    new org.joml.Vector3d(p.x, p.y, p.z));
+                    new org.joml.Vector3d(p.x, p.y, p.z), an);
             BrickWorld.Placed first = null;
             int tried = 0;
             for (Connect.Spot spot : spots) {
                 BrickWorld.Placed placed = at(item.mould(), colour, spot.x(), spot.y(), spot.z(), spot.turn(), scale);
                 if (first == null) {
                     first = placed;
+                    pin = an >= 0 ? spot.pin() : null;
                 }
                 if (BrickWorld.blocked(mc.level, placed.owned()) == null) {
                     fits = true;
+                    pin = an >= 0 ? spot.pin() : null;
                     return placed;
                 }
                 if (++tried >= 16) {
@@ -298,6 +337,12 @@ public final class Placing {
         BlockPos cell = BlockPos.containing(x / l, y / l, z / l);
         return new BrickWorld.Placed(cell, new Piece(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
                 (float) (z - cell.getZ() * (double) l), q.x, q.y, q.z, q.w, scale));
+    }
+
+    /** Dev check (devworld.Lab): sets the held piece's anchor (-1 for none). */
+    public static void setAnchor(int mould, int index) {
+        anchorMould = mould;
+        anchor = index;
     }
 
     /** Dev check (devworld.Lab): sets the held piece's turn, in degrees. */
@@ -416,6 +461,19 @@ public final class Placing {
         }
         if (aimed != null) {
             frame(pose, buffer, aimed.cell(), aimed.piece(), fits ? 0xC0FFFFFF : 0xE0FF3030);
+            org.joml.Vector3d joint = pin;
+            if (joint != null) {
+                // The anchor: a yellow star on the ghost's top, over the hole that joins.
+                org.joml.Vector3f up = aimed.piece().rotation().transform(new org.joml.Vector3f(0, 1, 0));
+                double lift = aimed.piece().shape().height() + Mould.STUD_HEIGHT + 2;
+                org.joml.Vector3d at = new org.joml.Vector3d(joint).add(up.x * lift, up.y * lift, up.z * lift);
+                double l = aimed.piece().lduPerBlock(), r = 7;
+                for (int a = 0; a < 3; a++) {
+                    double dx = a == 0 ? r : 0, dy = a == 1 ? r : 0, dz = a == 2 ? r : 0;
+                    line(buffer, pose, (float) ((at.x - dx) / l - cam.x), (float) ((at.y - dy) / l - cam.y), (float) ((at.z - dz) / l - cam.z),
+                            (float) ((at.x + dx) / l - cam.x), (float) ((at.y + dy) / l - cam.y), (float) ((at.z + dz) / l - cam.z), 0xF0FFD020);
+                }
+            }
         } else if (looked != null) {
             frame(pose, buffer, looked.owner(), looked.piece(), 0x90000000);
         }

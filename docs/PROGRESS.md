@@ -19,3 +19,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: step 4 first part; Lab 35 of 35. (Frame rates read ~1,650 today on both this and the last commit: the machine, not the change.)
 - 2026-12-20: lag fix: cell shapes with angled pieces 16x quicker to build (Lab timing line).
 - 2026-12-20: side studs; connectors in any direction; Lab 38 of 38.
+- 2026-12-20: anchor key V; Lab 40 of 40.

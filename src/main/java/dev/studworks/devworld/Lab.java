@@ -82,6 +82,8 @@ public final class Lab {
     private static BrickWorld.Placed handPlaced;
     /** The 1x4 plate the "offgrid_hand" view put on a round plate by aiming, turned 30 degrees with Shift+R. */
     private static BrickWorld.Placed handAngled;
+    /** Whether the "anchor_aim" view's ghost fit (a 1x4 plate by its first hole on a round plate). */
+    private static boolean anchorFits;
     private static boolean sideFits;
     /** The Instruction Book's walk-through: the test set as read, the base, the piece snapped into step 1. */
     private static dev.studworks.instructions.Instructions parsed;
@@ -179,6 +181,7 @@ public final class Lab {
         check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
+        check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
         check(handAngled != null && !handAngled.piece().square() && Math.abs(Math.toDegrees(handAngled.piece().yaw()) - 30) < 0.5
                         && BrickWorld.blocked(level, handAngled.owned()) != null,
                 "aiming at a round plate with a 1x4 plate turned 30 degrees put it there at that angle (" + handAngled + ")");
@@ -354,6 +357,18 @@ public final class Lab {
             }
         }
         check(!turnedFits, "a 1x4 plate can't sit turned on four side studs");
+        // The anchor: with the 1x4 plate's first hole chosen, that hole goes on the stud aimed at (aiming left of the stud,
+        // where without an anchor the plate's middle would go).
+        put(level, "4073", 13, ox + 250, gy, oz + 130, 0);
+        BrickWorld.Placed pinRound = placedAt(level, ox + 250, gy, oz + 130);
+        Connect.Spot anchored = null;
+        if (pinRound != null) {
+            List<Connect.Spot> sps = Connect.onto(level, pinRound, Direction.UP, Moulds.get(Moulds.byPart("3710")), 0, new Vector3d(ox + 245, gy + 8, oz + 130), 0);
+            anchored = sps.isEmpty() ? null : sps.getFirst();
+        }
+        check(anchored != null && Math.abs(anchored.x() - (ox + 280)) < 0.01 && Math.abs(anchored.z() - (oz + 130)) < 0.01,
+                "with its first hole as the anchor, a 1x4 plate puts that hole on the stud aimed at (" + anchored + ")");
+        put(level, "4073", 4, 23 * L + 10, gy, -6 * L + 10, 0);                  // for the "anchor_aim" view
         put(level, "87087", 2, ox + 130, gy, oz + 210, 0);
         put(level, "4070", 0, ox + 160, gy, oz + 210, 0);
         put(level, "11211", 5, ox + 200, gy, oz + 210, 0);
@@ -506,7 +521,7 @@ public final class Lab {
 
         offGrid(level, gy);
 
-        sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns it");
+        sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns, V anchor");
         // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
         bookBase = new BlockPos(-10, ground, 6);
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
@@ -555,6 +570,16 @@ public final class Lab {
                 new View("bin_screen", new Vec3(-18, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, binPos)),
                 new View("makers", new Vec3(-17, ground + 1.8, 3.4), 0f, 25f, mc -> mc.getSingleplayerServer().execute(() ->
                         mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().closeContainer())),
+                new View("anchor_aim", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
+                    holdPiece(mc, Moulds.byPart("3710"), 1);
+                    Placing.setAngle(0);
+                    Placing.setAnchor(Moulds.byPart("3710"), 0);
+                }),
+                new View("anchor_fits", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
+                    anchorFits = Placing.fitsNow(mc);
+                    Placing.setAnchor(-1, -1);
+                    hold(mc, -1);
+                }),
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),

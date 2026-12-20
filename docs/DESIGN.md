@@ -411,6 +411,11 @@ by the port tools. Every feature goes to every version.
   pointing out of the aimed face, lying with its up along them (turnable about them), and the stud rule checks every
   stud against every underside it meets, whichever way the pieces lie. Pieces on sideways pieces' studs work the same.
 - Lab: 3 more checks (a plate on four side studs, tiles on that sideways plate, no turned plate on four side studs).
+- **The anchor** (after the user's word): V chooses which of the held piece's holes (or, under a piece, top studs)
+  joins the stud aimed at (Shift+V back; past the last, none: the piece's middle nearest the aim, as before). A yellow
+  star on the ghost's top marks it; the action bar says which. It resets when another mould is in hand.
+- The headlight brick (4070) is so far the 1x1 side-stud brick under its own name: its real recess and back slot are not
+  modelled (DESIGN §7 notes; told to the user).
 - Still to come in step 4: brackets (need bodies of more than one box), Technic holes and pins, clips and bars, hinges.
 
 ## Decision log
@@ -427,6 +432,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | A right-click uses the main hand first, as vanilla: with the book in the main hand an off-hand piece is never placed (it had been, and the book wasn't) | "the brick was a real mineable object" (a clear 1x2 tile appearing when the book was placed) |
 | 2026-12-20 | Step 4, first part: jumpers, round pieces, any-angle turning on one stud (Shift+R, 15 degrees), the angle rule and the stud rule | "Alright lets continue development then." |
 | 2026-12-20 | Lag fix (cell shapes), then side studs and connectors in every direction | "Im getting some lag spikes as I place angled bricks. And then keep it up" |
+| 2026-12-20 | An anchor key (V) chooses the held piece's joining hole | "we need a way of adjust which stud is the \"main\" controlled one the player places" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

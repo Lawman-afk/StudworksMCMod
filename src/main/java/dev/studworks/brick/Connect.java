@@ -34,8 +34,11 @@ public final class Connect {
 
     private Connect() {}
 
-    /** A place for the held piece: its underside's middle (world LDU) and its turn. */
-    public record Spot(double x, double y, double z, Quaternionf turn) {
+    /**
+     * A place for the held piece: its underside's middle (world LDU) and its turn; {@code rank} orders the places (how far
+     * from the aim), and {@code pin} is where its anchor sits (the stud or hole it joins at, world LDU).
+     */
+    public record Spot(double x, double y, double z, Quaternionf turn, double rank, Vector3d pin) {
         /** Its turn about the vertical (radians), for upright pieces. */
         public double yaw() {
             org.joml.Vector3f ax = turn.transform(new org.joml.Vector3f(1, 0, 0));
@@ -92,6 +95,15 @@ public final class Connect {
      * click the piece onto a second stud.
      */
     public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim) {
+        return onto(level, target, face, held, rel, aim, -1);
+    }
+
+    /**
+     * As {@link #onto(BlockGetter, BrickWorld.Placed, Direction, Mould, double, Vector3d)}, with the held piece's anchor
+     * chosen: {@code anchor} picks which of its holes (or, under a piece, its top studs) joins, and that joint goes to the
+     * target's stud (or hole) nearest the aim; -1 lets the piece's middle go nearest the aim instead.
+     */
+    public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor) {
         List<Spot> out = new ArrayList<>();
         Piece t = target.piece();
         Quaterniond qt = turn(t);
@@ -101,13 +113,15 @@ public final class Connect {
         if (tDown.dot(faceN) > 0.999) {
             // Under the target: the held piece upright as the target is, its top studs in the target's holes.
             Quaterniond q = new Quaterniond(qt).rotateY(rel);
+            List<Mould.Stud> tops = held.allStuds().stream().filter(Mould.Stud::onTop).toList();
             for (Point hole : holes(target)) {
-                for (Mould.Stud s : held.allStuds()) {
-                    if (!s.onTop()) {
+                for (int i = 0; i < tops.size(); i++) {
+                    if (anchor >= 0 && i != Math.floorMod(anchor, tops.size())) {
                         continue;
                     }
+                    Mould.Stud s = tops.get(i);
                     Vector3d at = new Vector3d(hole.at).sub(q.transform(new Vector3d(s.x(), s.y(), s.z())));
-                    add(out, seen, at, q, faceN, aim);
+                    add(out, seen, at, q, faceN, aim, anchor >= 0 ? hole.at : null);
                 }
             }
         } else {
@@ -122,7 +136,12 @@ public final class Connect {
                 if (sAt.distance(aim) > REACH + (held.width() + held.depth()) * Mould.STUD) {
                     continue;
                 }
-                for (float[] h : held.holePoints()) {
+                List<float[]> holes = held.holePoints();
+                for (int i = 0; i < holes.size(); i++) {
+                    if (anchor >= 0 && i != Math.floorMod(anchor, holes.size())) {
+                        continue;
+                    }
+                    float[] h = holes.get(i);
                     Vector3d at = new Vector3d(sAt).sub(q.transform(new Vector3d(h[0], 0, h[1])));
                     Quaterniond qq = q;
                     if (!quarter(rel)) {
@@ -132,17 +151,21 @@ public final class Connect {
                             at = new Vector3d(sAt).sub(qq.transform(new Vector3d(h[0], 0, h[1])));
                         }
                     }
-                    add(out, seen, at, qq, n, aim);
+                    add(out, seen, at, qq, n, aim, anchor >= 0 ? sAt : null);
                 }
             }
         }
-        out.sort(Comparator.comparingDouble(sp -> across(new Vector3d(sp.x, sp.y, sp.z).sub(aim), faceN)));
+        out.sort(Comparator.comparingDouble(Spot::rank));
         return out;
     }
 
-    /** A spot, once (several stud-hole pairs give the same place), if it lies near the aim across the joint. */
-    private static void add(List<Spot> out, List<Vector3d> seen, Vector3d at, Quaterniond q, Vector3d n, Vector3d aim) {
-        if (across(new Vector3d(at).sub(aim), n) > REACH) {
+    /**
+     * A spot, once (several stud-hole pairs give the same place), if it lies near the aim across the joint: its middle,
+     * or with an anchor chosen ({@code pin} not null), the joint.
+     */
+    private static void add(List<Spot> out, List<Vector3d> seen, Vector3d at, Quaterniond q, Vector3d n, Vector3d aim, @Nullable Vector3d pin) {
+        double rank = across(new Vector3d(pin != null ? pin : at).sub(aim), n);
+        if (rank > REACH) {
             return;
         }
         for (Vector3d v : seen) {
@@ -151,7 +174,8 @@ public final class Connect {
             }
         }
         seen.add(at);
-        out.add(new Spot(at.x, at.y, at.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w)));
+        out.add(new Spot(at.x, at.y, at.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), rank,
+                pin != null ? new Vector3d(pin) : new Vector3d(at)));
     }
 
     /** The length of a vector's part across a direction (in the plane it is the normal of). */
