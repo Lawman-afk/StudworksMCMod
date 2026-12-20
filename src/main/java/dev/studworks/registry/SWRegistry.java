@@ -70,6 +70,13 @@ public final class SWRegistry {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.instructions.BookData>> BOOK = COMPONENTS.registerComponentType(
             "book", b -> b.persistent(dev.studworks.instructions.BookData.CODEC).networkSynchronized(dev.studworks.instructions.BookData.STREAM_CODEC.cast()));
 
+    /** A Build Lifter's lifted build. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.brick.Assembly>> ASSEMBLY = COMPONENTS.registerComponentType(
+            "assembly", b -> b.persistent(dev.studworks.brick.Assembly.CODEC).networkSynchronized(dev.studworks.brick.Assembly.STREAM_CODEC.cast()));
+
+    public static final DeferredItem<dev.studworks.tool.BuildLifter> BUILD_LIFTER = ITEMS.registerItem("build_lifter",
+            p -> new dev.studworks.tool.BuildLifter(p.stacksTo(1)));
+
     public static final DeferredItem<dev.studworks.instructions.InstructionBook> INSTRUCTION_BOOK = ITEMS.registerItem("instruction_book",
             p -> new dev.studworks.instructions.InstructionBook(p.stacksTo(1)));
 
@@ -88,6 +95,7 @@ public final class SWRegistry {
             .icon(() -> PieceItem.stack(Moulds.byPart("3001"), 2, 1))
             .displayItems((params, out) -> {
                 out.accept(INSTRUCTION_BOOK.get());
+                out.accept(BUILD_LIFTER.get());
                 out.accept(PRESS_ITEM.get());
                 out.accept(BIN_ITEM.get());
                 out.accept(PLASTIC.get());

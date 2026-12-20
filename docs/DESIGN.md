@@ -546,6 +546,15 @@ by the port tools. Every feature goes to every version.
   down a bar. The round 1x1 plate's stud is solid (as the part): bars go only into its underside.
 - A bar in a stud no longer hides the stud; bars and pins never float beside a piece; a thin piece is easy to take.
 
+## As built: the Build Lifter (2026-12-21, 26.3)
+- A tool (two iron ingots and plastic, crafted diagonally): right-click a piece to lift it and every piece joined to
+  it (through any chain of studs in holes, pins and axles in holes, bars in clips or holes; at most 512 pieces); the
+  pieces it would take are outlined first. The build rides on the tool (kept in the item).
+- Right-click again to set it down: a ghost of the whole build follows the aim, placed as a held piece of the joining
+  part would be (on studs, under pieces, on side studs, on clips and pins, on the ground), turned by R and Shift+R; V
+  picks which of the build's pieces joins (Shift+V back). It goes down only if every piece fits (the server checks
+  each, then places all). Shift+right-click in the air puts the pieces into the inventory.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -590,3 +599,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Clips and bars: grips (bar, clip, bar hole); clips slide along bars and turn about them | "Good, let's move on to clips and bars please." |
 | 2026-12-20 | Open studs from the part files take bars | "you need to stat adding in the variations of bricks with the hole through them like the 1x1 side stud piece that has a hole in it" |
 | 2026-12-20 | Items drawn from the world mesh; open studs with real depths, through holes | "Why do things in the inventory keep appearing different to the real world object?"; "for ones that are supposed to be hollow all the way through, should be that" |
+| 2026-12-21 | The Build Lifter: lift a joined build, set it down by any of its pieces | "Can we add a tool that allows the player to pick up built brick connections ... many instructions have builds done in large pieces and then stuck together" |

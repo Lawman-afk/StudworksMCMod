@@ -89,6 +89,19 @@ public final class Placing {
     private static final SubmitNodeCollector.CustomGeometryRenderer GHOST = Placing::ghost;
     private static final SubmitNodeCollector.CustomGeometryRenderer OUTLINE = Placing::outline;
     private static Vec3 cam = Vec3.ZERO;
+    /** The Build Lifter: the lifted build where it would go this frame (empty if none), whether it fits, and the part V chose. */
+    private static List<BrickWorld.Placed> build = List.of();
+    private static boolean buildFits;
+    private static int buildPart;
+    /** The Build Lifter, empty: the pieces a right-click would lift (the looked-at piece and all joined to it). */
+    private static List<BrickWorld.Placed> liftPreview = List.of();
+    private static @Nullable Piece liftOf;
+    private static int liftAge;
+    /** Whether each place tried for the lifted build fits (by the reference part's place), kept a moment. */
+    private static final java.util.Map<BrickWorld.Placed, Boolean> BUILD_FITS = new java.util.HashMap<>();
+    private static dev.studworks.brick.@Nullable Assembly buildOf;
+    private static int buildAge;
+
     /** The book's ghost pieces this frame. */
     private static List<BookClient.Ghost> book = List.of();
 
@@ -110,6 +123,19 @@ public final class Placing {
                 }
                 while (ANCHOR.consumeClick()) {
                     cycleAnchor(Minecraft.getInstance());
+                }
+            } else if (lifter(Minecraft.getInstance()) != null) {
+                Minecraft mc = Minecraft.getInstance();
+                while (TURN.consumeClick()) {
+                    angle = Math.floorMod(angle + (mc.hasShiftDown() ? 15 : 90), 360);
+                }
+                while (ANCHOR.consumeClick()) {
+                    // V: which of the build's pieces joins what is aimed at (Shift+V back).
+                    int n = dev.studworks.tool.BuildLifter.held(lifter(mc)).parts().size();
+                    if (n > 0) {
+                        buildPart = Math.floorMod(buildPart + (mc.hasShiftDown() ? -1 : 1), n);
+                        mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.part", buildPart + 1, n));
+                    }
                 }
             }
         });
@@ -158,6 +184,63 @@ public final class Placing {
                 : net.minecraft.network.chat.Component.translatable(!hm.shafts().isEmpty() ? "studworks.anchor.end" : !hm.grips().isEmpty() ? "studworks.anchor.way" : "studworks.anchor.hole", anchor + 1, count));
     }
 
+    /** The main hand's Build Lifter, or null. */
+    static @Nullable ItemStack lifter(Minecraft mc) {
+        return mc.player != null && mc.player.getMainHandItem().getItem() instanceof dev.studworks.tool.BuildLifter ? mc.player.getMainHandItem() : null;
+    }
+
+    /**
+     * The Build Lifter's aim (sets {@link #build}, {@link #buildFits}, {@link #liftPreview}): empty, the pieces a
+     * right-click would lift; holding a build, where it goes (its part {@link #buildPart} placed as a held piece of
+     * that mould would be, turned by R, the rest following), the first place all of it fits.
+     */
+    private static void aimLifter(Minecraft mc, ItemStack tool) {
+        build = List.of();
+        buildFits = false;
+        liftPreview = List.of();
+        dev.studworks.brick.Assembly a = dev.studworks.tool.BuildLifter.held(tool);
+        if (a.isEmpty()) {
+            PieceRay.Hit h = PieceRay.look(mc.player);
+            if (h == null) {
+                liftOf = null;
+                return;
+            }
+            if (h.piece() != liftOf || ++liftAge > 20) {
+                liftOf = h.piece();
+                liftAge = 0;
+                liftCache = dev.studworks.brick.Assembly.connected(mc.level, new BrickWorld.Placed(h.owner(), h.piece()));
+            }
+            liftPreview = liftCache;
+            return;
+        }
+        if (!(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        if (a != buildOf || ++buildAge > 10) {
+            BUILD_FITS.clear();
+            buildOf = a;
+            buildAge = 0;
+        }
+        int k = Math.floorMod(buildPart, a.parts().size());
+        Piece pk = a.parts().get(k);
+        BrickWorld.Placed ref = aimFor(mc, hr, pk.mould(), pk.colour(), at -> BUILD_FITS.computeIfAbsent(at, x -> {
+            for (BrickWorld.Placed b : a.place(k, x)) {
+                if (BrickWorld.blocked(mc.level, b.owned()) != null) {
+                    return false;
+                }
+            }
+            return true;
+        }), -1, false);
+        if (ref != null) {
+            build = a.place(k, ref);
+            buildFits = fits;
+            buildRef = ref;
+        }
+    }
+
+    private static List<BrickWorld.Placed> liftCache = List.of();
+    private static BrickWorld.@Nullable Placed buildRef;
+
     /** The anchor for the held mould (none if it was chosen for another). */
     private static int anchorFor(int mould) {
         return mould == anchorMould ? anchor : -1;
@@ -167,6 +250,31 @@ public final class Placing {
     private static void input(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
+            return;
+        }
+        if (event.isUseItem() && lifter(mc) != null) {
+            event.setCanceled(true);
+            ItemStack tool = lifter(mc);
+            if (dev.studworks.tool.BuildLifter.held(tool).isEmpty()) {
+                PieceRay.Hit hit = PieceRay.look(mc.player);
+                event.setSwingHand(hit != null);
+                if (hit != null) {
+                    ClientPacketDistributor.sendToServer(new SWNetwork.Lift(hit.owner(), hit.index(), hit.piece()));
+                    liftOf = null;
+                }
+            } else if (mc.hasShiftDown() && PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK)) {
+                event.setSwingHand(true);
+                ClientPacketDistributor.sendToServer(new SWNetwork.Unload());
+            } else {
+                aimLifter(mc, tool);
+                if (!build.isEmpty() && buildFits && buildRef != null) {
+                    event.setSwingHand(true);
+                    ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.held(tool).parts().size()),
+                            buildRef.cell(), buildRef.piece()));
+                } else {
+                    event.setSwingHand(false);
+                }
+            }
             return;
         }
         if (event.isUseItem()) {
@@ -222,8 +330,18 @@ public final class Placing {
             fits = BrickWorld.blocked(mc.level, snapped.owned()) == null;
             return snapped;                                     // its place in the book's step
         }
-        Mould m = Moulds.get(item.mould());
-        int colour = PieceItem.colour(held);
+        return aimFor(mc, hr, item.mould(), PieceItem.colour(held), p -> BrickWorld.blocked(mc.level, p.owned()) == null, anchorFor(item.mould()), true);
+    }
+
+    /**
+     * Where a piece of mould {@code mouldIndex} goes for the player's aim, the first place {@code ok} takes (a held
+     * piece: it fits; a lifted build: all of it fits), with anchor {@code an}; sets {@link #fits}. {@code mark}: show
+     * the anchor's joint.
+     */
+    static BrickWorld.@Nullable Placed aimFor(Minecraft mc, BlockHitResult hr, int mouldIndex, int colour, java.util.function.Predicate<BrickWorld.Placed> ok,
+                                             int an, boolean mark) {
+        fits = false;
+        Mould m = Moulds.get(mouldIndex);
         int scale = Piece.DEFAULT_SCALE, l = Mould.STUD * scale;
         double rel = Math.toRadians(angle);
         Vec3 eye = mc.player.getEyePosition();
@@ -232,20 +350,19 @@ public final class Placing {
         if (ph != null) {
             // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
-            int an = anchorFor(item.mould());
             List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face(), m, rel,
                     new org.joml.Vector3d(p.x, p.y, p.z), an);
             BrickWorld.Placed first = null;
             int tried = 0;
             for (Connect.Spot spot : spots) {
-                BrickWorld.Placed placed = at(item.mould(), colour, spot.x(), spot.y(), spot.z(), spot.turn(), scale);
+                BrickWorld.Placed placed = at(mouldIndex, colour, spot.x(), spot.y(), spot.z(), spot.turn(), scale);
                 if (first == null) {
                     first = placed;
-                    pin = an >= 0 ? spot.pin() : null;
+                    pin = mark && an >= 0 ? spot.pin() : null;
                 }
-                if (BrickWorld.blocked(mc.level, placed.owned()) == null) {
+                if (ok.test(placed)) {
                     fits = true;
-                    pin = an >= 0 ? spot.pin() : null;
+                    pin = mark && an >= 0 ? spot.pin() : null;
                     return placed;
                 }
                 if (++tried >= 16) {
@@ -312,14 +429,14 @@ public final class Placing {
                 case NORTH -> { z = p.z - hz; y = snapY(p.y, bottom, h); }
             }
         }
-        BrickWorld.Placed placed = at(item.mould(), colour, x, y, z, yaw, scale);
-        fits = BrickWorld.blocked(mc.level, placed.owned()) == null;
+        BrickWorld.Placed placed = at(mouldIndex, colour, x, y, z, yaw, scale);
+        fits = ok.test(placed);
         if (!fits && side) {
             // Against a side, the nearest plate height that fits (aiming low on a bottom brick would sink it into the ground).
             for (int k = 1; k <= 6 && !fits; k++) {
                 for (int sign : new int[] {1, -1}) {
-                    BrickWorld.Placed tryAt = at(item.mould(), colour, x, y + sign * k * Mould.PLATE, z, yaw, scale);
-                    if (BrickWorld.blocked(mc.level, tryAt.owned()) == null) {
+                    BrickWorld.Placed tryAt = at(mouldIndex, colour, x, y + sign * k * Mould.PLATE, z, yaw, scale);
+                    if (ok.test(tryAt)) {
                         placed = tryAt;
                         fits = true;
                         break;
@@ -390,13 +507,20 @@ public final class Placing {
         Minecraft mc = Minecraft.getInstance();
         InteractionHand hand = pieceHand(mc);
         aimed = hand == null ? null : aim(mc, mc.player.getItemInHand(hand));
-        looked = hand == null && mc.player != null ? PieceRay.look(mc.player) : null;
+        ItemStack tool = hand == null ? lifter(mc) : null;
+        if (tool != null) {
+            aimLifter(mc, tool);
+        } else {
+            build = List.of();
+            liftPreview = List.of();
+        }
+        looked = hand == null && tool == null && mc.player != null ? PieceRay.look(mc.player) : null;
         book = BookClient.ghosts(mc);
-        if (aimed == null && looked == null && book.isEmpty()) {
+        if (aimed == null && looked == null && book.isEmpty() && build.isEmpty() && liftPreview.isEmpty()) {
             return;
         }
         cam = event.getLevelRenderState().cameraRenderState.pos;
-        if (aimed != null || !book.isEmpty()) {
+        if (aimed != null || !book.isEmpty() || !build.isEmpty()) {
             STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.debugQuads(), GHOST));
         }
         STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.linesTranslucent(), OUTLINE));
@@ -430,6 +554,9 @@ public final class Placing {
             } else {
                 piece(pose, buffer, g.at(), g.argb());
             }
+        }
+        for (BrickWorld.Placed b : build) {
+            piece(pose, buffer, b, (0x90 << 24) | (buildFits ? Palette.get(b.piece().colour()).rgb() : 0xE02020));
         }
         BrickWorld.Placed at = aimed;
         if (at != null) {
@@ -483,6 +610,13 @@ public final class Placing {
             }
         } else if (looked != null) {
             frame(pose, buffer, looked.owner(), looked.piece(), 0x90000000);
+        }
+        // The Build Lifter: what it would lift (white frames), or the joining piece of the build set down.
+        for (BrickWorld.Placed p : liftPreview) {
+            frame(pose, buffer, p.cell(), p.piece(), 0xB0FFFFFF);
+        }
+        if (!build.isEmpty() && buildRef != null) {
+            frame(pose, buffer, buildRef.cell(), buildRef.piece(), buildFits ? 0xF0FFD020 : 0xE0FF3030);
         }
     }
 

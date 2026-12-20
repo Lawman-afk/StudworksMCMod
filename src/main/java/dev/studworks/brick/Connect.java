@@ -797,6 +797,34 @@ public final class Connect {
         return out;
     }
 
+    /**
+     * Whether two placed pieces are joined: a stud of one in a hole of the other, a pin's or axle's segment of one in
+     * a Technic hole of the other, or a bar of one in a clip or bar hole of the other (the Build Lifter's chains).
+     */
+    public static boolean joined(BrickWorld.Placed a, BrickWorld.Placed b) {
+        for (Point s : studs(a)) {
+            if (inHole(s, b)) {
+                return true;
+            }
+        }
+        for (Point s : studs(b)) {
+            if (inHole(s, a)) {
+                return true;
+            }
+        }
+        for (int i = 0; i < a.piece().shape().shafts().size(); i++) {
+            if (seated(a, i, b)) {
+                return true;
+            }
+        }
+        for (int i = 0; i < b.piece().shape().shafts().size(); i++) {
+            if (seated(b, i, a)) {
+                return true;
+            }
+        }
+        return !barJoins(a, b).isEmpty();
+    }
+
     /** Whether a stud sits in one of a piece's holes (pointing into its underside, on its plane, at a hole). */
     private static boolean inHole(Point stud, BrickWorld.Placed p) {
         Quaterniond q = turn(p.piece());

@@ -679,6 +679,41 @@ public final class Lab {
                 new net.minecraft.world.phys.Vec3((ox + 1150) / L, (gy + 40) / L, (cz + 75 - 60) / L), null);
         check(aimed != null && aimed.piece() == coneBarP.piece(), "a bar is found by aiming at it (thin as it is)"
                 + (coneBarP == null ? " (no bar)" : aimed == null ? " (nothing)" : " (" + aimed.piece().shape().key() + ")"));
+        // The Build Lifter: a 2x4 plate with a 1x2 brick on it, a 1x1 brick beside it (not joined); lift the plate's
+        // build, set it down on a 2x4 brick elsewhere.
+        put(level, "3020", 4, ox + 1250, gy, cz + 75, 0);
+        check(put(level, "3004", 1, ox + 1230, gy + 8, cz + 65, 0), "the test build's 1x2 brick goes on the plate's studs");
+        put(level, "3005", 14, ox + 1300, gy, cz + 75, 0);
+        BrickWorld.Placed sub = placedAt(level, ox + 1250, gy, cz + 75, "3020");
+        List<BrickWorld.Placed> group = sub == null ? List.of() : dev.studworks.brick.Assembly.connected(level, sub);
+        check(group.size() == 2, "the lifter finds the plate and the brick on it, not the brick beside it (" + group.size() + ")");
+        dev.studworks.brick.Assembly lifted = group.isEmpty() ? null : dev.studworks.brick.Assembly.of(group);
+        for (BrickWorld.Placed g : group) {
+            if (level.getBlockEntity(g.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+                BrickWorld.remove(level, g.cell(), owner.pieces().indexOf(g.piece()));
+            }
+        }
+        check(put(level, "3001", 15, ox + 1400, gy, cz + 75, 1), "the lifter test's base (a 2x4 brick turned a quarter) is placed");
+        put(level, "3001", 2, 44 * L, gy, -9.35 * L, 0);       // (under the lifter view's aim)
+        BrickWorld.Placed base = placedAt(level, ox + 1400, gy, cz + 75, "3001");
+        boolean setDown = false;
+        StringBuilder whySet = new StringBuilder(lifted == null ? " (nothing lifted)" : base == null ? " (no base)" : "");
+        if (lifted != null && base != null) {
+            for (Connect.Spot sp : Connect.onto(level, base, Direction.UP, Moulds.get(lifted.parts().getFirst().mould()), 0, new Vector3d(ox + 1400, gy + 24, cz + 75))) {
+                var at = BrickWorld.at(lifted.parts().getFirst().mould(), 4, sp.x(), sp.y(), sp.z(), sp.turn(), Piece.DEFAULT_SCALE);
+                var whole = lifted.place(0, at);
+                for (var w : whole) {
+                    whySet.append(' ').append(Moulds.get(w.piece().mould()).part()).append(':').append(BrickWorld.blocked(level, w.owned()));
+                }
+                if (BrickWorld.placeAll(level, whole)) {
+                    setDown = placedAt(level, sp.x(), sp.y(), sp.z(), "3020") != null && whole.size() == 2
+                            && BrickWorld.piecesIn(level, whole.get(1).owned().cell()).stream().anyMatch(q -> q.piece().mould() == Moulds.byPart("3004"));
+                    pieceCount += 2;
+                    break;
+                }
+            }
+        }
+        check(setDown, "the lifted build goes down on a 2x4 brick, turned to fit, the 1x2 brick still on its plate" + (setDown ? "" : whySet.toString()));
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -939,6 +974,8 @@ public final class Lab {
                 new View("ghost_corner", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("14719"), 1)),
                 new View("ghost_curve", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("61678"), 14)),
                 new View("ghost_cone", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("3942c"), 4)),
+                // The Build Lifter holding a little build (a plate with a brick on it), aimed at a 2x4 brick.
+                new View("lifter_aim", new Vec3(44.0, ground + 1.7, -10.0), 0f, 62f, mc -> holdLifter(mc)),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
@@ -1181,6 +1218,22 @@ public final class Lab {
                 p.getInventory().setItem(p.getInventory().getSelectedSlot(), PieceItem.stack(mould, colour, 16));
             });
         }
+    }
+
+    /** Puts a Build Lifter holding a small build (a 2x4 plate, a 1x2 brick on it) in the player's hand. */
+    private static void holdLifter(Minecraft mc) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            var stack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
+            stack.set(dev.studworks.registry.SWRegistry.ASSEMBLY.get(), new dev.studworks.brick.Assembly(List.of(
+                    new Piece(Moulds.byPart("3020"), 4, 0, 0, 0, 0, 0, 0, 1, Piece.DEFAULT_SCALE),
+                    new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE))));
+            p.getInventory().setItem(p.getInventory().getSelectedSlot(), stack);
+        });
     }
 
     /** Fills hotbar slots 2.. with these parts (to see their icons), emptying the rest of them. */

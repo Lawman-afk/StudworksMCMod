@@ -152,12 +152,44 @@ public final class BrickWorld {
         return false;
     }
 
+    /** A piece of this mould and colour with its underside's middle at (x, y, z) world LDU, turned {@code q}. */
+    public static Placed at(int mould, int colour, double x, double y, double z, org.joml.Quaternionf q, int scale) {
+        int l = Mould.STUD * scale;
+        BlockPos cell = BlockPos.containing(x / l, y / l, z / l);
+        return new Placed(cell, new Piece(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
+                (float) (z - cell.getZ() * (double) l), q.x, q.y, q.z, q.w, scale));
+    }
+
+    /**
+     * Puts a whole build in the world (server), or none of it: every piece must fit before any is put (each is checked
+     * against the world as it was, so the build's own pieces never block one another).
+     */
+    public static boolean placeAll(Level level, List<Placed> build) {
+        List<Placed> owned = new ArrayList<>(build.size());
+        for (Placed p : build) {
+            Placed o = p.owned();
+            if (blocked(level, o) != null) {
+                return false;
+            }
+            owned.add(o);
+        }
+        for (Placed o : owned) {
+            put(level, o);
+        }
+        return true;
+    }
+
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */
     public static boolean place(Level level, Placed aimed) {
         Placed placed = aimed.owned();
         if (blocked(level, placed) != null) {
             return false;
         }
+        return put(level, placed);
+    }
+
+    /** Puts an owned piece into its cells, unchecked. */
+    private static boolean put(Level level, Placed placed) {
         List<BlockPos> cells = cells(placed.box());
         for (BlockPos pos : cells) {
             if (!level.getBlockState(pos).is(SWRegistry.CELL.get())) {

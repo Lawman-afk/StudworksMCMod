@@ -36,6 +36,9 @@ public final class SWNetwork {
             var registrar = event.registrar(VERSION);
             registrar.playToServer(Place.TYPE, Place.CODEC, Place::handle);
             registrar.playToServer(Take.TYPE, Take.CODEC, Take::handle);
+            registrar.playToServer(Lift.TYPE, Lift.CODEC, Lift::handle);
+            registrar.playToServer(SetDown.TYPE, SetDown.CODEC, SetDown::handle);
+            registrar.playToServer(Unload.TYPE, Unload.CODEC, Unload::handle);
             BookNetwork.register(event, VERSION);
         });
     }
@@ -124,6 +127,125 @@ public final class SWNetwork {
             }
             AABB box = placed.box();
             level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.4f, 1.6f);
+        }
+    }
+
+    /** The main hand's Build Lifter, or empty. */
+    private static ItemStack lifter(ServerPlayer player) {
+        ItemStack held = player.getMainHandItem();
+        return held.getItem() instanceof dev.studworks.tool.BuildLifter ? held : ItemStack.EMPTY;
+    }
+
+    /** Lift the piece at {@code index} of the cell at {@code owner} (if it is still {@code piece}) and all joined to it. */
+    public record Lift(BlockPos owner, int index, Piece piece) implements CustomPacketPayload {
+        public static final Type<Lift> TYPE = payloadType("lift");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Lift> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Lift::owner, ByteBufCodecs.VAR_INT, Lift::index, Piece.STREAM_CODEC.cast(), Lift::piece, Lift::new);
+
+        @Override
+        public Type<Lift> type() {
+            return TYPE;
+        }
+
+        static void handle(Lift p, IPayloadContext context) {
+            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+                return;
+            }
+            ItemStack tool = lifter(player);
+            if (tool.isEmpty() || !dev.studworks.tool.BuildLifter.held(tool).isEmpty()) {
+                return;
+            }
+            Level level = player.level();
+            if (!(level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell) || p.index < 0 || p.index >= cell.pieces().size()
+                    || !cell.pieces().get(p.index).equals(p.piece)) {
+                return;
+            }
+            BrickWorld.Placed start = new BrickWorld.Placed(p.owner, cell.pieces().get(p.index));
+            if (!inReach(player, start.box()) || !level.mayInteract(player, p.owner)) {
+                return;
+            }
+            java.util.List<BrickWorld.Placed> group = dev.studworks.brick.Assembly.connected(level, start);
+            for (BrickWorld.Placed g : group) {
+                if (!level.mayInteract(player, g.cell())) {
+                    return;
+                }
+            }
+            dev.studworks.brick.Assembly build = dev.studworks.brick.Assembly.of(group);
+            for (BrickWorld.Placed g : group) {
+                if (level.getBlockEntity(g.cell()) instanceof BrickCellBlockEntity owner) {
+                    int i = owner.pieces().indexOf(g.piece());
+                    if (i >= 0) {
+                        BrickWorld.remove(level, g.cell(), i);
+                    }
+                }
+            }
+            tool.set(dev.studworks.registry.SWRegistry.ASSEMBLY.get(), build);
+            AABB box = start.box();
+            level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.5f, 1.2f);
+        }
+    }
+
+    /** Set the held build down: its part {@code part} at {@code piece} measured from {@code cell} (that part's turn and place). */
+    public record SetDown(int part, BlockPos cell, Piece piece) implements CustomPacketPayload {
+        public static final Type<SetDown> TYPE = payloadType("set_down");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetDown> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SetDown::part, BlockPos.STREAM_CODEC, SetDown::cell, Piece.STREAM_CODEC.cast(), SetDown::piece, SetDown::new);
+
+        @Override
+        public Type<SetDown> type() {
+            return TYPE;
+        }
+
+        static void handle(SetDown p, IPayloadContext context) {
+            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+                return;
+            }
+            ItemStack tool = lifter(player);
+            dev.studworks.brick.Assembly build = tool.isEmpty() ? null : dev.studworks.tool.BuildLifter.held(tool);
+            if (build == null || build.isEmpty() || p.part < 0 || p.part >= build.parts().size()) {
+                return;
+            }
+            Piece ref = build.parts().get(p.part);
+            Piece q = p.piece;
+            Piece at = new Piece(ref.mould(), ref.colour(), q.x(), q.y(), q.z(), q.qx(), q.qy(), q.qz(), q.qw(), ref.scale());
+            java.util.List<BrickWorld.Placed> placed = build.place(p.part, new BrickWorld.Placed(p.cell, at));
+            Level level = player.level();
+            for (BrickWorld.Placed b : placed) {
+                if (!inReach(player, b.box()) && !inReach(player, new BrickWorld.Placed(p.cell, at).box()) || !level.mayInteract(player, b.cell())) {
+                    return;
+                }
+            }
+            if (BrickWorld.placeAll(level, placed)) {
+                tool.remove(dev.studworks.registry.SWRegistry.ASSEMBLY.get());
+                AABB box = new BrickWorld.Placed(p.cell, at).box();
+                level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.4f);
+            }
+        }
+    }
+
+    /** Put the held build's pieces back into the inventory (dropping what doesn't fit), emptying the tool. */
+    public record Unload() implements CustomPacketPayload {
+        public static final Type<Unload> TYPE = payloadType("unload");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Unload> CODEC = StreamCodec.unit(new Unload());
+
+        @Override
+        public Type<Unload> type() {
+            return TYPE;
+        }
+
+        static void handle(Unload p, IPayloadContext context) {
+            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+                return;
+            }
+            ItemStack tool = lifter(player);
+            if (tool.isEmpty()) {
+                return;
+            }
+            dev.studworks.brick.Assembly build = dev.studworks.tool.BuildLifter.held(tool);
+            tool.remove(dev.studworks.registry.SWRegistry.ASSEMBLY.get());
+            for (Piece q : player.getAbilities().instabuild ? java.util.List.<Piece>of() : build.parts()) {
+                player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1), net.minecraft.util.Prediction.SERVER_ONLY);
+            }
         }
     }
 }
