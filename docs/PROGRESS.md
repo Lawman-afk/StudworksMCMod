@@ -34,3 +34,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: V steps a pin or axle through every segment both ways round (an axle pin's round end can go in); Lab 64 of 64.
 - 2026-12-20: clips and bars: 17 moulds (197), grips (bar, clip, bar hole); 67.1 % of set pieces; Lab 70 of 70.
 - 2026-12-20: hollow studs from the part files (45 parts) drawn open and take bars; 4 new pieces (201); Lab 73 of 73.
+- 2026-12-20: items drawn from the piece mesh; open-stud depths and through holes; studs stay under bars; bars never float beside pieces; picking searches every cell; Lab 76 of 76.

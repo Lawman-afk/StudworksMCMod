@@ -228,7 +228,7 @@ public final class Placing {
         double rel = Math.toRadians(angle);
         Vec3 eye = mc.player.getEyePosition();
         Vec3 to = eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange()));
-        PieceRay.Hit ph = mc.level.getBlockState(hr.getBlockPos()).is(SWRegistry.CELL.get()) ? PieceRay.find(mc.level, hr.getBlockPos(), eye, to) : null;
+        PieceRay.Hit ph = PieceRay.along(mc.level, eye, to, mc.player);
         if (ph != null) {
             // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
@@ -258,6 +258,9 @@ public final class Placing {
         }
         if (ph != null && !ph.piece().square()) {
             return null;                                        // (the sides of a turned piece: side studs come later)
+        }
+        if (ph != null && m.holePoints().isEmpty() && m.studPoints().isEmpty()) {
+            return null;                                        // (a bar, pin or beam holds on only by its joints, never floats beside a piece)
         }
         if (ph != null && ph.face() == Direction.UP && ph.point().y < ph.box().maxY - 1e-4) {
             return null;                                        // (a slope's face, below its top: nothing sits on it)

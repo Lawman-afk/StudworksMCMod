@@ -18,6 +18,7 @@ import dev.studworks.brick.Connect;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import dev.studworks.brick.Piece;
+import dev.studworks.brick.PieceRay;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.client.Placing;
 import dev.studworks.network.BookNetwork;
@@ -592,21 +593,23 @@ public final class Lab {
         check(roundIn && crossIn, "an axle pin goes into a hole by either end (round " + roundIn + ", cross " + crossIn + ")");
         // Bars and clips: a clip onto a standing bar, a bar into a clip, a bar into a round plate and one onto its top,
         // a clip on a handle; two clips can't share a place on a bar.
-        put(level, "4073", 4, ox + 650, gy, cz + 75, 0);
+        put(level, "3062b", 4, ox + 650, gy, cz + 75, 0);
         BrickWorld.Placed rp = placedAt(level, ox + 650, gy, cz + 75);
-        Connect.Spot barIn = rp == null ? null : fit(level, rp, Direction.UP, "30374", 0, 0, new Vector3d(ox + 650, gy + 12, cz + 75));
+        Connect.Spot barIn = rp == null ? null : fit(level, rp, Direction.UP, "30374", 0, 0, new Vector3d(ox + 650, gy + 28, cz + 75));
         String whyIn = "";
         if (barIn == null && rp != null) {
-            for (Connect.Spot sp : Connect.onto(level, rp, Direction.UP, Moulds.get(Moulds.byPart("30374")), 0, new Vector3d(ox + 650, gy + 12, cz + 75))) {
+            for (Connect.Spot sp : Connect.onto(level, rp, Direction.UP, Moulds.get(Moulds.byPart("30374")), 0, new Vector3d(ox + 650, gy + 28, cz + 75))) {
                 whyIn += " [" + sp + " " + BrickWorld.blocked(level, spotPlaced("30374", 0, sp).owned()) + "]";
             }
         }
-        check(barIn != null && Math.abs(barIn.y() - (gy + 12 - 8)) < 0.01, "a bar's end goes into a round plate's hollow stud" + whyIn + (barIn != null ? " " + barIn : ""));
-        BrickWorld.Placed barP = barIn == null ? null : placedAt(level, barIn.x(), barIn.y(), barIn.z());
-        Connect.Spot topPlate = barP == null ? null : fit(level, barP, Direction.UP, "4073", 1, 0, new Vector3d(ox + 650, gy + 84, cz + 75));
-        check(topPlate != null, "a round plate goes onto the bar's top end by its underside");
+        check(barIn != null && Math.abs(barIn.y() - gy) < 0.01, "a bar goes right through a round brick's open stud, to its foot" + whyIn + (barIn != null ? " " + barIn : ""));
+        BrickWorld.Placed barP = barIn == null ? null : placedAt(level, barIn.x(), barIn.y(), barIn.z(), "30374");
+        Connect.Spot topPlate = barP == null ? null : fit(level, barP, Direction.UP, "4073", 1, 0, new Vector3d(ox + 650, gy + 80, cz + 75));
+        check(topPlate != null, "a round plate goes onto the bar's top end by its underside"
+                + (topPlate == null ? why(level, barP, Direction.UP, "4073", 0, new Vector3d(ox + 650, gy + 80, cz + 75)) : ""));
         Connect.Spot clipOn = barP == null ? null : fit(level, barP, Direction.SOUTH, "61252", 14, 0, new Vector3d(ox + 650, gy + 40, cz + 79));
-        check(clipOn != null, "a clip goes onto the bar where it is aimed");
+        check(clipOn != null, "a clip goes onto the bar where it is aimed"
+                + (clipOn == null ? why(level, barP, Direction.SOUTH, "61252", 0, new Vector3d(ox + 650, gy + 40, cz + 79)) : ""));
         boolean twoClips = false;
         if (barP != null) {
             for (Connect.Spot sp : Connect.onto(level, barP, Direction.SOUTH, Moulds.get(Moulds.byPart("61252")), 0, new Vector3d(ox + 650, gy + 40, cz + 79))) {
@@ -650,11 +653,32 @@ public final class Lab {
         put(level, "87087", 1, ox + 960, gy, cz + 75, 0);
         BrickWorld.Placed ss = placedAt(level, ox + 960, gy, cz + 75);
         Connect.Spot barSide = ss == null ? null : fit(level, ss, Direction.SOUTH, "87994", 0, 0, new Vector3d(ox + 960, gy + 14, cz + 86));
-        check(barSide != null && Math.abs(barSide.y() - (gy + 14)) < 0.5, "a bar goes into a 1x1 brick's open side stud, standing out of it");
+        check(barSide != null && Math.abs(barSide.y() - (gy + 14)) < 0.5 && (Math.abs(barSide.z() - (cz + 75 - 6)) < 0.5 || Math.abs(barSide.z() - (cz + 75 - 6 + 60)) < 0.5),
+                "a bar goes into a 1x1 brick's open side stud as deep as the part's hole (20), standing out of it" + (barSide != null ? " " + barSide : ""));
         put(level, "3700", 4, ox + 1030, gy, cz + 75, 0);
         BrickWorld.Placed tt = placedAt(level, ox + 1030, gy, cz + 75);
         Connect.Spot barTop = tt == null ? null : fit(level, tt, Direction.UP, "87994", 14, 0, new Vector3d(ox + 1020, gy + 28, cz + 75));
-        check(barTop != null, "a bar stands in a Technic brick's open top stud");
+        check(barTop != null, "a bar stands in a Technic brick's open top stud" + (barTop == null ? why(level, tt, Direction.UP, "87994", 0, new Vector3d(ox + 1020, gy + 28, cz + 75)) : ""));
+        boolean roundTop = false;
+        BrickWorld.Placed rp2 = null;
+        put(level, "4073", 4, ox + 1090, gy, cz + 75, 0);
+        rp2 = placedAt(level, ox + 1090, gy, cz + 75);
+        if (rp2 != null) {
+            for (Connect.Spot sp : Connect.onto(level, rp2, Direction.UP, Moulds.get(Moulds.byPart("30374")), 0, new Vector3d(ox + 1090, gy + 12, cz + 75))) {
+                roundTop |= BrickWorld.blocked(level, spotPlaced("30374", 0, sp).owned()) == null;
+            }
+        }
+        check(!roundTop, "the round 1x1 plate's stud is solid (as the part): no bar goes into it");
+        put(level, "4589", 2, ox + 1150, gy, cz + 75, 0);
+        BrickWorld.Placed cone = placedAt(level, ox + 1150, gy, cz + 75);
+        Connect.Spot coneBar = cone == null ? null : fit(level, cone, Direction.UP, "87994", 0, 0, new Vector3d(ox + 1150, gy + 28, cz + 75));
+        check(coneBar != null && Math.abs(coneBar.y() - gy) < 0.01, "a bar goes right through a 1x1 cone to its foot" + (coneBar != null ? " " + coneBar : ""));
+        // Taking aims through every cell on the way: a bar standing beside another, aimed at past the first one's cell.
+        BrickWorld.Placed coneBarP = coneBar == null ? null : placedAt(level, coneBar.x(), coneBar.y(), coneBar.z(), "87994");
+        PieceRay.Hit aimed = coneBarP == null ? null : PieceRay.along(level, new net.minecraft.world.phys.Vec3((ox + 1150) / L, (gy + 40) / L, (cz + 75 + 60) / L),
+                new net.minecraft.world.phys.Vec3((ox + 1150) / L, (gy + 40) / L, (cz + 75 - 60) / L), null);
+        check(aimed != null && aimed.piece() == coneBarP.piece(), "a bar is found by aiming at it (thin as it is)"
+                + (coneBarP == null ? " (no bar)" : aimed == null ? " (nothing)" : " (" + aimed.piece().shape().key() + ")"));
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -672,6 +696,19 @@ public final class Lab {
     }
 
     /** The piece whose underside's middle is at (x, y, z) LDU, or null. */
+    /** The piece of this part whose origin is at (x, y, z) (a bar standing in a brick shares the brick's origin). */
+    private static BrickWorld.Placed placedAt(ServerLevel level, double x, double y, double z, String part) {
+        int mi = Moulds.byPart(part);
+        for (BrickWorld.Placed p : BrickWorld.piecesIn(level, BlockPos.containing(x / L, (y + 1) / L, z / L))) {
+            double px = p.cell().getX() * (double) L + p.piece().x(), py = p.cell().getY() * (double) L + p.piece().y(),
+                    pz = p.cell().getZ() * (double) L + p.piece().z();
+            if (p.piece().mould() == mi && Math.abs(px - x) < 0.01 && Math.abs(py - y) < 0.01 && Math.abs(pz - z) < 0.01) {
+                return p;
+            }
+        }
+        return null;
+    }
+
     private static BrickWorld.Placed placedAt(ServerLevel level, double x, double y, double z) {
         for (BrickWorld.Placed p : BrickWorld.piecesIn(level, BlockPos.containing(x / L, (y + 1) / L, z / L))) {
             double px = p.cell().getX() * (double) L + p.piece().x(), py = p.cell().getY() * (double) L + p.piece().y(),
@@ -681,6 +718,22 @@ public final class Lab {
             }
         }
         return null;
+    }
+
+    /** Why a held part fits none of its places on a target (each place and what blocks it), for a failed check's line. */
+    private static String why(ServerLevel level, BrickWorld.Placed target, Direction face, String part, double rel, Vector3d aim) {
+        if (target == null) {
+            return " (no target)";
+        }
+        StringBuilder b = new StringBuilder();
+        for (Connect.Spot sp : Connect.onto(level, target, face, Moulds.get(Moulds.byPart(part)), rel, aim)) {
+            b.append(" [").append(String.format("%.1f %.1f %.1f", sp.x(), sp.y(), sp.z())).append(' ')
+                    .append(BrickWorld.blocked(level, spotPlaced(part, 0, sp).owned())).append(']');
+            if (b.length() > 600) {
+                break;
+            }
+        }
+        return b.length() == 0 ? " (no places)" : b.toString();
     }
 
     /** Places a held part at the first of its places on a target that fits; that place, or null. */

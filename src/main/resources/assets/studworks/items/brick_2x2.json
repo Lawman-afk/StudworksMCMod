@@ -1,15 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "studworks:item/brick_2x2",
-    "tints": [
-      {
-        "type": "studworks:piece_colour"
-      },
-      {
-        "type": "studworks:piece_colour",
-        "dark": 0.35
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "studworks:item/brick_2x2",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "brick_2x2"
+    }
   }
 }

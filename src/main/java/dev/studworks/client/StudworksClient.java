@@ -48,6 +48,9 @@ public class StudworksClient {
         });
         modBus.addListener((RegisterColorHandlersEvent.ItemTintSources e) ->
                 e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece_colour"), PieceColour.CODEC));
+        // Pieces' items are drawn from the same mesh as placed pieces (PieceItemRenderer).
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent e) ->
+                e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece"), PieceItemRenderer.Unbaked.MAP_CODEC));
         Placing.register(modBus);
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) -> {
             e.register(SWRegistry.PRESS_MENU.get(), BrickPressScreen::new);

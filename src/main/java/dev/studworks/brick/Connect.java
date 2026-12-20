@@ -283,25 +283,35 @@ public final class Connect {
                     }
                 }
             }
+            List<double[]> ways = new ArrayList<>();
             for (GripAt h : tg) {
-                if (h.kind != Mould.GripKind.HOLE || h.axis.dot(faceN) < 0.999) {
+                boolean hole = h.kind == Mould.GripKind.HOLE || h.kind == Mould.GripKind.THROUGH;
+                if (!hole || h.axis.dot(faceN) < 0.999) {
                     continue;
                 }
-                if (!hg.stream().anyMatch(Mould.Grip::flip) && ends.size() == 2) {
+                List<double[]> useEnds = new ArrayList<>(ends);
+                if (!hg.stream().anyMatch(Mould.Grip::flip) && useEnds.size() == 2) {
                     // A plain bar is the same either end: the end that keeps it the way it stands (its foot into a hole
                     // facing up), so V shows no repeats.
-                    Mould.Grip g = hg.get((int) ends.get(0)[0]);
+                    Mould.Grip g = hg.get((int) useEnds.get(0)[0]);
                     double up = new Vector3d(g.ax(), g.ay(), g.az()).dot(new Vector3d(h.axis).negate());
                     double keep = up >= 0 ? 1 : -1;
-                    ends.removeIf(en -> en[1] != keep);
+                    useEnds.removeIf(en -> en[1] != keep);
                 }
-                Vector3d deep = new Vector3d(h.axis).mul(-h.len).add(h.at);
-                for (int w = 0; w < ends.size(); w++) {
-                    if (anchor >= 0 && w != Math.floorMod(anchor, ends.size())) {
+                // How deep: to the floor; through a hole, flush with its far end first, then less or further (out the far side).
+                ways.clear();
+                for (double[] en : useEnds) {
+                    for (double d : depths(h, hg.get((int) en[0]).len())) {
+                        ways.add(new double[] {en[0], en[1], d});
+                    }
+                }
+                for (int w = 0; w < ways.size(); w++) {
+                    if (anchor >= 0 && w != Math.floorMod(anchor, ways.size())) {
                         continue;
                     }
-                    Mould.Grip g = hg.get((int) ends.get(w)[0]);
-                    double e = ends.get(w)[1];
+                    Mould.Grip g = hg.get((int) ways.get(w)[0]);
+                    double e = ways.get(w)[1];
+                    Vector3d deep = new Vector3d(h.axis).mul(-ways.get(w)[2]).add(h.at);
                     Vector3d ax = new Vector3d(g.ax(), g.ay(), g.az()).mul(e);
                     Quaterniond q = onto(ax, new Vector3d(h.axis).negate(), rel);
                     Vector3d end = new Vector3d(ax).mul(g.len() / 2).add(g.x(), g.y(), g.z());
@@ -316,7 +326,7 @@ public final class Connect {
             float[] bb = tm.bounds();
             List<Integer> holes = new ArrayList<>();
             for (int i = 0; i < hg.size(); i++) {
-                if (hg.get(i).kind() == Mould.GripKind.HOLE) {
+                if (hg.get(i).kind() == Mould.GripKind.HOLE || hg.get(i).kind() == Mould.GripKind.THROUGH) {
                     holes.add(i);
                 }
             }
@@ -332,13 +342,28 @@ public final class Connect {
                     }
                     Vector3d d = new Vector3d(b.axis).mul(e);
                     Vector3d end = new Vector3d(d).mul(b.len / 2).add(b.at);
-                    for (int w = 0; w < holes.size(); w++) {
-                        if (anchor >= 0 && w != Math.floorMod(anchor, holes.size())) {
+                    List<double[]> ways = new ArrayList<>();
+                    for (int hi : holes) {
+                        Mould.Grip h = hg.get(hi);
+                        // to the floor; a hole right through slides on down the bar, flush first
+                        if (h.kind() == Mould.GripKind.THROUGH) {
+                            for (double dd = h.len(); dd <= b.len - 0.01 + h.len() && dd <= b.len + 0.01; dd += 10) {
+                                ways.add(new double[] {hi, dd});
+                            }
+                            if (ways.isEmpty() || ways.getLast()[0] != hi) {
+                                ways.add(new double[] {hi, Math.min(h.len(), b.len)});
+                            }
+                        } else {
+                            ways.add(new double[] {hi, Math.min(h.len(), b.len)});
+                        }
+                    }
+                    for (int w = 0; w < ways.size(); w++) {
+                        if (anchor >= 0 && w != Math.floorMod(anchor, ways.size())) {
                             continue;
                         }
-                        Mould.Grip h = hg.get(holes.get(w));
+                        Mould.Grip h = hg.get((int) ways.get(w)[0]);
                         Quaterniond q = onto(new Vector3d(h.ax(), h.ay(), h.az()), new Vector3d(d).negate(), rel);
-                        Vector3d mouth = new Vector3d(d).mul(-h.len()).add(end);
+                        Vector3d mouth = new Vector3d(d).mul(-ways.get(w)[1]).add(end);
                         Vector3d at = new Vector3d(mouth).sub(q.transform(new Vector3d(h.x(), h.y(), h.z())));
                         put(out, seen, at, q, end.distance(aim) + w * 0.01, end);
                     }
@@ -376,11 +401,27 @@ public final class Connect {
         return barWays;
     }
 
+    /** How deep a bar {@code barLen} long can go into a hole: to its floor; through, flush first, then less, then further. */
+    private static List<Double> depths(GripAt h, double barLen) {
+        List<Double> out = new ArrayList<>();
+        double full = Math.min(h.len, barLen);
+        out.add(full);
+        if (h.kind == Mould.GripKind.THROUGH) {
+            for (double d = full - 10; d >= Mould.STUD_HEIGHT; d -= 10) {
+                out.add(d);
+            }
+            for (double d = full + 10; d <= barLen - Mould.STUD_HEIGHT + 0.01; d += 10) {
+                out.add(d);
+            }
+        }
+        return out;
+    }
+
     /** How many choices the anchor key steps through for a held mould (the most any kind of joint offers). */
     public static int anchorCount(Mould m) {
         int clips = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.CLIP).count() * 2;
-        int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE).count();
-        int ends = barPiece(m) ? m.grips().size() * 2 : 0;
+        int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE || g.kind() == Mould.GripKind.THROUGH).count() * 4;
+        int ends = barPiece(m) ? m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2 : 0;
         return Math.max(Math.max(m.holePoints().size(), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
                 Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
     }
@@ -653,6 +694,9 @@ public final class Connect {
                 Piece pp = p.piece();
                 if (!done.add(pp) || pp == hp) {
                     continue;
+                }
+                if (!barJoins(h, p).isEmpty()) {
+                    continue;                                   // (joined by a bar: a bar standing in an open stud is no stud on its underside)
                 }
                 // Its studs on our underside must sit in our holes.
                 for (Point s : studs(p)) {

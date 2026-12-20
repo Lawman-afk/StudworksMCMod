@@ -248,6 +248,16 @@ public final class Moulds {
     }
 
     /** The mould for a part number, or -1. */
+    /** The index of the mould with this key (its item's name), or -1. */
+    public static int byKey(String key) {
+        for (int i = 0; i < ALL.size(); i++) {
+            if (ALL.get(i).key().equals(key)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     public static int byPart(String part) {
         return BY_PART.getOrDefault(part, -1);
     }

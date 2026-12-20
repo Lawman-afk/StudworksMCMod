@@ -806,8 +806,10 @@ def main():
     ms, cs = moulds(), colours()
     for m in ms:
         write(ASSETS / "models/item" / (m["key"] + ".json"), facing_viewer(item_model(m)))
-        write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:model", "model": "studworks:item/" + m["key"],
-                                                                   "tints": [{"type": "studworks:piece_colour"}, {"type": "studworks:piece_colour", "dark": 0.35}]}})
+        # The item is drawn from the piece's own mesh (PieceItemRenderer); the model above only gives the base its
+        # display (how it's held and turned) and particles.
+        write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:special", "base": "studworks:item/" + m["key"],
+                                                                   "model": {"type": "studworks:piece", "mould": m["key"]}}})
     write(ASSETS / "items/instruction_book.json", {"model": {"type": "minecraft:model", "model": "studworks:item/instruction_book"}})
     write(ASSETS / "models/item/instruction_book.json", {"parent": "minecraft:item/generated", "layer0": None} if False else
           {"parent": "minecraft:item/generated", "textures": {"layer0": "studworks:item/instruction_book"}})

@@ -69,10 +69,19 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
      */
     public record Grip(float x, float y, float z, float ax, float ay, float az, GripKind kind, float len, boolean flip) {}
 
-    public enum GripKind { BAR, CLIP, HOLE }
+    /** A bar stretch, a clip, a bar hole with a floor, or a bar hole right through (a bar may pass out the far side). */
+    public enum GripKind { BAR, CLIP, HOLE, THROUGH }
 
     /** A bar's radius (LDU; 3.2 mm), a clip's width along its bar, and how deep a bar goes into a hollow stud. */
     public static final float BAR_RADIUS = 4, CLIP_WIDTH = 8, HOLLOW_DEPTH = 6;
+
+    /**
+     * The open studs' holes into the body, for drawing: {x, y, z (the stud's base), nx, ny, nz (out), how far the hole
+     * runs on into the body below the base (0: only the stud is hollow), 1 if right through}.
+     */
+    public List<float[]> studHoles() {
+        return Points.of(this).studHoles;
+    }
 
     /** For each of {@link #allStuds()}: whether it is hollow (an open stud a bar's end goes into; cached). */
     public List<Boolean> hollowStuds() {
@@ -301,7 +310,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /** The connector points of each mould, worked out once. */
     private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds,
-                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips, List<Boolean> hollow) {
+                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips, List<Boolean> hollow, List<float[]> studHoles) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -432,28 +441,35 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             float[] open = HollowStuds.BY_PART.get(m.part);
             MouldShapes.Shape shp = sh;
             float[] o = shp != null && shp.ldrawOrigin() != null ? shp.ldrawOrigin() : new float[] {0, m.height(), 0};
+            List<float[]> studHoles = new ArrayList<>();
             for (Stud st : all) {
-                boolean h = false;
+                float depth = 0;
                 if (open != null && (shp == null || !shp.ldrawAlongZ())) {
                     float lx = o[0] + st.x(), ly = o[1] - st.y(), lz = o[2] - st.z();
-                    for (int i = 0; i + 2 < open.length; i += 3) {
+                    for (int i = 0; i + 3 < open.length; i += 4) {
                         if (Math.abs(open[i] - lx) < 1 && Math.abs(open[i + 1] - ly) < 1 && Math.abs(open[i + 2] - lz) < 1) {
-                            h = true;
+                            depth = open[i + 3];
                             break;
                         }
                     }
                 }
-                hollow.add(h);
-                if (h) {
-                    float mx = st.x() + st.nx() * STUD_HEIGHT, my = st.y() + st.ny() * STUD_HEIGHT, mz = st.z() + st.nz() * STUD_HEIGHT;
-                    boolean dup = grips.stream().anyMatch(g -> g.kind() == GripKind.HOLE && Math.abs(g.x() - mx) < 1 && Math.abs(g.y() - my) < 1 && Math.abs(g.z() - mz) < 1);
-                    if (!dup) {
-                        grips.add(new Grip(mx, my, mz, st.nx(), st.ny(), st.nz(), GripKind.HOLE, HOLLOW_DEPTH, false));
-                    }
+                hollow.add(depth != 0);
+                if (depth == 0) {
+                    continue;
                 }
+                // The mouth at the stud's top; a floor {@code depth} down, or (negative) a hole right through that long, a
+                // bar going in at either end.
+                float len = Math.abs(depth);
+                float mx = st.x() + st.nx() * STUD_HEIGHT, my = st.y() + st.ny() * STUD_HEIGHT, mz = st.z() + st.nz() * STUD_HEIGHT;
+                GripKind kind = depth < 0 ? GripKind.THROUGH : GripKind.HOLE;
+                grips.add(new Grip(mx, my, mz, st.nx(), st.ny(), st.nz(), kind, len, false));
+                if (depth < 0) {
+                    grips.add(new Grip(mx - st.nx() * len, my - st.ny() * len, mz - st.nz() * len, -st.nx(), -st.ny(), -st.nz(), kind, len, false));
+                }
+                studHoles.add(new float[] {st.x(), st.y(), st.z(), st.nx(), st.ny(), st.nz(), Math.max(0, len - STUD_HEIGHT), depth < 0 ? 1 : 0});
             }
             return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b,
-                    List.copyOf(pinHoles), List.copyOf(shafts), List.copyOf(grips), List.copyOf(hollow));
+                    List.copyOf(pinHoles), List.copyOf(shafts), List.copyOf(grips), List.copyOf(hollow), List.copyOf(studHoles));
         }
     }
 }

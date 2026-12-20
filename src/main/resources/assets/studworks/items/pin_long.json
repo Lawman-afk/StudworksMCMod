@@ -1,15 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "studworks:item/pin_long",
-    "tints": [
-      {
-        "type": "studworks:piece_colour"
-      },
-      {
-        "type": "studworks:piece_colour",
-        "dark": 0.35
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "studworks:item/pin_long",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "pin_long"
+    }
   }
 }

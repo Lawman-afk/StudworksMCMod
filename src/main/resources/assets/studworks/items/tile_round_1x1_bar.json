@@ -1,15 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "studworks:item/tile_round_1x1_bar",
-    "tints": [
-      {
-        "type": "studworks:piece_colour"
-      },
-      {
-        "type": "studworks:piece_colour",
-        "dark": 0.35
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "studworks:item/tile_round_1x1_bar",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "tile_round_1x1_bar"
+    }
   }
 }

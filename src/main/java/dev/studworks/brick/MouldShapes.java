@@ -121,8 +121,7 @@ public final class MouldShapes {
             Map.entry("plate_round_6x6", round(60, 8, true)),
             Map.entry("brick_round_4x4", round(40, 24, true)),
             Map.entry("tile_round_3x3", round(30, 8, false)),
-            Map.entry("cone_1x1", new Shape(List.of(Solid.cone(0, 24, 10, 6)), List.of(new Stud(0, 24, 0, 0, 1, 0)), List.of(new float[] {0, 0}), null,
-                    null, null, false, roundHoles(28, 8))),
+            Map.entry("cone_1x1", new Shape(List.of(Solid.cone(0, 24, 10, 6)), List.of(new Stud(0, 24, 0, 0, 1, 0)), List.of(new float[] {0, 0}), null)),
             Map.entry("cone_2x2x2", new Shape(List.of(Solid.cone(0, 4, 20, 20), Solid.cone(4, 36, 16, 8), Solid.cone(36, 48, 8, 8)),
                     List.of(new Stud(0, 48, 0, 0, 1, 0)), null, null)),
             Map.entry("cone_3x3x2", new Shape(List.of(Solid.cone(0, 8, 30, 30), Solid.cone(8, 48, 30, 20)),
@@ -172,8 +171,8 @@ public final class MouldShapes {
             Map.entry("pin_joiner", joiner(2, false, 8, 0, false)),
             // Bars and clips (LDraw files read 2026-12-20; a bar is 8 across, a clip 8 wide, its ring 4 in and about 7.4
             // out). Bars stand up from their lower end; clips and handles on a plate's side stand off its front (+z).
-            Map.entry("round_plate_1x1", new Shape(null, null, null, null, null, null, false, roundHoles(12, 8))),
-            Map.entry("round_brick_1x1", new Shape(null, null, null, null, null, null, false, roundHoles(28, 8))),
+            Map.entry("round_plate_1x1", new Shape(null, null, null, null, null, null, false,
+                    List.of(new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, 8, false)))),
             Map.entry("bar_3", bar(60, 0, 0)),
             Map.entry("bar_4", bar(80, 0, 0)),
             Map.entry("bar_6_stop", bar(120.5f, 18, 25.5f)),
@@ -384,16 +383,12 @@ public final class MouldShapes {
         return new Shape(solids, List.of(), List.of(), new float[] {0, s1 > s0 ? s0 : len, 0}, null, null, false, grips);
     }
 
-    /** A round 1x1 piece's bar holes: its hollow stud on top (mouth at {@code top}) and its underside, each {@code deep}. */
-    private static List<Grip> roundHoles(float top, float deep) {
-        return List.of(new Grip(0, top, 0, 0, 1, 0, GripKind.HOLE, deep, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, deep, false));
-    }
 
     /** The round 1x1 plate with a bar out of its side (32828): the plate, a hollow stud, the bar along x from 10 to 30. */
     private static Shape roundBar() {
         List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.cone(0, 8, 10, 10)));
         solids.addAll(barX(8, 30, 6, 0));
-        List<Grip> grips = new java.util.ArrayList<>(roundHoles(12, 8));
+        List<Grip> grips = new java.util.ArrayList<>(List.of(new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, 8, false)));
         grips.add(new Grip(21, 6, 0, 1, 0, 0, GripKind.BAR, 18, false));
         return new Shape(solids, null, null, null, null, null, false, grips);
     }

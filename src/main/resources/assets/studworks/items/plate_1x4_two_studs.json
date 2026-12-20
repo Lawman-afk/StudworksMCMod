@@ -1,15 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "studworks:item/plate_1x4_two_studs",
-    "tints": [
-      {
-        "type": "studworks:piece_colour"
-      },
-      {
-        "type": "studworks:piece_colour",
-        "dark": 0.35
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_1x4_two_studs",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_1x4_two_studs"
+    }
   }
 }

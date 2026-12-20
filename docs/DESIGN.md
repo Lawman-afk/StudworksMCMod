@@ -537,6 +537,15 @@ by the port tools. Every feature goes to every version.
 - New: the 1x2 rounded plate with 2 open studs, the 1x1 plate 2 plates high, the 1x1 brick with a vertical clip, the
   round 1x1 tile with a bar (201 moulds).
 
+## As built: icons from the mesh, hole depths (2026-12-20, 26.3)
+- Every piece's item draws the same mesh as the placed piece (PieceItemRenderer): icons match the world exactly.
+- Open studs have their real depths (from the part files): a shallow cup (Technic bricks, jumpers, brackets), deeper
+  into the body (the 1x1 side stud brick: 20, not out the back), or right through (bricks with studs on 2 or 4 sides,
+  the round 1x1 brick, cones, the headlight brick, the rounded plate, the 1x1 two-plate plate). A bar goes in to the
+  floor; through a hole, flush first, V for less or further out the far side; a piece with a hole right through slides
+  down a bar. The round 1x1 plate's stud is solid (as the part): bars go only into its underside.
+- A bar in a stud no longer hides the stud; bars and pins never float beside a piece; a thin piece is easy to take.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -580,3 +589,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Technic first: pin holes, pins, axles, beams, joiners as joints along an axis; pins turn freely | "Okay good, let's keep it going then." (step 4's rest, agreed earlier: Technic, then clips/bars, hinges) |
 | 2026-12-20 | Clips and bars: grips (bar, clip, bar hole); clips slide along bars and turn about them | "Good, let's move on to clips and bars please." |
 | 2026-12-20 | Open studs from the part files take bars | "you need to stat adding in the variations of bricks with the hole through them like the 1x1 side stud piece that has a hole in it" |
+| 2026-12-20 | Items drawn from the world mesh; open studs with real depths, through holes | "Why do things in the inventory keep appearing different to the real world object?"; "for ones that are supposed to be hollow all the way through, should be that" |

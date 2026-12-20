@@ -17,6 +17,16 @@ public final class Obb {
     private double[][] axis = new double[3][3];
     private final double[] half = new double[3];
 
+    /** A copy at least {@code min} (blocks) half across each way (thin bodies are easier to aim at). */
+    public Obb grown(double min) {
+        Obb o = new Obb(cx, cy, cz);
+        for (int a = 0; a < 3; a++) {
+            o.axis[a] = axis[a].clone();
+            o.half[a] = Math.max(half[a], min);
+        }
+        return o;
+    }
+
     /** Its middle (blocks). */
     public org.joml.Vector3d centre() {
         return new org.joml.Vector3d(cx, cy, cz);

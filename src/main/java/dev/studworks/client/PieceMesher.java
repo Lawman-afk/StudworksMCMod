@@ -44,8 +44,8 @@ public final class PieceMesher {
         List<AABB> bodies = new ArrayList<>(pieces.size() + covers.size());
         bodies.addAll(covers);
         for (Piece p : pieces) {
-            if (!dev.studworks.brick.Palette.get(p.colour()).transparent()) {
-                bodies.addAll(p.bodyBoxes());                   // (studs show through a transparent piece)
+            if (!dev.studworks.brick.Palette.get(p.colour()).transparent() && !p.shape().holePoints().isEmpty()) {
+                bodies.addAll(p.bodyBoxes());                   // (studs show through a transparent piece, and a bar or pin hides none)
             }
         }
         for (Piece p : pieces) {
@@ -94,7 +94,18 @@ public final class PieceMesher {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
-        c.holes = m.pinHoles().isEmpty() ? null : m.pinHoles();
+        // Holes cut through the body: Technic pin holes, and open studs' holes on into it (a bar's way in).
+        List<float[]> cuts = new ArrayList<>();
+        for (Mould.Joint j : m.pinHoles()) {
+            cuts.add(new float[] {j.x(), j.y(), j.z(), j.ax(), j.ay(), j.az(), Mould.PIN_RADIUS, Mould.JOINT_LENGTH / 2});
+        }
+        for (float[] sh : m.studHoles()) {
+            if (sh[6] > 0.5f) {
+                float half = sh[6] / 2;
+                cuts.add(new float[] {sh[0] - sh[3] * half, sh[1] - sh[4] * half, sh[2] - sh[5] * half, sh[3], sh[4], sh[5], Mould.BAR_RADIUS + 0.1f, half});
+            }
+        }
+        c.holes = cuts.isEmpty() ? null : cuts;
         if (seams && !dev.studworks.brick.Palette.get(p.colour()).transparent()) {
             c.others = covers;
             c.self = p.bodyBoxes();
@@ -127,7 +138,7 @@ public final class PieceMesher {
                 }
             }
             if (c.holes != null) {
-                for (Mould.Joint j : c.holes) {
+                for (float[] j : c.holes) {
                     c.holeWall(j);
                 }
             }
@@ -345,8 +356,8 @@ public final class PieceMesher {
             quad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0);
         }
 
-        /** The piece's Technic holes (null for none). */
-        List<Mould.Joint> holes;
+        /** Holes cut through the body (null for none): {x, y, z (middle), axis x, y, z, radius, half length}. */
+        List<float[]> holes;
 
         /**
          * A face square to {@code axis} at {@code w} (normal {@code sign} along it), outline {@code poly} ((u, v) pairs in
@@ -356,13 +367,13 @@ public final class PieceMesher {
         boolean holedFace(float[] poly, int axis, float w, float sign) {
             int u = (axis + 1) % 3, v = (axis + 2) % 3;
             List<float[]> on = new ArrayList<>();
-            for (Mould.Joint j : holes) {
-                float[] c = {j.x(), j.y(), j.z()}, d = {j.ax(), j.ay(), j.az()};
-                if (Math.abs(d[axis]) < 0.5f || Math.abs(Math.abs(c[axis] - w) - Mould.JOINT_LENGTH / 2) > 0.6f) {
+            for (float[] j : holes) {
+                float[] c = {j[0], j[1], j[2]}, d = {j[3], j[4], j[5]};
+                if (Math.abs(d[axis]) < 0.5f || Math.abs(Math.abs(c[axis] - w) - j[7]) > 0.6f) {
                     continue;
                 }
                 if (inside(poly, c[u], c[v])) {
-                    on.add(new float[] {c[u], c[v]});
+                    on.add(new float[] {c[u], c[v], j[6]});
                 }
             }
             if (on.isEmpty()) {
@@ -389,7 +400,7 @@ public final class PieceMesher {
         private void ring(float[] cell, float[] c, int axis, float w, float sign) {
             int u = (axis + 1) % 3, v = (axis + 2) % 3;
             int sides = 16;
-            float r = Mould.PIN_RADIUS;
+            float r = c.length > 2 ? c[2] : Mould.PIN_RADIUS;
             float[] rim = new float[sides * 2];
             List<Double> angles = new ArrayList<>();
             for (int i = 0; i < sides; i++) {
@@ -485,10 +496,10 @@ public final class PieceMesher {
         }
 
         /** A Technic hole's inside: 16 faces round its axis, facing in, from one end to the other. */
-        void holeWall(Mould.Joint j) {
-            float[] c = {j.x(), j.y(), j.z()}, d = {j.ax(), j.ay(), j.az()};
+        void holeWall(float[] j) {
+            float[] c = {j[0], j[1], j[2]}, d = {j[3], j[4], j[5]};
             int axis = Math.abs(d[0]) > 0.5f ? 0 : Math.abs(d[1]) > 0.5f ? 1 : 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
-            float h = Mould.JOINT_LENGTH / 2, r = Mould.PIN_RADIUS;
+            float h = j[7], r = j[6];
             int sides = 16;
             float[] q = new float[12], n = new float[3];
             for (int i = 0; i < sides; i++) {
@@ -507,6 +518,34 @@ public final class PieceMesher {
             }
         }
 
+        /** The radius of a hole along y through (x, z) whose end lies on the plane y, or 0. */
+        private float holeAt(float x, float z, float y) {
+            if (holes == null) {
+                return 0;
+            }
+            for (float[] j : holes) {
+                if (Math.abs(j[4]) > 0.5f && Math.abs(j[0] - x) < 0.5f && Math.abs(j[2] - z) < 0.5f && Math.abs(Math.abs(j[1] - y) - j[7]) < 0.6f) {
+                    return j[6];
+                }
+            }
+            return 0;
+        }
+
+        /** A round cap at y about (x, z), radius r, with a hole there cut out: a ring. False if no hole ends there. */
+        private boolean annulus(float x, float z, float y, float r, float ny) {
+            float hr = holeAt(x, z, y);
+            if (hr <= 0 || hr >= r) {
+                return false;
+            }
+            int n = ROUND_SIDES;
+            for (int k = 0; k < n; k++) {
+                double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n;
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                quad(x + c0 * hr, y, z + s0 * hr, x + c0 * r, y, z + s0 * r, x + c1 * r, y, z + s1 * r, x + c1 * hr, y, z + s1 * hr, 0, ny, 0);
+            }
+            return true;
+        }
+
         /** A round body (a round plate, brick or tile): a 24-sided prism from y0 to y1, with its top and bottom. */
         void round(float x, float y0, float y1, float z, float r) {
             int n = ROUND_SIDES;
@@ -516,12 +555,14 @@ public final class PieceMesher {
                 float bx = x + (float) Math.cos(a1) * r, bz = z + (float) Math.sin(a1) * r;
                 quad(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az, (float) Math.cos(am), 0, (float) Math.sin(am));
             }
-            for (int k = 0; k < n; k += 2) {
-                double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, a2 = Math.PI * 2 * (k + 2) / n;
-                for (int side = 0; side < 2; side++) {
-                    float y = side == 0 ? y1 : y0;
-                    quad(x, y, z, x + (float) Math.cos(a0) * r, y, z + (float) Math.sin(a0) * r, x + (float) Math.cos(a1) * r, y,
-                            z + (float) Math.sin(a1) * r, x + (float) Math.cos(a2) * r, y, z + (float) Math.sin(a2) * r, 0, side == 0 ? 1 : -1, 0);
+            for (int side = 0; side < 2; side++) {
+                float y = side == 0 ? y1 : y0;
+                if (!annulus(x, z, y, r, side == 0 ? 1 : -1)) {
+                    for (int k = 0; k < n; k += 2) {
+                        double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, a2 = Math.PI * 2 * (k + 2) / n;
+                        quad(x, y, z, x + (float) Math.cos(a0) * r, y, z + (float) Math.sin(a0) * r, x + (float) Math.cos(a1) * r, y,
+                                z + (float) Math.sin(a1) * r, x + (float) Math.cos(a2) * r, y, z + (float) Math.sin(a2) * r, 0, side == 0 ? 1 : -1, 0);
+                    }
                 }
             }
         }
@@ -832,7 +873,7 @@ public final class PieceMesher {
             for (int k = 0; k < n; k += 2) {
                 for (int side = 0; side < 2; side++) {
                     float y = side == 0 ? y1 : y0, r = side == 0 ? r1 : r0;
-                    if (r <= 0) {
+                    if (r <= 0 || k == 0 && annulus(0, 0, y, r, side == 0 ? 1 : -1) || k > 0 && holeAt(0, 0, y) > 0) {
                         continue;
                     }
                     double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, a2 = Math.PI * 2 * (k + 2) / n;

@@ -1,15 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "studworks:item/plate_1x1_round_handle",
-    "tints": [
-      {
-        "type": "studworks:piece_colour"
-      },
-      {
-        "type": "studworks:piece_colour",
-        "dark": 0.35
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_1x1_round_handle",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_1x1_round_handle"
+    }
   }
 }

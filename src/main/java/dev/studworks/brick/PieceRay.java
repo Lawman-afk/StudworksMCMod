@@ -29,11 +29,40 @@ public final class PieceRay {
     public static @Nullable Hit look(Player player) {
         Vec3 from = player.getEyePosition();
         Vec3 to = from.add(player.getViewVector(1f).scale(player.blockInteractionRange()));
-        BlockHitResult block = player.level().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        if (block.getType() != HitResult.Type.BLOCK) {
-            return null;
+        return along(player.level(), from, to, player);
+    }
+
+    /**
+     * The nearest piece the ray from {@code from} to {@code to} meets, in every cell it passes before a solid block
+     * (not only the first cell the game's own ray stops at: a thin piece there, missed, hid the pieces behind it, and a
+     * bar beside another could not be taken; after the user's look).
+     */
+    public static @Nullable Hit along(BlockGetter level, Vec3 from, Vec3 to, net.minecraft.world.entity.@Nullable Entity who) {
+        double len = from.distanceTo(to);
+        if (who != null) {
+            BlockHitResult block = who.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, who));
+            if (block.getType() == HitResult.Type.BLOCK && !level.getBlockState(block.getBlockPos()).is(dev.studworks.registry.SWRegistry.CELL.get())) {
+                len = Math.min(len, from.distanceTo(block.getLocation()) + 0.01);
+            }
         }
-        return find(player.level(), block.getBlockPos(), from, to);
+        Vec3 dir = to.subtract(from).normalize();
+        java.util.Set<BlockPos> cells = new java.util.LinkedHashSet<>();
+        for (double t = 0; t <= len; t += 0.1) {
+            BlockPos p = BlockPos.containing(from.add(dir.scale(t)));
+            if (level.getBlockState(p).is(dev.studworks.registry.SWRegistry.CELL.get())) {
+                cells.add(p);
+            }
+        }
+        Hit best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos p : cells) {
+            Hit h = find(level, p, from, to);
+            if (h != null && h.point().distanceToSqr(from) < bestDist && h.point().distanceTo(from) <= len + 0.01) {
+                bestDist = h.point().distanceToSqr(from);
+                best = h;
+            }
+        }
+        return best;
     }
 
     /** The nearest piece in the cell at {@code pos} that the ray from {@code from} to {@code to} meets, or null. */
@@ -46,7 +75,7 @@ public final class PieceRay {
                 // Turned to an angle, or more than one box: the ray against its true body, box by box.
                 Obb.Hit hit = null;
                 for (Obb o : Obb.of(placed)) {
-                    Obb.Hit h = o.clip(from, to);
+                    Obb.Hit h = (placed.piece().shape().holePoints().isEmpty() ? o.grown(5.0 / placed.piece().lduPerBlock()) : o).clip(from, to);   // (a bar or pin is thin: aim near it)
                     if (h != null && (hit == null || h.point().distanceToSqr(from) < hit.point().distanceToSqr(from))) {
                         hit = h;
                     }

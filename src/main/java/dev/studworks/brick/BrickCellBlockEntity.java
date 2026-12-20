@@ -164,7 +164,8 @@ public class BrickCellBlockEntity extends BlockEntity {
             AABB studs = body.inflate(1.0 / p.lduPerBlock()).expandTowards(0, Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
             for (BlockPos pos : BrickWorld.cells(studs)) {
                 for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
-                    if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && seen.add(other.piece())) {
+                    if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && !other.piece().shape().holePoints().isEmpty()
+                            && seen.add(other.piece())) {   // (a bar or pin in a stud hides none)
                         for (AABB b : other.piece().bodyBoxes()) {
                             out.add(b.move(other.cell().getX() - worldPosition.getX(), other.cell().getY() - worldPosition.getY(),
                                     other.cell().getZ() - worldPosition.getZ()));
