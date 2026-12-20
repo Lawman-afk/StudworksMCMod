@@ -63,7 +63,7 @@ public final class Moulds {
             new Mould("14769", "round_tile_2x2", Kind.TILE, 2, 2, 1, Top.NONE, Body.ROUND),
             // Studs on the side, for building sideways (DESIGN §7)
             new Mould("87087", "brick_1x1_side_stud", Kind.BRICK, 1, 1, 3, Top.GRID, Body.BOX, 1),
-            new Mould("4070", "headlight_brick", Kind.BRICK, 1, 1, 3, Top.GRID, Body.BOX, 1),
+            new Mould("4070", "headlight_brick", Kind.BRICK, 1, 1, 3, Top.GRID, Body.HEADLIGHT, 1),
             new Mould("11211", "brick_1x2_side_studs", Kind.BRICK, 2, 1, 3, Top.GRID, Body.BOX, 2),
             new Mould("30414", "brick_1x4_side_studs", Kind.BRICK, 4, 1, 3, Top.GRID, Body.BOX, 4));
 

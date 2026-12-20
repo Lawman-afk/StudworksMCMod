@@ -70,6 +70,11 @@ public final class PieceMesher {
         // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
         if (m.round()) {
             c.round(0, inset, h - inset, 0, hw - inset);
+        } else if (m.body() == Mould.Body.HEADLIGHT) {
+            // The front set back above a lip at the bottom (the side stud stands on the set-back face).
+            float f = hd - Mould.HEADLIGHT_INSET;
+            c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, f - inset);
+            c.box(-hw + inset, inset, f - inset, hw - inset, Mould.HEADLIGHT_LIP - inset, hd - inset);
         } else {
             c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
         }

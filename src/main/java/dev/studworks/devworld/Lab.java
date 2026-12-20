@@ -371,6 +371,20 @@ public final class Lab {
         put(level, "4073", 4, 23 * L + 10, gy, -6 * L + 10, 0);                  // for the "anchor_aim" view
         put(level, "87087", 2, ox + 130, gy, oz + 210, 0);
         put(level, "4070", 0, ox + 160, gy, oz + 210, 0);
+        // A headlight brick: its front is set back 4 LDU above a lip, so a round plate on its stud (a light) sits sunk
+        // into the front, its underside 4 LDU behind the brick's footprint edge, clear of the lip.
+        BrickWorld.Placed headlight = placedAt(level, ox + 160, gy, oz + 210);
+        Connect.Spot light = null;
+        if (headlight != null) {
+            for (Connect.Spot sp : Connect.onto(level, headlight, Direction.SOUTH, Moulds.get(Moulds.byPart("4073")), 0, new Vector3d(ox + 160, gy + 14, oz + 222))) {
+                if (putSpot(level, "4073", Palette.byLdraw(46), sp)) {
+                    light = sp;
+                    break;
+                }
+            }
+        }
+        check(light != null && Math.abs(light.z() - (oz + 216)) < 0.01 && Math.abs(light.y() - (gy + 14)) < 0.01 && Math.abs(light.x() - (ox + 160)) < 0.01,
+                "a round plate on a headlight brick's stud sits sunk 4 LDU into its front (" + light + ")");
         put(level, "11211", 5, ox + 200, gy, oz + 210, 0);
         // A round 1x1 plate to aim at by hand (the "offgrid_hand" view), and a row of every new piece.
         put(level, "4073", 2, 22 * L + 10, gy, -6 * L + 10, 0);
@@ -584,6 +598,7 @@ public final class Lab {
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
+                new View("headlight", new Vec3(20.25, ground + 1.65, -4.35), 160f, 55f, mc -> {}),
                 new View("offgrid_aim", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
                     holdPiece(mc, Moulds.byPart("3710"), 22);
                     Placing.setAngle(30);

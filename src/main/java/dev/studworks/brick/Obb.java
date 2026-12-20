@@ -28,7 +28,7 @@ public final class Obb {
         Piece p = placed.piece();
         Mould m = p.shape();
         double s = 1.0 / p.lduPerBlock();
-        Vector3f c = p.toCell(0, m.height() / 2f, 0, new Vector3f());
+        Vector3f c = p.toCell(0, m.height() / 2f, -m.frontInset() / 2f, new Vector3f());
         Obb o = new Obb(placed.cell().getX() + c.x * s, placed.cell().getY() + c.y * s, placed.cell().getZ() + c.z * s);
         Quaternionfc q = p.rotation();
         Vector3f v = new Vector3f();
@@ -41,7 +41,7 @@ public final class Obb {
         }
         o.half[0] = m.width() * Mould.STUD / 2.0 * s;
         o.half[1] = m.height() / 2.0 * s;
-        o.half[2] = m.depth() * Mould.STUD / 2.0 * s;
+        o.half[2] = (m.depth() * Mould.STUD - m.frontInset()) / 2.0 * s;
         return o;
     }
 

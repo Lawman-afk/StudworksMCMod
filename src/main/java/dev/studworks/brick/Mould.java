@@ -23,8 +23,16 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
     /** The studs on top: the full grid, one in the middle (jumpers), or none. */
     public enum Top { GRID, CENTRE, NONE }
 
-    /** The body's outline seen from above: square-cornered, or round (round plates, bricks and tiles). */
-    public enum Body { BOX, ROUND }
+    /**
+     * The body: square-cornered, round (round plates, bricks and tiles), or a headlight brick's (its front set back
+     * {@link #HEADLIGHT_INSET} above a lip at the bottom, its side stud standing on the set-back face; from LDraw's 4070).
+     */
+    public enum Body { BOX, ROUND, HEADLIGHT }
+
+    /** How far a headlight brick's front is set back (LDU), and how tall the lip under it is. */
+    public static final int HEADLIGHT_INSET = 4, HEADLIGHT_LIP = 4;
+    /** Side studs stand this far below the top of the body (LDU; LDraw's side-stud bricks). */
+    public static final int SIDE_STUD_DROP = 10;
 
     /** One stud's pitch, a plate's height and a stud's own size, in LDraw units (LDU, 0.4 mm). */
     public static final int STUD = 20, PLATE = 8, STUD_DIAMETER = 12, STUD_HEIGHT = 4;
@@ -54,6 +62,11 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return body == Body.ROUND;
     }
 
+    /** How far the front (+z) face is set back from the footprint's edge, in LDU (a headlight brick's). */
+    public float frontInset() {
+        return body == Body.HEADLIGHT ? HEADLIGHT_INSET : 0;
+    }
+
     /** Height of the body in LDU (studs not counted). */
     public int height() {
         return plates * PLATE;
@@ -66,7 +79,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /**
      * Every stud, on top and on the side, with its direction (cached). Side studs stand on the +z face (the front of a
-     * piece with studs on one side; LDraw's -z), in a row along x at the body's mid-height.
+     * piece with studs on one side; LDraw's -z), in a row along x, {@link #SIDE_STUD_DROP} below the top.
      */
     public List<Stud> allStuds() {
         return Points.of(this).all;
@@ -111,7 +124,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                 all.add(new Stud(st[0], m.height(), st[1], 0, 1, 0));
             }
             for (int i = 0; i < m.sideStuds; i++) {
-                all.add(new Stud(-hw + STUD / 2f + i * STUD, m.height() / 2f, hd, 0, 0, 1));
+                all.add(new Stud(-hw + STUD / 2f + i * STUD, m.height() - SIDE_STUD_DROP, hd - m.frontInset(), 0, 0, 1));
             }
             return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all));
         }

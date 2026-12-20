@@ -20,3 +20,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: lag fix: cell shapes with angled pieces 16x quicker to build (Lab timing line).
 - 2026-12-20: side studs; connectors in any direction; Lab 38 of 38.
 - 2026-12-20: anchor key V; Lab 40 of 40.
+- 2026-12-20: headlight brick modelled; side studs at LDraw's height; book item texture; Lab 41 of 41.

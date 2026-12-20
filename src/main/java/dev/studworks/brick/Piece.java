@@ -106,7 +106,8 @@ public record Piece(int mould, int colour, float x, float y, float z, float qx, 
         java.util.List<AABB> out = new java.util.ArrayList<>(nx * nz);
         for (int i = 0; i < nx; i++) {
             for (int j = 0; j < nz; j++) {
-                float x0 = -w / 2 + w * i / nx, x1 = -w / 2 + w * (i + 1) / nx, z0 = -d / 2 + d * j / nz, z1 = -d / 2 + d * (j + 1) / nz;
+                float dd = d - m.frontInset();
+                float x0 = -w / 2 + w * i / nx, x1 = -w / 2 + w * (i + 1) / nx, z0 = -d / 2 + dd * j / nz, z1 = -d / 2 + dd * (j + 1) / nz;
                 if (m.round() && !insideCircle(x0, x1, z0, z1, w / 2)) {
                     continue;
                 }
@@ -153,14 +154,14 @@ public record Piece(int mould, int colour, float x, float y, float z, float qx, 
     public AABB bodyBox() {
         Mould m = shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
-        return box(-hw, 0, -hd, hw, m.height(), hd);
+        return box(-hw, 0, -hd, hw, m.height(), hd - m.frontInset());
     }
 
     /** As {@link #bodyBox()}, studs included. */
     public AABB fullBox() {
         Mould m = shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
-        return box(-hw, 0, -hd, hw, m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0), hd);
+        return box(-hw, 0, -hd, hw, m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0), hd);   // (the side studs' tips reach hd)
     }
 
     private AABB box(float x0, float y0, float z0, float x1, float y1, float z1) {

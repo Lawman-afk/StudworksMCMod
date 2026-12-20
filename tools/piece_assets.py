@@ -75,7 +75,13 @@ def item_model(m):
     y0 = max(0.0, (16 - (h + stud_h)) / 2) if max(w, d) > 2 else 0.0
     face = {"texture": "#plastic", "tintindex": 0}
     faces = {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}
-    if m["body"] == "ROUND":
+    inset = 4 * pitch / 20 if m["body"] == "HEADLIGHT" else 0     # a headlight brick's set-back front (LDU to px)
+    if m["body"] == "HEADLIGHT":
+        lip = 4 * pitch / 20
+        elements = [{"from": [r(x0), r(y0), r(z0)], "to": [r(x0 + w * pitch), r(y0 + h), r(z0 + d * pitch - inset)], "faces": faces},
+                    {"from": [r(x0), r(y0), r(z0 + d * pitch - inset)], "to": [r(x0 + w * pitch), r(y0 + lip), r(z0 + d * pitch)],
+                     "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}]
+    elif m["body"] == "ROUND":
         # A round body: an octagon of four boxes, as the studs are.
         elements = octagon(8, 8, w * pitch / 2, y0, y0 + h, ("north", "south", "east", "west", "up", "down"), face)
     else:
@@ -99,10 +105,10 @@ def item_model(m):
                         elements.append(e)
     for i in range(m["side"]):
         # A side stud on the front (+z, south): an octagon of boxes standing out of the face, turned about z.
-        cx, cy = x0 + (i + 0.5) * pitch, y0 + h / 2
+        cx, cy = x0 + (i + 0.5) * pitch, y0 + (m["plates"] * 8 - 10) * pitch / 20     # 10 LDU below the top
         rad = 0.3 * pitch
         sd = rad * 2 * math.tan(math.pi / 8)
-        z1 = z0 + d * pitch
+        z1 = z0 + d * pitch - inset
         for turned in (False, True):
             for a, b in ((rad, sd / 2), (sd / 2, rad)):
                 e = {"from": [r(cx - a), r(cy - b), r(z1)], "to": [r(cx + a), r(cy + b), r(z1 + 0.2 * pitch)],
@@ -137,7 +143,7 @@ def main():
                                                                    "tints": [{"type": "studworks:piece_colour"}]}})
     write(ASSETS / "items/instruction_book.json", {"model": {"type": "minecraft:model", "model": "studworks:item/instruction_book"}})
     write(ASSETS / "models/item/instruction_book.json", {"parent": "minecraft:item/generated", "layer0": None} if False else
-          {"parent": "minecraft:item/generated", "textures": {"layer0": "minecraft:item/writable_book"}})
+          {"parent": "minecraft:item/generated", "textures": {"layer0": "studworks:item/instruction_book"}})
     write(ASSETS / "blockstates/brick_cell.json", {"variants": {"": {"type": "studworks:brick_cell"}}})
     # Plain white plastic: the colour comes from the tint, the shading from the light.
     png(ASSETS / "textures/block/plastic.png", 16, (255, 255, 255, 255))

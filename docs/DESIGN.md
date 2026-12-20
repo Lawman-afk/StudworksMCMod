@@ -414,8 +414,12 @@ by the port tools. Every feature goes to every version.
 - **The anchor** (after the user's word): V chooses which of the held piece's holes (or, under a piece, top studs)
   joins the stud aimed at (Shift+V back; past the last, none: the piece's middle nearest the aim, as before). A yellow
   star on the ghost's top marks it; the action bar says which. It resets when another mould is in hand.
-- The headlight brick (4070) is so far the 1x1 side-stud brick under its own name: its real recess and back slot are not
-  modelled (DESIGN §7 notes; told to the user).
+- **The headlight brick** (4070, from LDraw's part file, read 2026-12-20): its front is set back 4 LDU above a 4 LDU lip
+  at the bottom, and its side stud stands on the set-back face, so a piece on it sits sunk 4 LDU into the front
+  (`Body.HEADLIGHT`, `Mould.frontInset()`). Side studs on all side-stud bricks stand 10 LDU below the top (both
+  LDraw files), not at mid-height.
+- **The Instruction Book's item** (`tools/book_art.py`, after the user's word, Ground Burst's Field Manual the model):
+  vanilla's book shape as a building-instructions booklet: blue cover, a red 2x2 brick, a yellow stripe, white pages.
 - Still to come in step 4: brackets (need bodies of more than one box), Technic holes and pins, clips and bars, hinges.
 
 ## Decision log
@@ -433,6 +437,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Step 4, first part: jumpers, round pieces, any-angle turning on one stud (Shift+R, 15 degrees), the angle rule and the stud rule | "Alright lets continue development then." |
 | 2026-12-20 | Lag fix (cell shapes), then side studs and connectors in every direction | "Im getting some lag spikes as I place angled bricks. And then keep it up" |
 | 2026-12-20 | An anchor key (V) chooses the held piece's joining hole | "we need a way of adjust which stud is the \"main\" controlled one the player places" |
+| 2026-12-20 | The headlight brick modelled from its part file; side studs at LDraw's height; the Instruction Book's own item texture | "Yes model that, and make a new book texture for the instructions book. Groundburst is a good example of how to make a great book" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |
