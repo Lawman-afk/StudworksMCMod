@@ -73,19 +73,20 @@ public final class PieceMesher {
         } else {
             c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
         }
-        if (!m.studs()) {
-            return;
-        }
         float r = Mould.STUD_DIAMETER / 2f - inset, top = h + Mould.STUD_HEIGHT - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
-        for (float[] stud : m.studPoints()) {
-            float sx = stud[0], sz = stud[1];
-            p.toCell(sx, h + Mould.STUD_HEIGHT / 2f, sz, probe);
+        for (Mould.Stud st : m.allStuds()) {
+            float half = Mould.STUD_HEIGHT / 2f;
+            p.toCell(st.x() + st.nx() * half, st.y() + st.ny() * half, st.z() + st.nz() * half, probe);
             if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
                 continue;
             }
-            c.stud(sx, h - inset, top, sz, r);
+            if (st.onTop()) {
+                c.stud(st.x(), h - inset, top, st.z(), r);
+            } else {
+                c.sideStud(st, r, inset);
+            }
         }
     }
 
@@ -168,6 +169,46 @@ public final class PieceMesher {
                     quad(x, y, z, x + (float) Math.cos(a0) * r, y, z + (float) Math.sin(a0) * r, x + (float) Math.cos(a1) * r, y,
                             z + (float) Math.sin(a1) * r, x + (float) Math.cos(a2) * r, y, z + (float) Math.sin(a2) * r, 0, side == 0 ? 1 : -1, 0);
                 }
+            }
+        }
+
+        /** A stud on a side face: standing out along its direction, from the face (less the inset) to its tip. */
+        void sideStud(Mould.Stud st, float r, float inset) {
+            float nx = st.nx(), ny = st.ny(), nz = st.nz();
+            // Two directions across the stud: a = n x up (or x for an up stud), b = n x a.
+            float ax, ay, az;
+            if (Math.abs(ny) < 0.9f) {
+                ax = -nz;
+                ay = 0;
+                az = nx;
+            } else {
+                ax = 1;
+                ay = 0;
+                az = 0;
+            }
+            float al = (float) Math.sqrt(ax * ax + ay * ay + az * az);
+            ax /= al;
+            ay /= al;
+            az /= al;
+            float bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax;
+            float b0 = -inset, b1 = Mould.STUD_HEIGHT - inset;      // from the face out
+            for (int k = 0; k < SIDES; k++) {
+                float c0 = COS[k] * r, s0 = SIN[k] * r, c1 = COS[k + 1] * r, s1 = SIN[k + 1] * r;
+                float mx = (COS[k] + COS[k + 1]) / 2, ms = (SIN[k] + SIN[k + 1]) / 2;
+                float px0 = st.x() + ax * c0 + bx * s0, py0 = st.y() + ay * c0 + by * s0, pz0 = st.z() + az * c0 + bz * s0;
+                float px1 = st.x() + ax * c1 + bx * s1, py1 = st.y() + ay * c1 + by * s1, pz1 = st.z() + az * c1 + bz * s1;
+                quad(px0 + nx * b0, py0 + ny * b0, pz0 + nz * b0, px1 + nx * b0, py1 + ny * b0, pz1 + nz * b0,
+                        px1 + nx * b1, py1 + ny * b1, pz1 + nz * b1, px0 + nx * b1, py0 + ny * b1, pz0 + nz * b1,
+                        ax * mx + bx * ms, ay * mx + by * ms, az * mx + bz * ms);
+            }
+            for (int k = 0; k < SIDES; k += 2) {
+                float tx = st.x() + nx * b1, ty = st.y() + ny * b1, tz = st.z() + nz * b1;
+                float[][] rim = new float[3][];
+                for (int j = 0; j < 3; j++) {
+                    float cj = COS[k + j] * r, sj = SIN[k + j] * r;
+                    rim[j] = new float[] {tx + ax * cj + bx * sj, ty + ay * cj + by * sj, tz + az * cj + bz * sj};
+                }
+                quad(tx, ty, tz, rim[0][0], rim[0][1], rim[0][2], rim[1][0], rim[1][1], rim[1][2], rim[2][0], rim[2][1], rim[2][2], nx, ny, nz);
             }
         }
 

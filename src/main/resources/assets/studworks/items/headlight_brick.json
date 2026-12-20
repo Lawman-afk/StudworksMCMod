@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/headlight_brick",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      }
+    ]
+  }
+}

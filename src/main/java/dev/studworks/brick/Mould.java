@@ -16,7 +16,7 @@ import java.util.List;
  * both ways, also between four of them (the tubes), so a piece can sit half a stud over on a jumper.</li>
  * </ul>
  */
-public record Mould(String part, String key, Kind kind, int width, int depth, int plates, Top top, Body body, String... aliases) {
+public record Mould(String part, String key, Kind kind, int width, int depth, int plates, Top top, Body body, int sideStuds, String... aliases) {
     /** How tall it is and whether its top is studded: a brick, a plate, or a smooth tile. */
     public enum Kind { BRICK, PLATE, TILE }
 
@@ -31,7 +31,19 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /** The plain mould of its kind: the full grid of studs (none for a tile), square body. */
     public Mould(String part, String key, Kind kind, int width, int depth, int plates, String... aliases) {
-        this(part, key, kind, width, depth, plates, kind == Kind.TILE ? Top.NONE : Top.GRID, Body.BOX, aliases);
+        this(part, key, kind, width, depth, plates, kind == Kind.TILE ? Top.NONE : Top.GRID, Body.BOX, 0, aliases);
+    }
+
+    /** A mould with no side studs. */
+    public Mould(String part, String key, Kind kind, int width, int depth, int plates, Top top, Body body, String... aliases) {
+        this(part, key, kind, width, depth, plates, top, body, 0, aliases);
+    }
+
+    /** A stud: where its base's middle is and which way it points, in the piece's own frame (LDU; a unit normal). */
+    public record Stud(float x, float y, float z, float nx, float ny, float nz) {
+        public boolean onTop() {
+            return ny > 0.5f;
+        }
     }
 
     public boolean studs() {
@@ -52,13 +64,21 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return Points.of(this).studs;
     }
 
+    /**
+     * Every stud, on top and on the side, with its direction (cached). Side studs stand on the +z face (the front of a
+     * piece with studs on one side; LDraw's -z), in a row along x at the body's mid-height.
+     */
+    public List<Stud> allStuds() {
+        return Points.of(this).all;
+    }
+
     /** Where studs go in underneath, as {x, z} pairs in LDU (cached). */
     public List<float[]> holePoints() {
         return Points.of(this).holes;
     }
 
     /** The connector points of each mould, worked out once. */
-    private record Points(List<float[]> studs, List<float[]> holes) {
+    private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -86,7 +106,14 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                     }
                 }
             }
-            return new Points(List.copyOf(studs), List.copyOf(holes));
+            List<Stud> all = new ArrayList<>();
+            for (float[] st : studs) {
+                all.add(new Stud(st[0], m.height(), st[1], 0, 1, 0));
+            }
+            for (int i = 0; i < m.sideStuds; i++) {
+                all.add(new Stud(-hw + STUD / 2f + i * STUD, m.height() / 2f, hd, 0, 0, 1));
+            }
+            return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all));
         }
     }
 }

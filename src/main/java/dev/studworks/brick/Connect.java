@@ -4,23 +4,28 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import org.joml.Quaterniond;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Connectors (DESIGN §7): studs into holes. Where a held piece can go on a piece's top or under it (every stud of one
- * on a hole of the other, any turn), the angle rule (a piece held by one stud clicks onto a second stud it comes near),
- * and the stud rule a placement must keep: every stud that meets a piece's underside sits in one of its holes.
+ * Connectors (DESIGN §7): studs into holes, any way up. Where a held piece can go on a piece's studs (on top or on its
+ * side: the held piece then lies with its underside to them) or under it (its top studs in the piece's holes), any turn
+ * about the joint; the angle rule (a piece held by one stud clicks onto a second it comes near); and the stud rule a
+ * placement must keep: every stud that meets a piece's underside sits in one of its holes.
  *
- * <p>Everything here is in world LDU (blocks times the scale's LDU per block), x and z only where pieces stand upright.
+ * <p>Everything here is in world LDU (blocks times the scale's LDU per block).
  */
 public final class Connect {
     /** How near a stud must be to a hole to sit in it (LDU): real bricks have play. */
     private static final double TOL = 1.0;
-    /** How near two heights must be to be the same level (LDU). */
+    /** How near a point must be to a plane to lie on it (LDU). */
     private static final double LEVEL = 0.1;
     /** How far the angle rule reaches to click a piece onto a second stud (radians). */
     public static final double CLICK = Math.toRadians(8);
@@ -29,86 +34,130 @@ public final class Connect {
 
     private Connect() {}
 
-    /** A place for the held piece: its underside's middle (world LDU) and its turn (radians). */
-    public record Spot(double x, double y, double z, double yaw) {}
+    /** A place for the held piece: its underside's middle (world LDU) and its turn. */
+    public record Spot(double x, double y, double z, Quaternionf turn) {
+        /** Its turn about the vertical (radians), for upright pieces. */
+        public double yaw() {
+            org.joml.Vector3f ax = turn.transform(new org.joml.Vector3f(1, 0, 0));
+            return Math.atan2(-ax.z, ax.x);
+        }
+    }
+
+    /** A connector in the world: where (LDU) and which way it points (unit). */
+    private record Point(Vector3d at, Vector3d n) {}
 
     /** A placed piece's origin in world LDU. */
-    private static double[] origin(BrickWorld.Placed p) {
+    private static Vector3d origin(BrickWorld.Placed p) {
         int l = p.piece().lduPerBlock();
-        return new double[] {p.cell().getX() * (double) l + p.piece().x(), p.cell().getY() * (double) l + p.piece().y(),
-                p.cell().getZ() * (double) l + p.piece().z()};
+        return new Vector3d(p.cell().getX() * (double) l + p.piece().x(), p.cell().getY() * (double) l + p.piece().y(),
+                p.cell().getZ() * (double) l + p.piece().z());
     }
 
-    /** A point of a piece's own frame (x, z), turned by {@code yaw} as {@code rotationY} turns: x' = x cos + z sin. */
-    private static double[] turn(double x, double z, double yaw) {
-        double c = Math.cos(yaw), s = Math.sin(yaw);
-        return new double[] {x * c + z * s, -x * s + z * c};
+    private static Quaterniond turn(Piece p) {
+        return new Quaterniond(p.qx(), p.qy(), p.qz(), p.qw());
     }
 
-    /** The world (x, z) of a list of a placed upright piece's points. */
-    private static List<double[]> world(BrickWorld.Placed p, List<float[]> points) {
-        double[] o = origin(p);
-        double yaw = p.piece().yaw();
-        List<double[]> out = new ArrayList<>(points.size());
-        for (float[] pt : points) {
-            double[] t = turn(pt[0], pt[1], yaw);
-            out.add(new double[] {o[0] + t[0], o[2] + t[1]});
+    /** A placed piece's studs in the world. */
+    private static List<Point> studs(BrickWorld.Placed p) {
+        Vector3d o = origin(p);
+        Quaterniond q = turn(p.piece());
+        List<Point> out = new ArrayList<>();
+        for (Mould.Stud s : p.piece().shape().allStuds()) {
+            out.add(new Point(q.transform(new Vector3d(s.x(), s.y(), s.z())).add(o), q.transform(new Vector3d(s.nx(), s.ny(), s.nz()))));
         }
         return out;
+    }
+
+    /** A placed piece's holes in the world (they point down out of its underside). */
+    private static List<Point> holes(BrickWorld.Placed p) {
+        Vector3d o = origin(p);
+        Quaterniond q = turn(p.piece());
+        Vector3d down = q.transform(new Vector3d(0, -1, 0));
+        List<Point> out = new ArrayList<>();
+        for (float[] h : p.piece().shape().holePoints()) {
+            out.add(new Point(q.transform(new Vector3d(h[0], 0, h[1])).add(o), down));
+        }
+        return out;
+    }
+
+    /** The turn taking the piece frame's up (0, 1, 0) to a stud's own direction (n, in the piece's frame). */
+    private static Quaterniond upTo(double nx, double ny, double nz) {
+        return new Quaterniond().rotationTo(0, 1, 0, nx, ny, nz);
     }
 
     /**
-     * The places a held mould can go on a target piece's top ({@code onTop}) or under it, turned {@code relYaw} from the
-     * target, nearest the aim first: each a stud of one in a hole of the other. Turned off the target's quarter turns,
-     * the angle rule may click the piece onto a second stud nearby.
+     * The places a held mould can go against a target piece's face {@code face}, turned {@code rel} about the joint,
+     * nearest the aim first: on the target's studs that point out of that face (the held piece's holes on them), or,
+     * on its underside, under its holes (the held piece's top studs in them). Off the quarter turns the angle rule may
+     * click the piece onto a second stud.
      */
-    public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, boolean onTop, Mould held, double relYaw, double aimX, double aimZ) {
+    public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim) {
         List<Spot> out = new ArrayList<>();
         Piece t = target.piece();
-        if (!t.upright()) {
-            return out;
-        }
-        double yaw = t.yaw() + relYaw;
-        double[] o = origin(target);
-        List<double[]> fixed = world(target, onTop ? t.shape().studPoints() : t.shape().holePoints());
-        List<float[]> mine = onTop ? held.holePoints() : held.studPoints();
-        double y = onTop ? o[1] + t.shape().height() : o[1] - held.height();
-        List<double[]> seen = new ArrayList<>();
-        for (double[] f : fixed) {
-            if (Math.hypot(f[0] - aimX, f[1] - aimZ) > REACH + held.width() * Mould.STUD + held.depth() * Mould.STUD) {
-                continue;
+        Quaterniond qt = turn(t);
+        Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
+        Vector3d tDown = qt.transform(new Vector3d(0, -1, 0));
+        List<Vector3d> seen = new ArrayList<>();
+        if (tDown.dot(faceN) > 0.999) {
+            // Under the target: the held piece upright as the target is, its top studs in the target's holes.
+            Quaterniond q = new Quaterniond(qt).rotateY(rel);
+            for (Point hole : holes(target)) {
+                for (Mould.Stud s : held.allStuds()) {
+                    if (!s.onTop()) {
+                        continue;
+                    }
+                    Vector3d at = new Vector3d(hole.at).sub(q.transform(new Vector3d(s.x(), s.y(), s.z())));
+                    add(out, seen, at, q, faceN, aim);
+                }
             }
-            for (float[] m : mine) {
-                double[] r = turn(m[0], m[1], yaw);
-                double x = f[0] - r[0], z = f[1] - r[1];
-                if (Math.hypot(x - aimX, z - aimZ) > REACH) {
+        } else {
+            for (Mould.Stud s : t.shape().allStuds()) {
+                Vector3d n = qt.transform(new Vector3d(s.nx(), s.ny(), s.nz()));
+                if (n.dot(faceN) < 0.999) {
                     continue;
                 }
-                boolean dup = false;
-                for (double[] s : seen) {
-                    if (Math.abs(s[0] - x) < 0.01 && Math.abs(s[1] - z) < 0.01) {
-                        dup = true;
-                        break;
-                    }
-                }
-                if (dup) {
+                // The held piece lies with its up along the stud: the target's turn, up to the stud, then turned about it.
+                Quaterniond q = new Quaterniond(qt).mul(upTo(s.nx(), s.ny(), s.nz())).rotateY(rel);
+                Vector3d sAt = qt.transform(new Vector3d(s.x(), s.y(), s.z())).add(origin(target));
+                if (sAt.distance(aim) > REACH + (held.width() + held.depth()) * Mould.STUD) {
                     continue;
                 }
-                seen.add(new double[] {x, z});
-                double spotYaw = yaw;
-                if (onTop && !quarter(relYaw)) {
-                    spotYaw = click(level, held, f, m, yaw, y, x, z);
-                    if (spotYaw != yaw) {
-                        double[] r2 = turn(m[0], m[1], spotYaw);    // (turned about the stud it sits on)
-                        x = f[0] - r2[0];
-                        z = f[1] - r2[1];
+                for (float[] h : held.holePoints()) {
+                    Vector3d at = new Vector3d(sAt).sub(q.transform(new Vector3d(h[0], 0, h[1])));
+                    Quaterniond qq = q;
+                    if (!quarter(rel)) {
+                        double turnBy = click(level, held, sAt, h, q, n);
+                        if (turnBy != 0) {
+                            qq = new Quaterniond(q).rotateY(turnBy);    // (about the stud it sits on)
+                            at = new Vector3d(sAt).sub(qq.transform(new Vector3d(h[0], 0, h[1])));
+                        }
                     }
+                    add(out, seen, at, qq, n, aim);
                 }
-                out.add(new Spot(x, y, z, spotYaw));
             }
         }
-        out.sort(Comparator.comparingDouble(s -> Math.hypot(s.x - aimX, s.z - aimZ)));
+        out.sort(Comparator.comparingDouble(sp -> across(new Vector3d(sp.x, sp.y, sp.z).sub(aim), faceN)));
         return out;
+    }
+
+    /** A spot, once (several stud-hole pairs give the same place), if it lies near the aim across the joint. */
+    private static void add(List<Spot> out, List<Vector3d> seen, Vector3d at, Quaterniond q, Vector3d n, Vector3d aim) {
+        if (across(new Vector3d(at).sub(aim), n) > REACH) {
+            return;
+        }
+        for (Vector3d v : seen) {
+            if (v.distance(at) < 0.01) {
+                return;
+            }
+        }
+        seen.add(at);
+        out.add(new Spot(at.x, at.y, at.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w)));
+    }
+
+    /** The length of a vector's part across a direction (in the plane it is the normal of). */
+    private static double across(Vector3d v, Vector3d n) {
+        double along = v.dot(n);
+        return Math.sqrt(Math.max(0, v.lengthSquared() - along * along));
     }
 
     /** Whether an angle is a whole number of quarter turns. */
@@ -118,53 +167,48 @@ public final class Connect {
     }
 
     /**
-     * The angle rule: a held piece sitting on one stud ({@code pivot}, by its hole {@code hole}) at {@code yaw}; if
-     * another of its holes comes within {@link #CLICK} of another stud at its level, the turn that seats it there.
+     * The angle rule: a held piece sitting on one stud ({@code pivot}, by its hole {@code hole}) turned {@code q}; if
+     * another of its holes comes within {@link #CLICK} of another stud pointing the same way on the same plane, the
+     * further turn about the stud that seats it there (radians), else 0.
      */
-    private static double click(BlockGetter level, Mould held, double[] pivot, float[] hole, double yaw, double y, double x, double z) {
+    private static double click(BlockGetter level, Mould held, Vector3d pivot, float[] hole, Quaterniond q, Vector3d n) {
         double reach = (held.width() + held.depth()) * Mould.STUD;
-        List<double[]> studs = studsAt(level, x, y, z, reach);
-        double best = yaw, bestDiff = CLICK;
+        List<Point> near = studsNear(level, pivot, reach);
+        double best = 0, bestDiff = CLICK;
         for (float[] other : held.holePoints()) {
-            double hx = other[0] - hole[0], hz = other[1] - hole[1];
-            double r = Math.hypot(hx, hz);
+            Vector3d w = q.transform(new Vector3d(other[0] - hole[0], 0, other[1] - hole[1]));
+            double r = w.length();
             if (r < 1) {
                 continue;
             }
-            double own = Math.atan2(-hz, hx);                    // its angle in the piece's frame (rotationY's sense)
-            for (double[] s : studs) {
-                double sx = s[0] - pivot[0], sz = s[1] - pivot[1];
-                if (Math.abs(Math.hypot(sx, sz) - r) > TOL) {
+            for (Point s : near) {
+                if (s.n.dot(n) < 0.999 || Math.abs(new Vector3d(s.at).sub(pivot).dot(n)) > LEVEL) {
                     continue;
                 }
-                double need = Math.atan2(-sz, sx) - own;
-                double diff = Math.abs(wrap(need - yaw));
-                if (diff < bestDiff) {
-                    bestDiff = diff;
-                    best = yaw + wrap(need - yaw);
+                Vector3d u = new Vector3d(s.at).sub(pivot);
+                if (Math.abs(u.length() - r) > TOL) {
+                    continue;
+                }
+                double d = Math.atan2(n.dot(new Vector3d(w).cross(u)), w.dot(u));     // from w to u, about n
+                if (Math.abs(d) < bestDiff) {
+                    bestDiff = Math.abs(d);
+                    best = d;
                 }
             }
         }
         return best;
     }
 
-    private static double wrap(double a) {
-        return Math.atan2(Math.sin(a), Math.cos(a));
-    }
-
-    /** The studs of upright pieces whose tops are at height {@code y}, within {@code reach} of (x, z). */
-    private static List<double[]> studsAt(BlockGetter level, double x, double y, double z, double reach) {
-        List<double[]> out = new ArrayList<>();
+    /** Every stud within {@code reach} LDU of a point. */
+    private static List<Point> studsNear(BlockGetter level, Vector3d at, double reach) {
+        List<Point> out = new ArrayList<>();
         int l = Mould.STUD * Piece.DEFAULT_SCALE;
-        AABB area = new AABB((x - reach) / l, (y - 1) / l, (z - reach) / l, (x + reach) / l, (y + 1) / l, (z + reach) / l);
+        AABB area = new AABB((at.x - reach) / l, (at.y - reach) / l, (at.z - reach) / l, (at.x + reach) / l, (at.y + reach) / l, (at.z + reach) / l);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : BrickWorld.cells(area)) {
             for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
-                if (!done.add(p.piece()) || !p.piece().upright()) {
-                    continue;
-                }
-                if (Math.abs(origin(p)[1] + p.piece().shape().height() - y) < LEVEL) {
-                    out.addAll(world(p, p.piece().shape().studPoints()));
+                if (done.add(p.piece())) {
+                    out.addAll(studs(p));
                 }
             }
         }
@@ -173,44 +217,33 @@ public final class Connect {
 
     /**
      * The stud rule: null when every stud meeting the piece's underside sits in one of its holes, and every one of its
-     * own studs that meets something above sits in a hole there; else why not.
+     * own studs that meets another piece's underside sits in a hole there; else why not.
      */
     public static @Nullable String clash(BlockGetter level, BrickWorld.Placed h) {
         Piece hp = h.piece();
-        if (!hp.upright()) {
-            return null;                                        // (sideways connections come with side studs)
-        }
-        Mould hm = hp.shape();
-        double[] ho = origin(h);
-        double bottom = ho[1], top = ho[1] + hm.height();
         int l = hp.lduPerBlock();
-        AABB box = h.box();
-        AABB around = new AABB(box.minX, box.minY - Mould.STUD_HEIGHT / (double) l, box.minZ, box.maxX, box.maxY + Mould.STUD_HEIGHT / (double) l, box.maxZ);
-        List<double[]> mine = null;
+        AABB around = h.piece().fullBox().move(h.cell().getX(), h.cell().getY(), h.cell().getZ()).inflate(Mould.STUD_HEIGHT / (double) l);
+        List<Point> mine = null;
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : BrickWorld.cells(around)) {
             for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
                 Piece pp = p.piece();
-                if (!done.add(pp) || pp == hp || !pp.upright()) {
+                if (!done.add(pp) || pp == hp) {
                     continue;
                 }
-                double[] po = origin(p);
-                if (Math.abs(po[1] + pp.shape().height() - bottom) < LEVEL) {
-                    // Its studs under our underside must sit in our holes.
-                    for (double[] s : world(p, pp.shape().studPoints())) {
-                        if (!seated(s, ho, hp.yaw(), hm)) {
-                            return "studs";
-                        }
+                // Its studs on our underside must sit in our holes.
+                for (Point s : studs(p)) {
+                    if (!seated(s, h)) {
+                        return "studs";
                     }
-                } else if (Math.abs(po[1] - top) < LEVEL) {
-                    // Our studs under its underside must sit in its holes.
-                    if (mine == null) {
-                        mine = world(h, hm.studPoints());
-                    }
-                    for (double[] s : mine) {
-                        if (!seated(s, po, pp.yaw(), pp.shape())) {
-                            return "studs";
-                        }
+                }
+                // Our studs on its underside must sit in its holes.
+                if (mine == null) {
+                    mine = studs(h);
+                }
+                for (Point s : mine) {
+                    if (!seated(s, p)) {
+                        return "studs";
                     }
                 }
             }
@@ -218,17 +251,26 @@ public final class Connect {
         return null;
     }
 
-    /** Whether a stud at world (x, z) is clear of a piece's underside, or sits in one of its holes. */
-    private static boolean seated(double[] stud, double[] origin, double yaw, Mould m) {
-        double[] lp = turn(stud[0] - origin[0], stud[1] - origin[2], -yaw);
+    /** Whether a stud is clear of a piece's underside (pointing another way, off its plane or beside it), or in a hole. */
+    private static boolean seated(Point stud, BrickWorld.Placed p) {
+        Quaterniond q = turn(p.piece());
+        Vector3d up = q.transform(new Vector3d(0, 1, 0));
+        if (stud.n.dot(up) < 0.999) {
+            return true;
+        }
+        Vector3d local = new Quaterniond(q).conjugate().transform(new Vector3d(stud.at).sub(origin(p)));
+        if (Math.abs(local.y) > LEVEL) {
+            return true;
+        }
+        Mould m = p.piece().shape();
         double reach = Mould.STUD_DIAMETER / 2.0 - TOL;             // (a stud just touching the edge is clear)
         double hw = m.width() * Mould.STUD / 2.0, hd = m.depth() * Mould.STUD / 2.0;
-        boolean under = m.round() ? Math.hypot(lp[0], lp[1]) < hw + reach : Math.abs(lp[0]) < hw + reach && Math.abs(lp[1]) < hd + reach;
+        boolean under = m.round() ? Math.hypot(local.x, local.z) < hw + reach : Math.abs(local.x) < hw + reach && Math.abs(local.z) < hd + reach;
         if (!under) {
             return true;
         }
         for (float[] hole : m.holePoints()) {
-            if (Math.hypot(hole[0] - lp[0], hole[1] - lp[1]) < TOL) {
+            if (Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
                 return true;
             }
         }

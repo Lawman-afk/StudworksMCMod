@@ -192,14 +192,15 @@ public final class Placing {
         Vec3 eye = mc.player.getEyePosition();
         Vec3 to = eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange()));
         PieceRay.Hit ph = mc.level.getBlockState(hr.getBlockPos()).is(SWRegistry.CELL.get()) ? PieceRay.find(mc.level, hr.getBlockPos(), eye, to) : null;
-        if (ph != null && (ph.face() == Direction.UP || ph.face() == Direction.DOWN) && ph.piece().upright()) {
-            // On a piece's top or under it: a stud of one in a hole of the other, the nearest place that fits.
+        if (ph != null) {
+            // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
-            List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face() == Direction.UP, m, rel, p.x, p.z);
+            List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face(), m, rel,
+                    new org.joml.Vector3d(p.x, p.y, p.z));
             BrickWorld.Placed first = null;
             int tried = 0;
             for (Connect.Spot spot : spots) {
-                BrickWorld.Placed placed = at(item.mould(), colour, spot.x(), spot.y(), spot.z(), spot.yaw(), scale);
+                BrickWorld.Placed placed = at(item.mould(), colour, spot.x(), spot.y(), spot.z(), spot.turn(), scale);
                 if (first == null) {
                     first = placed;
                 }
@@ -289,6 +290,14 @@ public final class Placing {
         BlockPos cell = BlockPos.containing(x / l, y / l, z / l);
         return new BrickWorld.Placed(cell, Piece.ofYaw(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
                 (float) (z - cell.getZ() * (double) l), yaw, scale));
+    }
+
+    /** The held piece with its underside's middle at (x, y, z) LDU from the world's origin, turned {@code q}. */
+    private static BrickWorld.Placed at(int mould, int colour, double x, double y, double z, org.joml.Quaternionf q, int scale) {
+        int l = Mould.STUD * scale;
+        BlockPos cell = BlockPos.containing(x / l, y / l, z / l);
+        return new BrickWorld.Placed(cell, new Piece(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
+                (float) (z - cell.getZ() * (double) l), q.x, q.y, q.z, q.w, scale));
     }
 
     /** Dev check (devworld.Lab): sets the held piece's turn, in degrees. */

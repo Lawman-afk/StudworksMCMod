@@ -405,7 +405,13 @@ by the port tools. Every feature goes to every version.
   for walking and for hiding covered studs; outlines follow the piece.
 - Lab: an off-grid corner (x 18..26, z -9..-5) with 6 checks (jumper offset, stud rule, 30 degrees on a round plate and
   not on a brick, the angle rule clicking 30 to 37 degrees, and placing an angled plate by aiming).
-- Still to come in step 4: side studs (brackets, headlight bricks), Technic holes and pins, clips and bars, hinges.
+- **Side studs** (second part, same day): bricks with studs on one side, 1x1 (87087), headlight (4070), 1x2 (11211),
+  1x4 (30414); `Mould.sideStuds` studs on the +z face at mid-height (LDraw's -z, assumed from memory of the part files:
+  check against a real file when one is at hand). `Connect` now works in any direction: a held piece goes on any studs
+  pointing out of the aimed face, lying with its up along them (turnable about them), and the stud rule checks every
+  stud against every underside it meets, whichever way the pieces lie. Pieces on sideways pieces' studs work the same.
+- Lab: 3 more checks (a plate on four side studs, tiles on that sideways plate, no turned plate on four side studs).
+- Still to come in step 4: brackets (need bodies of more than one box), Technic holes and pins, clips and bars, hinges.
 
 ## Decision log
 
@@ -420,6 +426,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Dye mixes are hand-made recipes of sensible dyes, not the nearest average colour (which gave dark grey lime + grey + purple) | "Why does dark grey require greens and stuff, and not just grey and black?" then "Yes, fix the mixes" |
 | 2026-12-20 | A right-click uses the main hand first, as vanilla: with the book in the main hand an off-hand piece is never placed (it had been, and the book wasn't) | "the brick was a real mineable object" (a clear 1x2 tile appearing when the book was placed) |
 | 2026-12-20 | Step 4, first part: jumpers, round pieces, any-angle turning on one stud (Shift+R, 15 degrees), the angle rule and the stud rule | "Alright lets continue development then." |
+| 2026-12-20 | Lag fix (cell shapes), then side studs and connectors in every direction | "Im getting some lag spikes as I place angled bricks. And then keep it up" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

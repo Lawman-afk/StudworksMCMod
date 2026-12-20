@@ -10,7 +10,7 @@ Last updated: 2026-12-20 (step 3 first pass)
 | §13 step 1: brick cells, first moulds, snap placing, chunk-mesh drawing, collision | first pass done (2026-12-20): 33 moulds, 10 colours, placing/taking/turning by hand with a ghost, seams, walking on pieces; Lab 9/9 checks; 5,000 pieces cost no measurable frame time. Done since: no gaps (the user's look), the game's outline hidden on cells, studs under other cells' pieces hidden, a destroyed cell drops every piece in it (Lab 10/10). Still to do: click sounds |
 | §13 step 2: LDraw import, Instruction Book, steps, ghost, callout | first pass done (2026-12-20): LDraw .ldr/.mpd and Studio .io read, sub-models, the book (import, base, steps, ghosts, callout, snapping), 64 colours with transparent ones; Lab 19/19. Not yet tried: real OMR/Studio files (the user's), the Bin handing out pieces (step 3) |
 | §13 step 3: Brick Press, Plastic, palette, Brick Bin | first pass done (2026-12-20): Plastic (dried kelp, other mods' via tag), dye mixes per colour, batch costs by size, the Press (screen, x10/shift-max, hoppers), the Bin (stock by count, takes pieces/plastic/dyes, creative takes anything, gives a step's pieces making batches; G key within 16 blocks), first-pass textures; Lab 27/27. Art pass after the user's look |
-| §13 step 4: off-grid connectors | first part done (jumpers, round pieces, turning on one stud, angle and stud rules); side studs, Technic, clips/bars, hinges to come |
+| §13 step 4: off-grid connectors | jumpers, round pieces, turning on one stud, angle and stud rules, side studs done; brackets, Technic, clips/bars, hinges to come |
 | §13 step 5: catalogue, compat checks, ports, Lab world | — |
 | Scales, miniatures, player shrinking (DESIGN §3) | — |
 | Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
@@ -18,3 +18,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: right-click hand order fixed (book in main hand never places an off-hand piece); Lab check 29, which fails on the old code.
 - 2026-12-20: step 4 first part; Lab 35 of 35. (Frame rates read ~1,650 today on both this and the last commit: the machine, not the change.)
 - 2026-12-20: lag fix: cell shapes with angled pieces 16x quicker to build (Lab timing line).
+- 2026-12-20: side studs; connectors in any direction; Lab 38 of 38.

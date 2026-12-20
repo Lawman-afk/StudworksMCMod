@@ -198,5 +198,13 @@
   "mould.studworks.round_tile_1x1": "1x1 Round Tile",
   "item.studworks.round_tile_1x1": "1x1 Round Tile",
   "mould.studworks.round_tile_2x2": "2x2 Round Tile",
-  "item.studworks.round_tile_2x2": "2x2 Round Tile"
+  "item.studworks.round_tile_2x2": "2x2 Round Tile",
+  "mould.studworks.brick_1x1_side_stud": "1x1 Brick with Side Stud",
+  "item.studworks.brick_1x1_side_stud": "1x1 Brick with Side Stud",
+  "mould.studworks.headlight_brick": "1x1 Headlight Brick",
+  "item.studworks.headlight_brick": "1x1 Headlight Brick",
+  "mould.studworks.brick_1x2_side_studs": "1x2 Brick with 2 Side Studs",
+  "item.studworks.brick_1x2_side_studs": "1x2 Brick with 2 Side Studs",
+  "mould.studworks.brick_1x4_side_studs": "1x4 Brick with 4 Side Studs",
+  "item.studworks.brick_1x4_side_studs": "1x4 Brick with 4 Side Studs"
 }

@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import dev.studworks.Studworks;
+import org.joml.Vector3d;
+
 import dev.studworks.brick.BrickCellBlockEntity;
 import dev.studworks.brick.BrickWorld;
 import dev.studworks.brick.Connect;
@@ -24,6 +26,7 @@ import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -214,7 +217,7 @@ public final class Lab {
         put(level, "3794b", 4, ox + 20, gy + 8, oz + 10, 0);           // its stud at x = ox + 20: between two of the plate's
         BrickWorld.Placed jumper = placedAt(level, ox + 20, gy + 8, oz + 10);
         List<Connect.Spot> spots = jumper == null ? List.of()
-                : Connect.onto(level, jumper, true, Moulds.get(Moulds.byPart("3022")), 0, ox + 20, oz + 10);
+                : Connect.onto(level, jumper, Direction.UP, Moulds.get(Moulds.byPart("3022")), 0, new Vector3d(ox + 20, gy + 16, oz + 10));
         Connect.Spot onJumper = null;
         for (Connect.Spot sp : spots) {
             if (putSpot(level, "3022", 14, sp)) {
@@ -233,7 +236,7 @@ public final class Lab {
         BrickWorld.Placed round = placedAt(level, ox + 170, gy, oz + 10);
         Connect.Spot angled = null;
         if (round != null) {
-            for (Connect.Spot sp : Connect.onto(level, round, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), ox + 170 + 26, oz + 10 - 15)) {
+            for (Connect.Spot sp : Connect.onto(level, round, Direction.UP, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), new Vector3d(ox + 170 + 26, gy + 8, oz + 10 - 15))) {
                 if (putSpot(level, "3710", 22, sp)) {
                     angled = sp;
                     break;
@@ -245,7 +248,7 @@ public final class Lab {
         BrickWorld.Placed brick = placedAt(level, ox + 40, gy, oz + 120);
         boolean any = false;
         if (brick != null) {
-            for (Connect.Spot sp : Connect.onto(level, brick, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), ox + 40, oz + 120)) {
+            for (Connect.Spot sp : Connect.onto(level, brick, Direction.UP, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), new Vector3d(ox + 40, gy + 24, oz + 120))) {
                 BrickWorld.Placed at = spotPlaced("3710", 0, sp);
                 any |= BrickWorld.blocked(level, at.owned()) == null;
             }
@@ -259,8 +262,8 @@ public final class Lab {
         BrickWorld.Placed r1 = placedAt(level, r1x, gy, r1z);
         Connect.Spot clicked = null;
         if (r1 != null) {
-            List<Connect.Spot> near = Connect.onto(level, r1, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30),
-                    r1x + 30 * Math.cos(a), r1z - 30 * Math.sin(a));
+            List<Connect.Spot> near = Connect.onto(level, r1, Direction.UP, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30),
+                    new Vector3d(r1x + 30 * Math.cos(a), gy + 8, r1z - 30 * Math.sin(a)));
             if (!near.isEmpty() && putSpot(level, "3710", 1, near.getFirst())) {
                 clicked = near.getFirst();
             }
@@ -283,7 +286,7 @@ public final class Lab {
             }
             long t1 = System.nanoTime();
             for (int i = 0; i < 200; i++) {
-                for (Connect.Spot sp : Connect.onto(level, r1, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), r1x + 25, r1z - 15)) {
+                for (Connect.Spot sp : Connect.onto(level, r1, Direction.UP, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), new Vector3d(r1x + 25, gy + 8, r1z - 15))) {
                     BrickWorld.blocked(level, spotPlaced("3710", 1, sp).owned());
                 }
             }
@@ -310,6 +313,50 @@ public final class Lab {
                     (t1 - t0) / 1000 / 20 / Math.max(1, cs.size()), boxes / 20, (t2 - t1) / 1000 / 200, (t3 - t2) / 1000 / 1000,
                     (t4 - t3) / 1000 / 100, quads);
         }
+        // Building sideways: a 1x4 brick with four side studs (facing +z), a 1x4 plate on them (lying on its back, its
+        // studs facing +z), and 1x2 tiles on the plate's studs.
+        put(level, "30414", 1, ox + 60, gy, oz + 210, 0);
+        BrickWorld.Placed side = placedAt(level, ox + 60, gy, oz + 210);
+        Connect.Spot onSide = null;
+        if (side != null) {
+            for (Connect.Spot sp : Connect.onto(level, side, Direction.SOUTH, Moulds.get(Moulds.byPart("3710")), 0, new Vector3d(ox + 60, gy + 12, oz + 220))) {
+                if (putSpot(level, "3710", 14, sp)) {
+                    onSide = sp;
+                    break;
+                }
+            }
+        }
+        org.joml.Vector3f up = onSide == null ? new org.joml.Vector3f() : onSide.turn().transform(new org.joml.Vector3f(0, 1, 0));
+        check(onSide != null && up.z > 0.999f && Math.abs(onSide.z() - (oz + 220)) < 0.01 && Math.abs(onSide.x() - (ox + 60)) < 0.01,
+                "a 1x4 plate goes on a brick's four side studs, lying on its back (" + onSide + ")");
+        boolean sideways = false;
+        if (onSide != null) {
+            BrickWorld.Placed plate = placedAt(level, onSide.x(), onSide.y(), onSide.z());
+            int tiles = 0;
+            for (double tx : new double[] {ox + 40, ox + 80}) {
+                for (Connect.Spot sp : Connect.onto(level, plate, Direction.SOUTH, Moulds.get(Moulds.byPart("3069b")), 0, new Vector3d(tx, gy + 12, oz + 228))) {
+                    if (putSpot(level, "3069b", 22, sp)) {
+                        tiles++;
+                        break;
+                    }
+                }
+            }
+            sideways = tiles == 2;
+        }
+        check(sideways, "two 1x2 tiles go on the sideways plate's studs");
+        // The stud rule sideways: a 1x4 plate turned 15 degrees can't sit on the four side studs.
+        put(level, "30414", 4, ox + 60, gy, oz + 290, 0);
+        BrickWorld.Placed side2 = placedAt(level, ox + 60, gy, oz + 290);
+        boolean turnedFits = false;
+        if (side2 != null) {
+            for (Connect.Spot sp : Connect.onto(level, side2, Direction.SOUTH, Moulds.get(Moulds.byPart("3710")), Math.toRadians(15), new Vector3d(ox + 60, gy + 12, oz + 300))) {
+                turnedFits |= BrickWorld.blocked(level, spotPlaced("3710", 0, sp).owned()) == null;
+            }
+        }
+        check(!turnedFits, "a 1x4 plate can't sit turned on four side studs");
+        put(level, "87087", 2, ox + 130, gy, oz + 210, 0);
+        put(level, "4070", 0, ox + 160, gy, oz + 210, 0);
+        put(level, "11211", 5, ox + 200, gy, oz + 210, 0);
         // A round 1x1 plate to aim at by hand (the "offgrid_hand" view), and a row of every new piece.
         put(level, "4073", 2, 22 * L + 10, gy, -6 * L + 10, 0);
         double rx = ox + 20;
@@ -334,8 +381,9 @@ public final class Lab {
 
     private static BrickWorld.Placed spotPlaced(String part, int colour, Connect.Spot sp) {
         BlockPos cell = BlockPos.containing(sp.x() / L, sp.y() / L, sp.z() / L);
-        return new BrickWorld.Placed(cell, Piece.ofYaw(Moulds.byPart(part), colour, (float) (sp.x() - cell.getX() * (double) L),
-                (float) (sp.y() - cell.getY() * (double) L), (float) (sp.z() - cell.getZ() * (double) L), sp.yaw(), Piece.DEFAULT_SCALE));
+        return new BrickWorld.Placed(cell, new Piece(Moulds.byPart(part), colour, (float) (sp.x() - cell.getX() * (double) L),
+                (float) (sp.y() - cell.getY() * (double) L), (float) (sp.z() - cell.getZ() * (double) L), sp.turn().x, sp.turn().y, sp.turn().z,
+                sp.turn().w, Piece.DEFAULT_SCALE));
     }
 
     private static boolean putSpot(ServerLevel level, String part, int colour, Connect.Spot sp) {
@@ -510,6 +558,7 @@ public final class Lab {
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
+                new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
                 new View("offgrid_aim", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
                     holdPiece(mc, Moulds.byPart("3710"), 22);
                     Placing.setAngle(30);

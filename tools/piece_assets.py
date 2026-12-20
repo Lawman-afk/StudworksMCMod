@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 JAVA = ROOT / "src/main/java/dev/studworks/brick"
 ASSETS = ROOT / "src/main/resources/assets/studworks"
 
-MOULD = re.compile(r'new Mould\("([^"]+)", "([^"]+)", Kind\.(\w+), (\d+), (\d+), (\d+)(?:, Top\.(\w+), Body\.(\w+))?')
+MOULD = re.compile(r'new Mould\("([^"]+)", "([^"]+)", Kind\.(\w+), (\d+), (\d+), (\d+)(?:, Top\.(\w+), Body\.(\w+)(?:, (\d+))?)?')
 COLOUR = re.compile(r'new Colour\("([^"]+)", (\d+), 0x([0-9A-Fa-f]{6})(?:, (true|false))?\)')
 
 KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
@@ -23,11 +23,17 @@ KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
 def moulds():
     text = (JAVA / "Moulds.java").read_text(encoding="utf-8")
     return [dict(part=m[0], key=m[1], kind=m[2], w=int(m[3]), d=int(m[4]), plates=int(m[5]),
-                 top=m[6] or ("NONE" if m[2] == "TILE" else "GRID"), body=m[7] or "BOX") for m in MOULD.findall(text)]
+                 top=m[6] or ("NONE" if m[2] == "TILE" else "GRID"), body=m[7] or "BOX",
+                 side=int(m[8] or 0)) for m in MOULD.findall(text)]
 
 
 def mould_name(m):
     """The mould's English name: "2x4 Plate", "1x2 Jumper Plate", "1x1 Round Brick"."""
+    if m["key"] == "headlight_brick":
+        return "1x1 Headlight Brick"
+    if m["side"]:
+        n = m["side"]
+        return "%dx%d %s with %s" % (m["d"], m["w"], KIND_NAMES[m["kind"]], "Side Stud" if n == 1 else "%d Side Studs" % n)
     kind = KIND_NAMES[m["kind"]]
     if m["top"] == "CENTRE":
         kind = "Jumper " + kind
@@ -91,6 +97,19 @@ def item_model(m):
                         if turned:
                             e["rotation"] = {"origin": [r(cx), r(y0 + h), r(cz)], "axis": "y", "angle": 45}
                         elements.append(e)
+    for i in range(m["side"]):
+        # A side stud on the front (+z, south): an octagon of boxes standing out of the face, turned about z.
+        cx, cy = x0 + (i + 0.5) * pitch, y0 + h / 2
+        rad = 0.3 * pitch
+        sd = rad * 2 * math.tan(math.pi / 8)
+        z1 = z0 + d * pitch
+        for turned in (False, True):
+            for a, b in ((rad, sd / 2), (sd / 2, rad)):
+                e = {"from": [r(cx - a), r(cy - b), r(z1)], "to": [r(cx + a), r(cy + b), r(z1 + 0.2 * pitch)],
+                     "faces": {f: dict(face) for f in ("east", "west", "up", "down", "south")}}
+                if turned:
+                    e["rotation"] = {"origin": [r(cx), r(cy), r(z1)], "axis": "z", "angle": 45}
+                elements.append(e)
     return {"parent": "minecraft:block/block", "textures": {"plastic": "studworks:block/plastic", "particle": "studworks:block/plastic"},
             "elements": elements}
 
