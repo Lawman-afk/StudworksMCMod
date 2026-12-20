@@ -40,6 +40,12 @@ final class ScreenBits {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, max == 0 ? SCROLLER_OFF : SCROLLER, x, ty, THUMB_W, THUMB_H);
     }
 
+    /** The scroll a dragged thumb gives, its middle following the mouse along the track. */
+    static int dragScroll(double mouseY, int trackTop, int trackH, int max) {
+        double f = (mouseY - trackTop - THUMB_H / 2.0) / (trackH - THUMB_H);
+        return (int) Math.round(Math.max(0, Math.min(1, f)) * max);
+    }
+
     /** Whether a mould matches a search: its part number, or its name ("2x4 brick"). */
     static boolean matches(int mould, String query) {
         if (query.isBlank()) {

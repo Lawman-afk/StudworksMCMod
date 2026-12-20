@@ -2,6 +2,7 @@ package dev.studworks.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
@@ -11,9 +12,11 @@ import dev.studworks.brick.Palette;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.make.BrickPressMenu;
 import dev.studworks.make.Making;
+import dev.studworks.make.Materials;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -24,28 +27,34 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 
 /**
- * The Brick Press's screen (DESIGN §9): the palette, a searchable grid of moulds shown in the chosen colour, and the
- * Make buttons; Plastic and dyes go in the two slots and show as what's kept.
+ * The Brick Press's screen (DESIGN §9; after the user's look, 2026-12-20): one input slot for Plastic and dyes, a meter
+ * for Plastic and one for each dye showing how full it is (the chosen colour's meters marked), the palette, a
+ * searchable grid of moulds in the chosen colour with a scroll bar to drag, the output, and "x10" (what a batch takes
+ * is in its tooltip).
  */
 public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_press.png");
     // Layout (mirrored from tools/gui.py).
-    private static final int W = 176, H = 234;
-    private static final int PALETTE_X = 7, PALETTE_Y = 38, PAL_COLS = 16, PAL_CELL = 10;
-    private static final int SEARCH_X = 7, SEARCH_Y = 82, SEARCH_W = 140, SEARCH_H = 12;
-    private static final int GRID_X = 7, GRID_Y = 96, COLS = 7, ROWS = 2;
-    private static final int SCROLL_X = 135, SCROLL_Y = 96, SCROLL_H = 36;
+    private static final int W = 176, H = 232;
+    private static final int PLASTIC_X = 28, METER_Y = 16, METER_H = 34, DYES_X = 41, DYE_W = 7, DYE_STEP = 8;
+    private static final int PALETTE_X = 7, PALETTE_Y = 53, PAL_COLS = 16, PAL_CELL = 9;
+    private static final int SEARCH_X = 7, SEARCH_Y = 94, SEARCH_W = 140, SEARCH_H = 12;
+    private static final int GRID_X = 7, GRID_Y = 108, COLS = 7, ROWS = 2;
+    private static final int SCROLL_X = 135, SCROLL_Y = 108, SCROLL_H = 36;
+    /** The plastic meter's colour (Plastic's own off-white) and its darker foot. */
+    private static final int PLASTIC_FILL = 0xFFE8E4D6, PLASTIC_DARK = 0xFFB9B5A9;
 
     private @Nullable EditBox search;
+    private @Nullable Button makeButton;
     private String query = "";
     private int scroll;
+    private boolean dragging;
     private List<Integer> shown = List.of();
 
     public BrickPressScreen(BrickPressMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, W, H);
         this.titleLabelX = 8;
         this.titleLabelY = 6;
-        this.inventoryLabelY = BrickPressMenu.INVENTORY_Y - 10;
     }
 
     @Override
@@ -62,16 +71,14 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
             scroll = 0;
         });
         addRenderableWidget(search);
-        // One button under the output: 10 pieces, or with shift as many as the output holds.
-        addRenderableWidget(Button.builder(Component.literal("x10"), b -> make(minecraft != null && minecraft.hasShiftDown()
-                        ? BrickPressMenu.BUTTON_MAKE_ALL : BrickPressMenu.BUTTON_MAKE))
-                .bounds(leftPos + 148, topPos + 117, 24, 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                        Component.translatable("studworks.press.make_one"))).build());
+        // Under the output: 10 pieces, or with shift as many as the output holds.
+        makeButton = addRenderableWidget(Button.builder(Component.literal("x10"), b -> button(minecraft != null && minecraft.hasShiftDown()
+                ? BrickPressMenu.BUTTON_MAKE_ALL : BrickPressMenu.BUTTON_MAKE)).bounds(leftPos + 148, topPos + 129, 24, 14).build());
     }
 
-    private void make(int button) {
+    private void button(int id) {
         if (minecraft != null && minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
         }
     }
 
@@ -89,14 +96,37 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
         return Math.max(0, (shown.size() + COLS - 1) / COLS - ROWS);
     }
 
+    /** The make button's tooltip: the chosen piece, and what a batch of 10 takes. */
+    private Tooltip makeTooltip() {
+        int m = menu.mould(), c = menu.colour();
+        StringBuilder dyes = new StringBuilder();
+        for (DyeColor d : Making.mix(c)) {
+            dyes.append(dyes.isEmpty() ? "" : ", ").append(Component.translatable("color.minecraft." + d.getName()).getString());
+        }
+        return Tooltip.create(PieceItem.stack(m, c, 1).getHoverName().copy().append("\n")
+                .append(Component.translatable("studworks.press.batch", Making.plastic(m), dyes.toString()).withColor(ScreenBits.TEXT_HINT))
+                .append("\n").append(Component.translatable("studworks.press.make_one").withColor(ScreenBits.TEXT_HINT)));
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         super.extractBackground(g, mouseX, mouseY, partial);
         layout();
         scroll = Math.min(scroll, maxScroll());
+        if (makeButton != null) {
+            makeButton.setTooltip(makeTooltip());
+        }
         int x = leftPos, y = topPos;
         g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, 0, W, H, 256, 256);
-        // The palette: one swatch a colour, the chosen one ringed.
+        // The meters: Plastic, then each dye, filled from the bottom; the chosen piece's ones marked underneath.
+        List<DyeColor> mix = Making.mix(menu.colour());
+        meter(g, x + PLASTIC_X, y + METER_Y, 10, menu.plastic(), Materials.MAX_PLASTIC, PLASTIC_FILL, PLASTIC_DARK, true);
+        for (DyeColor d : DyeColor.values()) {
+            int mx = x + DYES_X + d.ordinal() * DYE_STEP;
+            int rgb = d.getTextureDiffuseColor();
+            meter(g, mx, y + METER_Y, DYE_W, menu.dye(d), Materials.MAX_DYE, 0xFF000000 | rgb, shade(rgb, 0.7), mix.contains(d));
+        }
+        // The palette: one swatch a colour, the chosen one ringed white.
         for (int c = 0; c < Palette.ALL.size(); c++) {
             int sx = x + PALETTE_X + 1 + (c % PAL_COLS) * PAL_CELL, sy = y + PALETTE_Y + 1 + (c / PAL_COLS) * PAL_CELL;
             Palette.Colour col = Palette.get(c);
@@ -104,8 +134,8 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
             g.fill(sx, sy, sx + PAL_CELL, sy + PAL_CELL, chosen ? 0xFFFFFFFF : over ? 0xFF303030 : 0xFF8B8B8B);
             if (col.transparent()) {
                 g.fill(sx + 1, sy + 1, sx + PAL_CELL - 1, sy + PAL_CELL - 1, 0xFFE8E8E8);
-                g.fill(sx + 1, sy + 1, sx + 5, sy + 5, 0xFFB0B0B0);
-                g.fill(sx + 5, sy + 5, sx + PAL_CELL - 1, sy + PAL_CELL - 1, 0xFFB0B0B0);
+                g.fill(sx + 1, sy + 1, sx + 4, sy + 4, 0xFFB0B0B0);
+                g.fill(sx + 4, sy + 4, sx + PAL_CELL - 1, sy + PAL_CELL - 1, 0xFFB0B0B0);
                 g.fill(sx + 1, sy + 1, sx + PAL_CELL - 1, sy + PAL_CELL - 1, 0xA0000000 | col.rgb());
             } else {
                 g.fill(sx + 1, sy + 1, sx + PAL_CELL - 1, sy + PAL_CELL - 1, 0xFF000000 | col.rgb());
@@ -128,48 +158,57 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
         ScreenBits.scroller(g, x + SCROLL_X - 1, y + SCROLL_Y + 1, SCROLL_H, scroll, maxScroll());
     }
 
+    /**
+     * A meter in its frame ({@code w} wide, the frame's inside 32 high): filled from the bottom as far as {@code amount}
+     * of {@code max}, with a lighter top edge; a small mark under it when the chosen piece takes from it.
+     */
+    private static void meter(GuiGraphicsExtractor g, int fx, int fy, int w, int amount, int max, int fill, int dark, boolean marked) {
+        int inner = METER_H - 2, h = (int) Math.ceil(inner * Math.min(1.0, amount / (double) max));
+        int x0 = fx + 1, x1 = fx + w - 1, bottom = fy + 1 + inner;
+        if (h > 0) {
+            g.fill(x0, bottom - h, x1, bottom, fill);
+            g.fill(x1 - 1, bottom - h, x1, bottom, dark);                   // its shaded right edge
+            g.fill(x0, bottom - h, x1, bottom - h + 1, shade(fill & 0xFFFFFF, 1.25));
+        }
+        if (marked) {
+            g.fill(fx + w / 2 - 1, fy + METER_H, fx + w / 2 + 1, fy + METER_H + 2, 0xFF404040);
+        }
+    }
+
+    private static int shade(int rgb, double k) {
+        int r = (int) Math.min(255, ((rgb >> 16) & 0xFF) * k), gr = (int) Math.min(255, ((rgb >> 8) & 0xFF) * k), b = (int) Math.min(255, (rgb & 0xFF) * k);
+        return 0xFF000000 | r << 16 | gr << 8 | b;
+    }
+
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.text(font, title, titleLabelX, titleLabelY, ScreenBits.TEXT, false);
-        // What's kept: Plastic, and the dyes as a row of swatches (dim when none).
-        g.text(font, Component.translatable("studworks.screen.plastic", menu.plastic()), 46, 17, ScreenBits.TEXT, false);
-        int dx = 46;
-        for (DyeColor d : DyeColor.values()) {
-            int have = menu.dye(d);
-            int rgb = d.getTextureDiffuseColor();
-            g.fill(dx, 28, dx + 6, 34, have > 0 ? 0xFF000000 | rgb : 0x60000000 | rgb);
-            dx += 7;
-        }
-        // The chosen piece and what a batch takes.
-        int m = menu.mould(), c = menu.colour();
-        StringBuilder dyes = new StringBuilder();
-        for (DyeColor d : Making.mix(c)) {
-            dyes.append(dyes.isEmpty() ? "" : ", ").append(Component.translatable("color.minecraft." + d.getName()).getString());
-        }
-        Component cost = Component.translatable("studworks.press.cost", Making.plastic(m), dyes.toString());
-        g.text(font, PieceItem.stack(m, c, 1).getHoverName(), 8, 134, ScreenBits.TEXT, false);
-        g.text(font, cost, 8, 143, ScreenBits.TEXT_HINT, false);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         super.extractRenderState(g, mouseX, mouseY, partial);
-        // Tooltips: a mould's name and number; a dye's count.
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18)) {
                 int m = shown.get(scroll * COLS + i);
                 g.setTooltipForNextFrame(font, List.of(PieceItem.stack(m, menu.colour(), 1).getHoverName(),
-                        Component.translatable("studworks.screen.part", Moulds.get(m).part()).withColor(ScreenBits.TEXT_HINT)), java.util.Optional.empty(), mouseX, mouseY);
+                        Component.translatable("studworks.screen.part", Moulds.get(m).part()).withColor(ScreenBits.TEXT_HINT)), Optional.empty(), mouseX, mouseY);
             }
         }
-        int dx = leftPos + 46;
+        if (ScreenBits.in(mouseX, mouseY, leftPos + PLASTIC_X, topPos + METER_Y, 10, METER_H)) {
+            g.setTooltipForNextFrame(font, List.of(Component.translatable("item.studworks.plastic"),
+                    Component.translatable("studworks.press.meter", menu.plastic(), Materials.MAX_PLASTIC).withColor(ScreenBits.TEXT_HINT),
+                    Component.translatable("studworks.press.meter_batches", menu.plastic() / Making.plastic(menu.mould())).withColor(ScreenBits.TEXT_HINT)),
+                    Optional.empty(), mouseX, mouseY);
+        }
         for (DyeColor d : DyeColor.values()) {
-            if (ScreenBits.in(mouseX, mouseY, dx, topPos + 28, 7, 6)) {
-                g.setTooltipForNextFrame(font, Component.translatable("studworks.press.dye_kept", Component.translatable("color.minecraft." + d.getName()),
-                        menu.dye(d)), mouseX, mouseY);
+            int mx = leftPos + DYES_X + d.ordinal() * DYE_STEP;
+            if (ScreenBits.in(mouseX, mouseY, mx, topPos + METER_Y, DYE_STEP, METER_H)) {
+                g.setTooltipForNextFrame(font, List.of(Component.translatable("studworks.press.dye", Component.translatable("color.minecraft." + d.getName())),
+                        Component.translatable("studworks.press.meter", menu.dye(d), Materials.MAX_DYE).withColor(ScreenBits.TEXT_HINT),
+                        Component.translatable("studworks.press.meter_units").withColor(ScreenBits.TEXT_HINT)), Optional.empty(), mouseX, mouseY);
             }
-            dx += 7;
         }
         for (int c = 0; c < Palette.ALL.size(); c++) {
             int sx = leftPos + PALETTE_X + 1 + (c % PAL_COLS) * PAL_CELL, sy = topPos + PALETTE_Y + 1 + (c / PAL_COLS) * PAL_CELL;
@@ -182,10 +221,15 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
+        if (ScreenBits.in(mx, my, leftPos + SCROLL_X - 1, topPos + SCROLL_Y, ScreenBits.THUMB_W, SCROLL_H + 2) && maxScroll() > 0) {
+            dragging = true;
+            dragTo(my);
+            return true;
+        }
         for (int c = 0; c < Palette.ALL.size(); c++) {
             int sx = leftPos + PALETTE_X + 1 + (c % PAL_COLS) * PAL_CELL, sy = topPos + PALETTE_Y + 1 + (c / PAL_COLS) * PAL_CELL;
             if (ScreenBits.in(mx, my, sx, sy, PAL_CELL, PAL_CELL)) {
-                make(BrickPressMenu.BUTTON_COLOUR + c);
+                button(BrickPressMenu.BUTTON_COLOUR + c);
                 ScreenBits.click();
                 return true;
             }
@@ -193,12 +237,31 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(mx, my, tx, ty, 18, 18)) {
-                make(BrickPressMenu.BUTTON_MOULD + shown.get(scroll * COLS + i));
+                button(BrickPressMenu.BUTTON_MOULD + shown.get(scroll * COLS + i));
                 ScreenBits.click();
                 return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            dragTo(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
+        return super.mouseReleased(event);
+    }
+
+    private void dragTo(double mouseY) {
+        scroll = ScreenBits.dragScroll(mouseY, topPos + SCROLL_Y + 1, SCROLL_H, maxScroll());
     }
 
     @Override

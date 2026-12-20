@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 public class BrickPressMenu extends AbstractContainerMenu {
     public static final int BUTTON_MAKE = 0, BUTTON_MAKE_ALL = 1, BUTTON_MOULD = 1000, BUTTON_COLOUR = 2000;
     // Slot frames (the item sits 1 px in), mirrored in tools/gui.py and client.BrickPressScreen.
-    public static final int PLASTIC_X = 7, PLASTIC_Y = 16, DYE_X = 25, DYE_Y = 16, OUTPUT_X = 151, OUTPUT_Y = 96, INVENTORY_X = 7, INVENTORY_Y = 151;
+    public static final int INPUT_X = 7, INPUT_Y = 16, OUTPUT_X = 151, OUTPUT_Y = 108, INVENTORY_X = 7, INVENTORY_Y = 150;
 
     private final BrickPressBlockEntity press;
     private final ContainerData data;
@@ -32,8 +32,7 @@ public class BrickPressMenu extends AbstractContainerMenu {
         this.press = press;
         this.data = data;
         Container c = press.inventory();
-        addSlot(new Rule(c, BrickPressBlockEntity.PLASTIC_SLOT, PLASTIC_X + 1, PLASTIC_Y + 1));
-        addSlot(new Rule(c, BrickPressBlockEntity.DYE_SLOT, DYE_X + 1, DYE_Y + 1));
+        addSlot(new Rule(c, BrickPressBlockEntity.INPUT, INPUT_X + 1, INPUT_Y + 1));
         addSlot(new Rule(c, BrickPressBlockEntity.OUTPUT, OUTPUT_X + 1, OUTPUT_Y + 1));
         addPlayerSlots(playerInventory);
         addDataSlots(data);
@@ -103,12 +102,8 @@ public class BrickPressMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, own, own + 36, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (Making.isPlastic(stack)) {
-            if (!moveItemStackTo(stack, BrickPressBlockEntity.PLASTIC_SLOT, BrickPressBlockEntity.PLASTIC_SLOT + 1, false)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (Making.dye(stack) != null) {
-            if (!moveItemStackTo(stack, BrickPressBlockEntity.DYE_SLOT, BrickPressBlockEntity.DYE_SLOT + 1, false)) {
+        } else if (Making.isPlastic(stack) || Making.dye(stack) != null) {
+            if (!moveItemStackTo(stack, BrickPressBlockEntity.INPUT, BrickPressBlockEntity.INPUT + 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else {

@@ -14,8 +14,8 @@ import net.minecraft.world.level.storage.ValueOutput;
  * as units and each dye as {@link Making#UNITS_PER_DYE} units of its colour, so hoppers can feed them without end.
  */
 public final class Materials {
-    /** The most of each kept (a hopper stops when it is full). */
-    public static final int MAX_PLASTIC = 10_000, MAX_DYE = 10_000;
+    /** The most of each kept, what a full meter shows (a hopper stops when it is full): 4 stacks of Plastic, 64 dyes. */
+    public static final int MAX_PLASTIC = 256, MAX_DYE = 256;
 
     private int plastic;
     private final int[] dye = new int[DyeColor.values().length];

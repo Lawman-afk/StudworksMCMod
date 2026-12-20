@@ -28,13 +28,14 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * screen, batches of 10 pieces out. Hoppers and pipes put Plastic and dyes in and take pieces out.
  */
 public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
-    public static final int PLASTIC_SLOT = 0, DYE_SLOT = 1, OUTPUT = 2, SLOTS = 3;
+    /** One input (Plastic or any dye, taken in at once and shown as meters: after the user's look), the output. */
+    public static final int INPUT = 0, OUTPUT = 1, SLOTS = 2;
     /** Synced values: the materials, then the chosen mould and colour. */
     public static final int DATA_MOULD = Materials.SYNCED, DATA_COLOUR = Materials.SYNCED + 1, DATA_COUNT = Materials.SYNCED + 2;
 
     private final Materials materials = new Materials(this::setChanged);
     private final MachineInventory inventory = new MachineInventory(SLOTS, this::valid, this::changed);
-    private final AutomationView automation = new AutomationView(inventory, new int[] {PLASTIC_SLOT, DYE_SLOT}, new int[] {OUTPUT});
+    private final AutomationView automation = new AutomationView(inventory, new int[] {INPUT}, new int[] {OUTPUT});
     private int mould = Moulds.byPart("3001");
     private int colour = 2;
 
@@ -66,16 +67,12 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private boolean valid(int slot, ItemStack stack) {
-        return switch (slot) {
-            case PLASTIC_SLOT -> Making.isPlastic(stack);
-            case DYE_SLOT -> Making.dye(stack) != null;
-            default -> false;
-        };
+        return slot == INPUT && materials.accepts(stack);
     }
 
-    /** Plastic and dye put in a slot are taken in at once. */
+    /** Plastic and dye put in the input are taken in at once (as far as the meters have room). */
     private void changed(int slot) {
-        if (level != null && !level.isClientSide() && (slot == PLASTIC_SLOT || slot == DYE_SLOT)) {
+        if (level != null && !level.isClientSide() && slot == INPUT) {
             ItemStack in = inventory.getItem(slot);
             if (!in.isEmpty()) {
                 ItemStack rest = materials.absorb(in);

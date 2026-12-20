@@ -449,8 +449,8 @@ public final class Lab {
         sign(level, -18, ground, 4, "Brick Bin: pieces", "and materials in;", "G or its button", "gives a step's");
         var press = (dev.studworks.make.BrickPressBlockEntity) level.getBlockEntity(pressPos);
         var plastic = new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 5);
-        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.PLASTIC_SLOT, plastic);
-        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.DYE_SLOT, new net.minecraft.world.item.ItemStack(dyeItem("red"), 2));
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, plastic);
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, new net.minecraft.world.item.ItemStack(dyeItem("red"), 2));
         check(press.materials().plastic() == 5 && press.materials().dye(net.minecraft.world.item.DyeColor.RED) == 8
                         && press.inventory().getItem(0).isEmpty() && press.inventory().getItem(1).isEmpty(),
                 "the press took in 5 plastic and 2 red dye as 5 plastic and 8 red dye units");
@@ -474,12 +474,12 @@ public final class Lab {
             player.getAbilities().instabuild = true;
         }
         // Stock the press and the bin for the user to try.
-        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.PLASTIC_SLOT, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));
+        press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));
         var bin = (dev.studworks.make.BrickBinBlockEntity) level.getBlockEntity(binPos);
         bin.inventory().setItem(0, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));
         for (var dye : List.of(dyeItem("red"), dyeItem("white"), dyeItem("yellow"),
                 dyeItem("gray"), dyeItem("black"), dyeItem("blue"))) {
-            press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.DYE_SLOT, new net.minecraft.world.item.ItemStack(dye, 16));
+            press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, new net.minecraft.world.item.ItemStack(dye, 16));
             bin.inventory().setItem(0, new net.minecraft.world.item.ItemStack(dye, 16));
         }
     }

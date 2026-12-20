@@ -1,7 +1,7 @@
 """The Brick Press's and Brick Bin's screen textures, in Minecraft's own container style (its panel colours, slot
 bevels, recessed areas). What vanilla already has the screens draw by name (buttons, the stonecutter's scroller, items).
 
-    textures/gui/brick_press.png   176 x 234
+    textures/gui/brick_press.png   176 x 232
     textures/gui/brick_bin.png     176 x 234
 
 Every position here is mirrored in the Java screens and menus (BrickPressScreen/Menu, BrickBinScreen/Menu).
@@ -91,9 +91,10 @@ def inventory(t, x, y):
 
 
 # --- The Brick Press (mirrored in BrickPressMenu / BrickPressScreen) ---------------------------------------------------
-PRESS_W, PRESS_H = 176, 234
-PRESS = dict(plastic=(7, 16), dye=(25, 16), palette=(7, 38, 16, 4, 10), search=(7, 82, 140, 12),
-             grid=(7, 96, 7, 2), scroll=(135, 96, 10, 36), output=(151, 96), inventory=(7, 151))
+PRESS_W, PRESS_H = 176, 232
+# One input; a Plastic meter and 16 dye meters (frames: the fill sits 1 px in); the palette; the search; the moulds.
+PRESS = dict(input=(7, 16), plastic=(28, 16, 10, 34), dyes=(41, 16, 7, 34, 8), palette=(7, 53, 16, 4, 9),
+             search=(7, 94, 140, 12), grid=(7, 108, 7, 2), scroll=(135, 108, 10, 36), output=(151, 108), inventory=(7, 150))
 
 # --- The Brick Bin (mirrored in BrickBinMenu / BrickBinScreen) ---------------------------------------------------------
 BIN_W, BIN_H = 176, 234
@@ -103,8 +104,11 @@ BIN = dict(input=(7, 16), search=(7, 38, 140, 12), grid=(7, 54, 8, 4), scroll=(1
 def press():
     t = Tex(PRESS_W, PRESS_H)
     panel(t, 0, 0, PRESS_W, PRESS_H)
+    slot(t, *PRESS["input"])
     slot(t, *PRESS["plastic"])
-    slot(t, *PRESS["dye"])
+    dx, dy, dw, dh, step = PRESS["dyes"]
+    for i in range(16):
+        slot(t, dx + i * step, dy, dw, dh)
     px, py, cols, rows, cell = PRESS["palette"]
     slot(t, px, py, cols * cell + 2, rows * cell + 2)
     sx, sy, sw, sh = PRESS["search"]
@@ -113,7 +117,7 @@ def press():
     slot(t, gx, gy, gc * 18 + 2, gr * 18 + 2)
     cx, cy, cw, ch = PRESS["scroll"]
     slot(t, cx, cy, cw, ch + 2)
-    slot(t, *PRESS["output"], 26, 26) if False else slot(t, *PRESS["output"])
+    slot(t, *PRESS["output"])
     inventory(t, *PRESS["inventory"])
     return t
 

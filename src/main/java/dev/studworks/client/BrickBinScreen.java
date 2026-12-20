@@ -43,6 +43,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     private @Nullable EditBox search;
     private String query = "";
     private int scroll;
+    private boolean dragging;
     private List<Entry> shown = List.of();
 
     public BrickBinScreen(BrickBinMenu menu, Inventory inventory, Component title) {
@@ -180,6 +181,11 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (ScreenBits.in(event.x(), event.y(), leftPos + SCROLL_X - 1, topPos + SCROLL_Y, ScreenBits.THUMB_W, SCROLL_H + 2) && maxScroll() > 0) {
+            dragging = true;
+            scroll = ScreenBits.dragScroll(event.y(), topPos + SCROLL_Y + 1, SCROLL_H, maxScroll());
+            return true;
+        }
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(event.x(), event.y(), tx, ty, 18, 18)) {
@@ -191,6 +197,21 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            scroll = ScreenBits.dragScroll(event.y(), topPos + SCROLL_Y + 1, SCROLL_H, maxScroll());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
+        return super.mouseReleased(event);
     }
 
     @Override

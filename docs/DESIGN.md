@@ -376,7 +376,7 @@ by the port tools. Every feature goes to every version.
   average colour is nearest; a batch takes one unit of each dye in its mix; a dye item is 4 units.
 - **Materials** are taken in at once as amounts (`make/Materials`), so hoppers feed without end (10,000 each at most);
   breaking the block drops them back (whole dyes).
-- **The Brick Press** (`make/BrickPress*`, `client/BrickPressScreen`): Plastic and dye slots, a 64-swatch palette, a
+- **The Brick Press** (`make/BrickPress*`, `client/BrickPressScreen`): one input for Plastic and dyes, meters for each (after the user's look), a 64-swatch palette, a
   searchable mould grid in the chosen colour, the output; "x10" makes a batch (shift: as many as the output holds);
   the cost shows under the choice; hoppers/pipes in (Plastic, dyes) and out (pieces). Creative makes free.
 - **The Brick Bin** (`make/BrickBin*`, `client/BrickBinScreen`): one slot takes in pieces (by count), Plastic and dyes;
@@ -396,6 +396,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | Creative pulls freely from the bin; survival feeds it materials, and it makes the needed batches itself | "give creative players the ability to just pull the bricks out ... the brick bin will automatically craft the needed batches" |
 | 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
 | 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
+| 2026-12-20 | The Press: one input slot; Plastic and dye meters (256 each); no cost line (in the button's tooltip); draggable scroll bars | "redsign the UI to only have 1 input slot, and then make the dye counts show as \"bars/meters\" ... Also you cant manually scroll the scroll bar." |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |
