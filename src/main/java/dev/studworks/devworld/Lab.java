@@ -267,6 +267,49 @@ public final class Lab {
         }
         check(clicked != null && Math.abs(Math.toDegrees(clicked.yaw()) - 37) < 0.01,
                 "a 1x4 plate turned 30 degrees on one round plate clicks onto a second at 37 degrees (" + clicked + ")");
+        // Timings with an angled plate in place (the user saw lag spikes placing them).
+        if (clicked != null) {
+            BrickWorld.Placed at = spotPlaced("3710", 1, clicked);
+            List<BlockPos> cs = BrickWorld.cells(at.box());
+            long t0 = System.nanoTime();
+            int boxes = 0;
+            for (int i = 0; i < 20; i++) {
+                for (BlockPos c : cs) {
+                    if (level.getBlockEntity(c) instanceof BrickCellBlockEntity be) {
+                        be.invalidateShape();
+                        boxes += be.shape(level).toAabbs().size();
+                    }
+                }
+            }
+            long t1 = System.nanoTime();
+            for (int i = 0; i < 200; i++) {
+                for (Connect.Spot sp : Connect.onto(level, r1, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), r1x + 25, r1z - 15)) {
+                    BrickWorld.blocked(level, spotPlaced("3710", 1, sp).owned());
+                }
+            }
+            long t2 = System.nanoTime();
+            var box = new net.minecraft.world.phys.AABB(r1x / L - 0.3, gy / L, r1z / L - 0.3, r1x / L + 0.3, gy / L + 1.8, r1z / L + 0.3);
+            for (int i = 0; i < 1000; i++) {
+                level.noCollision(null, box);
+            }
+            long t3 = System.nanoTime();
+            int quads = 0;
+            if (level.getBlockEntity(at.owned().cell()) instanceof BrickCellBlockEntity owner) {
+                List<net.minecraft.world.phys.AABB> covers = new java.util.ArrayList<>();
+                for (Piece p : owner.pieces()) {
+                    covers.addAll(p.bodyBoxes());
+                }
+                int[] n = {0};
+                for (int i = 0; i < 100; i++) {
+                    dev.studworks.client.PieceMesher.mesh(owner.pieces(), covers, (a1, b1, c1, d1, nn, f, col) -> n[0]++);
+                }
+                quads = n[0] / 100;
+            }
+            long t4 = System.nanoTime();
+            Studworks.LOGGER.info("Lab timing: angled cells {} shape {} us each ({} boxes), aim {} us, collision {} us, mesh {} us ({} quads)", cs.size(),
+                    (t1 - t0) / 1000 / 20 / Math.max(1, cs.size()), boxes / 20, (t2 - t1) / 1000 / 200, (t3 - t2) / 1000 / 1000,
+                    (t4 - t3) / 1000 / 100, quads);
+        }
         // A round 1x1 plate to aim at by hand (the "offgrid_hand" view), and a row of every new piece.
         put(level, "4073", 2, 22 * L + 10, gy, -6 * L + 10, 0);
         double rx = ox + 20;

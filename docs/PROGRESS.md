@@ -17,3 +17,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: dye mixes are hand-made recipes of sensible dyes (dark grey = grey dye; greys never take colourful dyes); Lab 28 of 28.
 - 2026-12-20: right-click hand order fixed (book in main hand never places an off-hand piece); Lab check 29, which fails on the old code.
 - 2026-12-20: step 4 first part; Lab 35 of 35. (Frame rates read ~1,650 today on both this and the last commit: the machine, not the change.)
+- 2026-12-20: lag fix: cell shapes with angled pieces 16x quicker to build (Lab timing line).

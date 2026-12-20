@@ -105,24 +105,36 @@ public class BrickCellBlockEntity extends BlockEntity {
         if (s == null) {
             s = Shapes.empty();
             AABB cell = new AABB(0, 0, 0, 1, 1, 1);
-            List<VoxelShape> parts = new ArrayList<>();
+            List<AABB> parts = new ArrayList<>();
             for (BlockPos o : owners) {
                 List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
                         : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
                 for (Piece p : list) {
+                    boolean square = p.square();
                     for (AABB b : p.bodyBoxes()) {
                         AABB box = b.move(o.getX(), o.getY(), o.getZ());
                         if (box.intersects(cell)) {
                             AABB in = box.intersect(cell);
-                            if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6) {
-                                parts.add(Shapes.create(in));
+                            if (!square) {
+                                // A turned piece's slices, on a sixteenth-of-a-block grid across: few distinct edges, so
+                                // the joined shape stays small and quick to build and to collide with.
+                                in = new AABB(Math.floor(in.minX * 16) / 16, in.minY, Math.floor(in.minZ * 16) / 16,
+                                        Math.ceil(in.maxX * 16) / 16, in.maxY, Math.ceil(in.maxZ * 16) / 16);
+                            }
+                            if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6 && !parts.contains(in)) {
+                                parts.add(in);
                             }
                         }
                     }
                 }
             }
             if (!parts.isEmpty()) {
-                s = parts.size() == 1 ? parts.getFirst() : Shapes.or(parts.getFirst(), parts.subList(1, parts.size()).toArray(VoxelShape[]::new));
+                // Joined unoptimised and tidied once (joining one by one tidies every step: slow with many slices).
+                VoxelShape joined = Shapes.create(parts.getFirst());
+                for (int i = 1; i < parts.size(); i++) {
+                    joined = Shapes.joinUnoptimized(joined, Shapes.create(parts.get(i)), net.minecraft.world.phys.shapes.BooleanOp.OR);
+                }
+                s = joined.optimize();
             }
             shape = s;
         }
