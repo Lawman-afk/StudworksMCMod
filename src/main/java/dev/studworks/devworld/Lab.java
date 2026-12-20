@@ -455,6 +455,19 @@ public final class Lab {
                         && press.inventory().getItem(0).isEmpty() && press.inventory().getItem(1).isEmpty(),
                 "the press took in 5 plastic and 2 red dye as 5 plastic and 8 red dye units");
         check(dev.studworks.make.Making.mix(2).equals(List.of(net.minecraft.world.item.DyeColor.RED)), "red is made with red dye: " + dev.studworks.make.Making.mix(2));
+        {
+            var neutral = java.util.Set.of(net.minecraft.world.item.DyeColor.WHITE, net.minecraft.world.item.DyeColor.LIGHT_GRAY,
+                    net.minecraft.world.item.DyeColor.GRAY, net.minecraft.world.item.DyeColor.BLACK);
+            boolean greysPlain = true;
+            for (int i = 0; i < dev.studworks.brick.Palette.ALL.size(); i++) {
+                String key = dev.studworks.brick.Palette.get(i).key();
+                if (key.contains("grey") && !neutral.containsAll(dev.studworks.make.Making.mix(i))) {
+                    greysPlain = false;
+                }
+            }
+            check(dev.studworks.make.Making.mix(7).equals(List.of(net.minecraft.world.item.DyeColor.GRAY)) && greysPlain,
+                    "dark grey is made with grey dye, and no grey needs a colourful dye: " + dev.studworks.make.Making.mix(7));
+        }
         player.getAbilities().instabuild = false;                // making in survival costs materials
         try {
             var menu = new dev.studworks.make.BrickPressMenu(0, player.getInventory(), press, new net.minecraft.world.inventory.SimpleContainerData(

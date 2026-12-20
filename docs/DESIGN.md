@@ -264,7 +264,8 @@ description in §4 says where):
 
 **Colour** comes from dyes:
 - the 16 vanilla dyes give their own colours;
-- the other palette colours are mixes, which the machines do for you (dark tan = brown + yellow + white, say);
+- the other palette colours are mixes of the dyes a player would reach for, which the machines do for you (dark tan =
+  brown + light grey, dark red = red + black; greys only ever take white, light grey, grey or black);
 - 1 dye colours several batches.
 
 **Batches:** 1 Plastic makes **10 of the chosen piece**, in the user's words, at the default scale (other scales: §3). Recommendation: that holds for every
@@ -372,9 +373,9 @@ by the port tools. Every feature goes to every version.
 - **Plastic** (`studworks:plastic`): smelted (or smoked, faster) from Dried Kelp; the tag `studworks:plastic` also takes
   Industrial Foregoing's plastic, Mekanism's HDPE pellets, PneumaticCraft's plastic and `#c:plastics`.
 - **Costs** (`make/Making`): a batch is 10 pieces; Plastic 1 a batch up to a 2x4 brick's size (24 stud-plates), more
-  by size (a 16x16 plate: 11). Each palette colour's dye mix (1 to 3 vanilla dyes) is worked out once as the mix whose
-  average colour is nearest; a batch takes one unit of each dye in its mix; a dye item is 4 units.
-- **Materials** are taken in at once as amounts (`make/Materials`), so hoppers feed without end (10,000 each at most);
+  by size (a 16x16 plate: 11). Each palette colour's dye mix (1 to 3 vanilla dyes) is a hand-made recipe in `Making.RECIPES` (its own
+  dye, darkened with black, lightened with white or light grey, nudged by a neighbouring dye); a batch takes one unit of each dye in its mix; a dye item is 4 units.
+- **Materials** are taken in at once as amounts (`make/Materials`), so hoppers feed without end (256 Plastic and 256 units of each dye at most);
   breaking the block drops them back (whole dyes).
 - **The Brick Press** (`make/BrickPress*`, `client/BrickPressScreen`): one input for Plastic and dyes, meters for each (after the user's look), a 64-swatch palette, a
   searchable mould grid in the chosen colour, the output; "x10" makes a batch (shift: as many as the output holds);
@@ -397,6 +398,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-19 | 1 material makes 10 of a piece; a special crafter (the Brick Press) so recipes aren't clogged; search by piece number, sort by pieces or colours | "1 of whatever material ... crafts 10 of the brick requested ... some sort of special crafter for it so that it doesnt clog recipes ... put in a piece number, or sort by pieces or colours" |
 | 2026-12-19 | A piece is a mould + a colour | "we can just recolour a brick 100 times making 100 different bricks with just that one mould" |
 | 2026-12-20 | The Press: one input slot; Plastic and dye meters (256 each); no cost line (in the button's tooltip); draggable scroll bars | "redsign the UI to only have 1 input slot, and then make the dye counts show as \"bars/meters\" ... Also you cant manually scroll the scroll bar." |
+| 2026-12-20 | Dye mixes are hand-made recipes of sensible dyes, not the nearest average colour (which gave dark grey lime + grey + purple) | "Why does dark grey require greens and stuff, and not just grey and black?" then "Yes, fix the mixes" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

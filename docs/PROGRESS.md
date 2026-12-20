@@ -14,3 +14,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 | §13 step 5: catalogue, compat checks, ports, Lab world | — |
 | Scales, miniatures, player shrinking (DESIGN §3) | — |
 | Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
+- 2026-12-20: dye mixes are hand-made recipes of sensible dyes (dark grey = grey dye; greys never take colourful dyes); Lab 28 of 28.

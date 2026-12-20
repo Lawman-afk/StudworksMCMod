@@ -20,8 +20,8 @@ import net.minecraft.world.item.ItemStack;
  * <li>A batch is 10 pieces of one mould in one colour.</li>
  * <li>Plastic: 1 for a batch of anything up to a 2x4 brick's size, more for bigger moulds, by their size (a 2x4 brick
  * is 24 stud-plates: a mould costs its stud-plates / 24, rounded up).</li>
- * <li>Colour: each palette colour is a mix of one to three dyes (worked out once from the dyes' own colours: the mix
- * whose average is nearest the colour); a batch takes one dye unit of each dye in its mix, and one dye item gives
+ * <li>Colour: each palette colour is a mix of one to three dyes, the ones a player would reach for
+ * ({@link #RECIPES}); a batch takes one dye unit of each dye in its mix, and one dye item gives
  * {@link #UNITS_PER_DYE} units.</li>
  * </ul>
  */
@@ -34,35 +34,59 @@ public final class Making {
     /** Each palette colour's dyes (one entry per dye unit a batch takes). */
     private static final List<List<DyeColor>> MIXES = new ArrayList<>();
 
+    /**
+     * Each palette colour's recipe, by name: the dyes a player would reach for (a colour's own dye, darkened with black,
+     * lightened with white or light grey, nudged with a neighbouring dye), never dyes that only happen to average out to
+     * it (the user, 2026-12-20: why does dark grey need greens?). The bricks keep their own colours either way.
+     */
+    private static final java.util.Map<String, String> RECIPES = java.util.Map.ofEntries(
+            java.util.Map.entry("white", "white"), java.util.Map.entry("black", "black"), java.util.Map.entry("red", "red"),
+            java.util.Map.entry("blue", "blue"), java.util.Map.entry("yellow", "yellow"), java.util.Map.entry("green", "green"),
+            java.util.Map.entry("light_grey", "light_gray"), java.util.Map.entry("dark_grey", "gray"),
+            java.util.Map.entry("tan", "yellow brown white"), java.util.Map.entry("reddish_brown", "brown red"),
+            java.util.Map.entry("orange", "orange"), java.util.Map.entry("lime", "lime"),
+            java.util.Map.entry("dark_tan", "brown light_gray"), java.util.Map.entry("dark_red", "red black"),
+            java.util.Map.entry("dark_blue", "blue black"), java.util.Map.entry("dark_green", "green black"),
+            java.util.Map.entry("dark_brown", "brown black"), java.util.Map.entry("medium_blue", "blue light_blue"),
+            java.util.Map.entry("bright_green", "green lime"), java.util.Map.entry("dark_azure", "light_blue cyan"),
+            java.util.Map.entry("medium_azure", "cyan light_blue white"), java.util.Map.entry("light_aqua", "cyan white white"),
+            java.util.Map.entry("sand_green", "green light_gray"), java.util.Map.entry("sand_blue", "blue light_gray"),
+            java.util.Map.entry("olive_green", "green yellow gray"), java.util.Map.entry("yellowish_green", "lime yellow white"),
+            java.util.Map.entry("bright_light_orange", "orange yellow yellow"), java.util.Map.entry("bright_light_yellow", "yellow white"),
+            java.util.Map.entry("bright_light_blue", "light_blue white"), java.util.Map.entry("medium_orange", "orange orange yellow"),
+            java.util.Map.entry("dark_orange", "orange brown"), java.util.Map.entry("nougat", "orange pink brown"),
+            java.util.Map.entry("medium_nougat", "brown orange white"), java.util.Map.entry("light_nougat", "orange white white"),
+            java.util.Map.entry("dark_pink", "pink magenta"), java.util.Map.entry("bright_pink", "pink white"),
+            java.util.Map.entry("coral", "red pink orange"), java.util.Map.entry("magenta", "magenta"),
+            java.util.Map.entry("dark_purple", "purple blue"), java.util.Map.entry("medium_lavender", "purple white"),
+            java.util.Map.entry("lavender", "purple white white"), java.util.Map.entry("sand_red", "red light_gray"),
+            java.util.Map.entry("dark_turquoise", "cyan"), java.util.Map.entry("light_grey_classic", "light_gray"),
+            java.util.Map.entry("dark_grey_classic", "gray"), java.util.Map.entry("brown", "brown"),
+            java.util.Map.entry("very_light_grey", "white light_gray"), java.util.Map.entry("earth_orange", "orange yellow brown"),
+            java.util.Map.entry("light_brown", "brown orange"), java.util.Map.entry("royal_blue", "blue blue purple"),
+            java.util.Map.entry("light_blue", "light_blue white white"), java.util.Map.entry("medium_green", "lime cyan white"),
+            java.util.Map.entry("light_pink", "pink white white"), java.util.Map.entry("salmon", "pink orange"),
+            java.util.Map.entry("purple", "purple"), java.util.Map.entry("trans_clear", "white"), java.util.Map.entry("trans_red", "red"),
+            java.util.Map.entry("trans_dark_blue", "blue"), java.util.Map.entry("trans_light_blue", "cyan white"),
+            java.util.Map.entry("trans_green", "green"), java.util.Map.entry("trans_bright_green", "lime"),
+            java.util.Map.entry("trans_yellow", "yellow"), java.util.Map.entry("trans_orange", "orange"),
+            java.util.Map.entry("trans_black", "gray black"));
+
     static {
-        DyeColor[] dyes = DyeColor.values();
         for (Palette.Colour c : Palette.ALL) {
-            List<DyeColor> best = List.of(DyeColor.WHITE);
-            double bestD = Double.MAX_VALUE;
-            // One dye, two, or three (with repeats): the mix nearest the colour, fewer dyes winning near-ties.
-            for (int a = 0; a < dyes.length; a++) {
-                for (int b = a; b <= dyes.length; b++) {
-                    for (int d = b; d <= dyes.length; d++) {
-                        List<DyeColor> mix = new ArrayList<>(3);
-                        mix.add(dyes[a]);
-                        if (b < dyes.length) {
-                            mix.add(dyes[b]);
-                        }
-                        if (d < dyes.length && b < dyes.length) {
-                            mix.add(dyes[d]);
-                        }
-                        if (b == dyes.length && d != dyes.length) {
-                            continue;
-                        }
-                        double dist = distance(average(mix), c.rgb()) * (1 + 0.04 * (mix.size() - 1));
-                        if (dist < bestD) {
-                            bestD = dist;
-                            best = List.copyOf(mix);
-                        }
-                    }
-                }
+            String recipe = RECIPES.get(c.key());
+            if (recipe == null) {
+                throw new IllegalStateException("No dye recipe for palette colour " + c.key());
             }
-            MIXES.add(best);
+            List<DyeColor> mix = new ArrayList<>(3);
+            for (String dye : recipe.split(" ")) {
+                DyeColor d = DyeColor.byName(dye, null);
+                if (d == null) {
+                    throw new IllegalStateException("Unknown dye " + dye + " in the recipe for " + c.key());
+                }
+                mix.add(d);
+            }
+            MIXES.add(List.copyOf(mix));
         }
     }
 
@@ -86,23 +110,5 @@ public final class Making {
     /** The dye an item is, or null. */
     public static DyeColor dye(ItemStack stack) {
         return stack.isEmpty() ? null : DyeColor.getColor(stack);
-    }
-
-    private static int average(List<DyeColor> mix) {
-        int r = 0, g = 0, b = 0;
-        for (DyeColor d : mix) {
-            int c = d.getTextureDiffuseColor();
-            r += (c >> 16) & 0xFF;
-            g += (c >> 8) & 0xFF;
-            b += c & 0xFF;
-        }
-        int n = mix.size();
-        return (r / n) << 16 | (g / n) << 8 | (b / n);
-    }
-
-    private static double distance(int a, int b) {
-        int dr = ((a >> 16) & 0xFF) - ((b >> 16) & 0xFF), dg = ((a >> 8) & 0xFF) - ((b >> 8) & 0xFF), db = (a & 0xFF) - (b & 0xFF);
-        double rm = (((a >> 16) & 0xFF) + ((b >> 16) & 0xFF)) / 2.0;
-        return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db);
     }
 }
