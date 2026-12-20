@@ -295,7 +295,7 @@ The parts bin builders keep by their desk:
   - Leftovers from a batch stay in the bin for later steps.
   - If materials run short, the screen and the callout say exactly what's missing (e.g. "3 Plastic, 1 lime dye").
 - **Creative:** pull any piece in any amount from an empty bin, and each step's pieces come free.
-- **Reach:** a player within a set distance of the bin (default 16 blocks, config) gets pieces from it while building
+- **Reach:** a player within a set distance of the bin (8 blocks; a config later) gets pieces from it while building
   with its book. A big build can have the bin beside it.
 
 ## 11. Name and trademark
