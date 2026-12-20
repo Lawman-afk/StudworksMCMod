@@ -53,8 +53,12 @@ public final class PieceMesher {
         }
     }
 
-    /** How wide a seam line is drawn on each of the two touching faces (LDU), and how dark (a share of the colour). */
-    public static final float SEAM = 0.8f, SEAM_SHADE = 0.68f;
+    /**
+     * How wide a seam's line is drawn on each of the two touching faces (LDU), and its colour: a thin black line, as the
+     * user asked after seeing a darker shade of the brick's own colour.
+     */
+    public static final float SEAM = 0.45f;
+    public static final int SEAM_COLOUR = 0x141414;
 
     /**
      * How far a ghost is drawn in from the piece's true faces (LDU): a ghost's faces lying exactly on the surface under
