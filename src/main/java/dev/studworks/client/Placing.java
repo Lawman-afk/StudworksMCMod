@@ -89,6 +89,27 @@ public final class Placing {
     private static final SubmitNodeCollector.CustomGeometryRenderer GHOST = Placing::ghost;
     private static final SubmitNodeCollector.CustomGeometryRenderer OUTLINE = Placing::outline;
     private static Vec3 cam = Vec3.ZERO;
+    /** Lifted builds this client has been sent (by id), the parts still arriving, and the ids asked for. */
+    private static final java.util.Map<String, dev.studworks.brick.Assembly> BUILDS = new java.util.HashMap<>();
+    private static final java.util.Map<String, byte[][]> BUILD_PARTS = new java.util.HashMap<>();
+    private static final java.util.Set<String> ASKED = new java.util.HashSet<>();
+    private static @Nullable String buildId;
+    /** The most pieces of a build drawn as ghosts (nearest the joining piece) and outlined before lifting. */
+    private static final int GHOSTS = 400, PREVIEW = 2000, FRAMES = 300;
+
+    /** The lifted build a tool holds, once this client has it (asked for the first time it's needed). */
+    static dev.studworks.brick.@Nullable Assembly clientBuild(ItemStack tool) {
+        dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(tool);
+        if (ref == null) {
+            return null;
+        }
+        dev.studworks.brick.Assembly a = BUILDS.get(ref.id());
+        if (a == null && ASKED.add(ref.id())) {
+            ClientPacketDistributor.sendToServer(new SWNetwork.BuildNeed(ref.id()));
+        }
+        return a;
+    }
+
     /** The Build Lifter: the lifted build where it would go this frame (empty if none), whether it fits, and the part V chose. */
     private static List<BrickWorld.Placed> build = List.of();
     private static boolean buildFits;
@@ -131,13 +152,36 @@ public final class Placing {
                 }
                 while (ANCHOR.consumeClick()) {
                     // V: which of the build's pieces joins what is aimed at (Shift+V back).
-                    int n = dev.studworks.tool.BuildLifter.held(lifter(mc)).parts().size();
+                    dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(lifter(mc));
+                    int n = ref == null ? 0 : ref.count();
                     if (n > 0) {
                         buildPart = Math.floorMod(buildPart + (mc.hasShiftDown() ? -1 : 1), n);
                         mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.part", buildPart + 1, n));
                     }
                 }
             }
+        });
+        SWNetwork.onBuildPart = p -> Minecraft.getInstance().execute(() -> {
+            byte[][] parts = BUILD_PARTS.computeIfAbsent(p.id(), k -> new byte[p.total()][]);
+            if (p.index() < parts.length) {
+                parts[p.index()] = p.data();
+            }
+            for (byte[] part : parts) {
+                if (part == null) {
+                    return;
+                }
+            }
+            BUILD_PARTS.remove(p.id());
+            try {
+                BUILDS.put(p.id(), SWNetwork.BuildPart.join(parts));
+            } catch (RuntimeException ex) {
+                Studworks.LOGGER.warn("A lifted build from the server couldn't be read", ex);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+            BUILDS.clear();
+            BUILD_PARTS.clear();
+            ASKED.clear();
         });
         NeoForge.EVENT_BUS.addListener(Placing::input);
         NeoForge.EVENT_BUS.addListener(Placing::draw);
@@ -195,22 +239,32 @@ public final class Placing {
      * that mould would be, turned by R, the rest following), the first place all of it fits.
      */
     private static void aimLifter(Minecraft mc, ItemStack tool) {
+        List<BrickWorld.Placed> kept = build;
         build = List.of();
         buildFits = false;
         liftPreview = List.of();
-        dev.studworks.brick.Assembly a = dev.studworks.tool.BuildLifter.held(tool);
-        if (a.isEmpty()) {
+        dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(tool);
+        if (ref == null) {
+            buildId = null;
             PieceRay.Hit h = PieceRay.look(mc.player);
             if (h == null) {
                 liftOf = null;
                 return;
             }
-            if (h.piece() != liftOf || ++liftAge > 20) {
+            if (h.piece() != liftOf || ++liftAge > 40) {
                 liftOf = h.piece();
                 liftAge = 0;
-                liftCache = dev.studworks.brick.Assembly.connected(mc.level, new BrickWorld.Placed(h.owner(), h.piece()));
+                liftCache = dev.studworks.brick.Assembly.connected(mc.level, new BrickWorld.Placed(h.owner(), h.piece()), PREVIEW);
             }
             liftPreview = liftCache;
+            return;
+        }
+        if (!ref.id().equals(buildId)) {
+            buildId = ref.id();
+            buildPart = 0;                                      // (a new build: its lowest piece joins first)
+        }
+        dev.studworks.brick.Assembly a = clientBuild(tool);
+        if (a == null || a.isEmpty()) {
             return;
         }
         if (!(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
@@ -223,23 +277,39 @@ public final class Placing {
         }
         int k = Math.floorMod(buildPart, a.parts().size());
         Piece pk = a.parts().get(k);
-        BrickWorld.Placed ref = aimFor(mc, hr, pk.mould(), pk.colour(), at -> BUILD_FITS.computeIfAbsent(at, x -> {
+        BrickWorld.Placed at0 = aimFor(mc, hr, pk.mould(), pk.colour(), at -> BUILD_FITS.computeIfAbsent(at, x -> {
             for (BrickWorld.Placed b : a.place(k, x)) {
-                if (BrickWorld.blocked(mc.level, b.owned()) != null) {
+                BrickWorld.Placed o = b.owned();
+                if (!BrickWorld.inAir(mc.level, o) && BrickWorld.blocked(mc.level, o) != null) {
                     return false;
                 }
             }
             return true;
         }), -1, false);
-        if (ref != null) {
-            build = a.place(k, ref);
+        if (at0 != null) {
+            build = kept;
+            if (!at0.equals(buildRef) || buildAll.size() != a.parts().size() || build.isEmpty()) {
+                buildAll = a.place(k, at0);
+                // The ghosts: the pieces nearest the joining one (a whole model would be too many to draw each frame).
+                List<BrickWorld.Placed> near = new ArrayList<>(buildAll);
+                AABB c0 = at0.box();
+                near.sort(java.util.Comparator.comparingDouble(b -> b.box().getCenter().distanceToSqr(c0.getCenter())));
+                build = near.size() > GHOSTS ? List.copyOf(near.subList(0, GHOSTS)) : near;
+                AABB all = null;
+                for (BrickWorld.Placed b : buildAll) {
+                    all = all == null ? b.box() : all.minmax(b.box());
+                }
+                buildBox = all;
+            }
             buildFits = fits;
-            buildRef = ref;
+            buildRef = at0;
         }
     }
 
     private static List<BrickWorld.Placed> liftCache = List.of();
     private static BrickWorld.@Nullable Placed buildRef;
+    private static List<BrickWorld.Placed> buildAll = List.of();
+    private static @Nullable AABB buildBox;
 
     /** The anchor for the held mould (none if it was chosen for another). */
     private static int anchorFor(int mould) {
@@ -255,7 +325,7 @@ public final class Placing {
         if (event.isUseItem() && lifter(mc) != null) {
             event.setCanceled(true);
             ItemStack tool = lifter(mc);
-            if (dev.studworks.tool.BuildLifter.held(tool).isEmpty()) {
+            if (dev.studworks.tool.BuildLifter.ref(tool) == null) {
                 PieceRay.Hit hit = PieceRay.look(mc.player);
                 event.setSwingHand(hit != null);
                 if (hit != null) {
@@ -269,7 +339,7 @@ public final class Placing {
                 aimLifter(mc, tool);
                 if (!build.isEmpty() && buildFits && buildRef != null) {
                     event.setSwingHand(true);
-                    ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.held(tool).parts().size()),
+                    ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()),
                             buildRef.cell(), buildRef.piece()));
                 } else {
                     event.setSwingHand(false);
@@ -612,11 +682,33 @@ public final class Placing {
             frame(pose, buffer, looked.owner(), looked.piece(), 0x90000000);
         }
         // The Build Lifter: what it would lift (white frames), or the joining piece of the build set down.
-        for (BrickWorld.Placed p : liftPreview) {
+        for (int i = 0; i < Math.min(FRAMES, liftPreview.size()); i++) {
+            BrickWorld.Placed p = liftPreview.get(i);
             frame(pose, buffer, p.cell(), p.piece(), 0xB0FFFFFF);
+        }
+        if (liftPreview.size() > FRAMES) {
+            AABB all = null;
+            for (BrickWorld.Placed p : liftPreview) {
+                all = all == null ? p.box() : all.minmax(p.box());
+            }
+            box(pose, buffer, all, 0xB0FFFFFF);                 // (a big build: its box, past the first pieces' frames)
         }
         if (!build.isEmpty() && buildRef != null) {
             frame(pose, buffer, buildRef.cell(), buildRef.piece(), buildFits ? 0xF0FFD020 : 0xE0FF3030);
+            if (buildAll.size() > build.size() && buildBox != null) {
+                box(pose, buffer, buildBox, buildFits ? 0x90FFFFFF : 0xC0FF3030);   // (the whole build, beyond the drawn ghosts)
+            }
+        }
+    }
+
+    /** The edges of a box in the world (blocks). */
+    private static void box(PoseStack.Pose pose, VertexConsumer buffer, AABB b, int colour) {
+        float x0 = (float) (b.minX - cam.x), y0 = (float) (b.minY - cam.y), z0 = (float) (b.minZ - cam.z);
+        float x1 = (float) (b.maxX - cam.x), y1 = (float) (b.maxY - cam.y), z1 = (float) (b.maxZ - cam.z);
+        float[][] c = {{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}, {x0, y1, z0}, {x1, y1, z0}, {x1, y1, z1}, {x0, y1, z1}};
+        int[][] e = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (int[] k : e) {
+            line(buffer, pose, c[k[0]][0], c[k[0]][1], c[k[0]][2], c[k[1]][0], c[k[1]][1], c[k[1]][2], colour);
         }
     }
 

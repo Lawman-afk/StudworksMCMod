@@ -70,9 +70,9 @@ public final class SWRegistry {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.instructions.BookData>> BOOK = COMPONENTS.registerComponentType(
             "book", b -> b.persistent(dev.studworks.instructions.BookData.CODEC).networkSynchronized(dev.studworks.instructions.BookData.STREAM_CODEC.cast()));
 
-    /** A Build Lifter's lifted build. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.brick.Assembly>> ASSEMBLY = COMPONENTS.registerComponentType(
-            "assembly", b -> b.persistent(dev.studworks.brick.Assembly.CODEC).networkSynchronized(dev.studworks.brick.Assembly.STREAM_CODEC.cast()));
+    /** A Build Lifter's lifted build: its id in the world's LiftedBuilds and its count. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.studworks.tool.LiftRef>> LIFTED = COMPONENTS.registerComponentType(
+            "lifted", b -> b.persistent(dev.studworks.tool.LiftRef.CODEC).networkSynchronized(dev.studworks.tool.LiftRef.STREAM_CODEC.cast()));
 
     public static final DeferredItem<dev.studworks.tool.BuildLifter> BUILD_LIFTER = ITEMS.registerItem("build_lifter",
             p -> new dev.studworks.tool.BuildLifter(p.stacksTo(1)));

@@ -168,13 +168,27 @@ public final class BrickWorld {
         List<Placed> owned = new ArrayList<>(build.size());
         for (Placed p : build) {
             Placed o = p.owned();
-            if (blocked(level, o) != null) {
+            if (!inAir(level, o) && blocked(level, o) != null) {
                 return false;
             }
             owned.add(o);
         }
         for (Placed o : owned) {
             put(level, o);
+        }
+        return true;
+    }
+
+    /**
+     * Whether every cell a piece reaches into is plain air (no block, no other pieces): then nothing can block it (a big
+     * build's pieces are mostly in the air; checking only the rest keeps setting it down quick).
+     */
+    public static boolean inAir(BlockGetter level, Placed placed) {
+        AABB box = placed.box();
+        for (BlockPos pos : cells(box)) {
+            if (!level.getBlockState(pos).isAir()) {
+                return false;
+            }
         }
         return true;
     }

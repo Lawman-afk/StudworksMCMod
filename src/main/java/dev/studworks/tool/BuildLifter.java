@@ -14,32 +14,37 @@ import net.minecraft.world.item.component.TooltipDisplay;
 /**
  * The Build Lifter (DESIGN §5): right-click a piece to lift it and every piece joined to it; right-click again to set
  * the build down, aimed and turned as a held piece is (R, Shift+R, V for which of its pieces joins); Shift+right-click
- * in the air puts the pieces back into the inventory. The lifted build is kept on the tool (SWRegistry.ASSEMBLY).
+ * in the air puts the pieces back into the inventory. The lifted build is kept with the world (LiftedBuilds), the tool holding its id (SWRegistry.LIFTED).
  */
 public class BuildLifter extends Item {
     public BuildLifter(Properties properties) {
         super(properties);
     }
 
-    /** The build held, or an empty one. */
-    public static Assembly held(ItemStack stack) {
-        Assembly a = stack.get(SWRegistry.ASSEMBLY.get());
-        return a == null ? new Assembly(java.util.List.of()) : a;
+    /** What the tool holds (its build's id and count), or null if empty. */
+    public static @org.jspecify.annotations.Nullable LiftRef ref(ItemStack stack) {
+        return stack.get(SWRegistry.LIFTED.get());
+    }
+
+    /** The build held (server side), or null. */
+    public static @org.jspecify.annotations.Nullable Assembly build(net.minecraft.server.MinecraftServer server, ItemStack stack) {
+        LiftRef r = ref(stack);
+        return r == null ? null : dev.studworks.brick.LiftedBuilds.of(server).get(r.id());
     }
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
-        Assembly a = held(stack);
-        if (a.isEmpty()) {
+        LiftRef a = ref(stack);
+        if (a == null) {
             out.accept(Component.translatable("studworks.lifter.empty").withStyle(ChatFormatting.GRAY));
         } else {
-            out.accept(Component.translatable("studworks.lifter.holding", a.parts().size()).withStyle(ChatFormatting.GRAY));
+            out.accept(Component.translatable("studworks.lifter.holding", a.count()).withStyle(ChatFormatting.GRAY));
             out.accept(Component.translatable("studworks.lifter.place").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 
     @Override
     public boolean isFoil(ItemStack stack) {
-        return !held(stack).isEmpty();
+        return ref(stack) != null;
     }
 }

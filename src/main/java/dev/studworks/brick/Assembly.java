@@ -25,8 +25,8 @@ import net.minecraft.world.phys.AABB;
  * lifted by (the first, at the origin, unturned), so the build can be set down again by any of its pieces.
  */
 public record Assembly(List<Piece> parts) {
-    /** The most pieces one lift takes. */
-    public static final int MAX = 512;
+    /** The most pieces one lift takes (a whole model: the biggest sets are under 10,000; after the user's word). */
+    public static final int MAX = 100_000;
 
     public static final Codec<Assembly> CODEC = Piece.CODEC.listOf().xmap(Assembly::new, Assembly::parts);
     public static final StreamCodec<ByteBuf, Assembly> STREAM_CODEC = Piece.STREAM_CODEC.apply(ByteBufCodecs.list(MAX)).map(Assembly::new, Assembly::parts);
@@ -55,12 +55,17 @@ public record Assembly(List<Piece> parts) {
      * in a clip or hole), {@code start} first; at most {@link #MAX}.
      */
     public static List<BrickWorld.Placed> connected(BlockGetter level, BrickWorld.Placed start) {
+        return connected(level, start, MAX);
+    }
+
+    /** As {@link #connected(BlockGetter, BrickWorld.Placed)}, at most {@code max} (a preview stops early). */
+    public static List<BrickWorld.Placed> connected(BlockGetter level, BrickWorld.Placed start, int max) {
         List<BrickWorld.Placed> out = new ArrayList<>();
         Set<Piece> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         ArrayDeque<BrickWorld.Placed> queue = new ArrayDeque<>();
         queue.add(start);
         seen.add(start.piece());
-        while (!queue.isEmpty() && out.size() < MAX) {
+        while (!queue.isEmpty() && out.size() < max) {
             BrickWorld.Placed p = queue.poll();
             out.add(p);
             AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
@@ -79,9 +84,17 @@ public record Assembly(List<Piece> parts) {
         return out;
     }
 
-    /** The build of these placed pieces, in the frame of the first. */
+    /**
+     * The build of these placed pieces, in the frame of the first, its parts lowest first and then up by height (so its
+     * first part, the one that joins by default, can always go on the ground; after the user's word).
+     */
     public static Assembly of(List<BrickWorld.Placed> group) {
-        BrickWorld.Placed ref = group.getFirst();
+        List<BrickWorld.Placed> sorted = new ArrayList<>(group);
+        sorted.sort(java.util.Comparator.comparingDouble(p -> p.box().minY));
+        return of(group.getFirst(), sorted);
+    }
+
+    private static Assembly of(BrickWorld.Placed ref, List<BrickWorld.Placed> group) {
         Vector3d o = origin(ref);
         Quaterniond inv = turn(ref.piece()).conjugate();
         List<Piece> parts = new ArrayList<>();

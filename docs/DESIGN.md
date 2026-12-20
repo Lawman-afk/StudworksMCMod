@@ -548,8 +548,14 @@ by the port tools. Every feature goes to every version.
 
 ## As built: the Build Lifter (2026-12-21, 26.3)
 - A tool (two iron ingots and plastic, crafted diagonally): right-click a piece to lift it and every piece joined to
-  it (through any chain of studs in holes, pins and axles in holes, bars in clips or holes; at most 512 pieces); the
-  pieces it would take are outlined first. The build rides on the tool (kept in the item).
+  it (through any chain of studs in holes, pins and axles in holes, bars in clips or holes; up to 100,000 pieces, a
+  whole model: after the user's word, 512 was too few); the pieces it would take are outlined first (a big build: the
+  first 300 and its box). The build is kept with the world (LiftedBuilds); the tool holds its id and count; a client
+  is sent a build in parts when it needs the ghost.
+- The build's pieces are ordered lowest first, then up by height: V starts on the lowest piece, so by default the
+  build can always go down on the ground (after the user's word).
+- A big build's ghost: the 400 pieces nearest the joining piece, and a box round the whole; pieces in plain air need
+  no fit check, so a whole model is quick to aim and set down.
 - Right-click again to set it down: a ghost of the whole build follows the aim, placed as a held piece of the joining
   part would be (on studs, under pieces, on side studs, on clips and pins, on the ground), turned by R and Shift+R; V
   picks which of the build's pieces joins (Shift+V back). It goes down only if every piece fits (the server checks
@@ -600,3 +606,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Open studs from the part files take bars | "you need to stat adding in the variations of bricks with the hole through them like the 1x1 side stud piece that has a hole in it" |
 | 2026-12-20 | Items drawn from the world mesh; open studs with real depths, through holes | "Why do things in the inventory keep appearing different to the real world object?"; "for ones that are supposed to be hollow all the way through, should be that" |
 | 2026-12-21 | The Build Lifter: lift a joined build, set it down by any of its pieces | "Can we add a tool that allows the player to pick up built brick connections ... many instructions have builds done in large pieces and then stuck together" |
+| 2026-12-21 | The Build Lifter takes whole models (100,000 pieces, kept with the world); the lowest piece joins first | "The limit should not be that small. I want entire builds to be picked up with it. Also it should default to having the lowest piece be the first" |

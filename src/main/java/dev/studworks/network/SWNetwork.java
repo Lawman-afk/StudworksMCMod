@@ -39,6 +39,8 @@ public final class SWNetwork {
             registrar.playToServer(Lift.TYPE, Lift.CODEC, Lift::handle);
             registrar.playToServer(SetDown.TYPE, SetDown.CODEC, SetDown::handle);
             registrar.playToServer(Unload.TYPE, Unload.CODEC, Unload::handle);
+            registrar.playToServer(BuildNeed.TYPE, BuildNeed.CODEC, BuildNeed::handle);
+            registrar.playToClient(BuildPart.TYPE, BuildPart.CODEC, (p, c) -> onBuildPart.accept(p));
             BookNetwork.register(event, VERSION);
         });
     }
@@ -152,7 +154,7 @@ public final class SWNetwork {
                 return;
             }
             ItemStack tool = lifter(player);
-            if (tool.isEmpty() || !dev.studworks.tool.BuildLifter.held(tool).isEmpty()) {
+            if (tool.isEmpty() || dev.studworks.tool.BuildLifter.ref(tool) != null) {
                 return;
             }
             Level level = player.level();
@@ -179,7 +181,8 @@ public final class SWNetwork {
                     }
                 }
             }
-            tool.set(dev.studworks.registry.SWRegistry.ASSEMBLY.get(), build);
+            String id = dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).add(build);
+            tool.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, build.parts().size()));
             AABB box = start.box();
             level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.5f, 1.2f);
         }
@@ -201,7 +204,7 @@ public final class SWNetwork {
                 return;
             }
             ItemStack tool = lifter(player);
-            dev.studworks.brick.Assembly build = tool.isEmpty() ? null : dev.studworks.tool.BuildLifter.held(tool);
+            dev.studworks.brick.Assembly build = tool.isEmpty() ? null : dev.studworks.tool.BuildLifter.build(player.level().getServer(), tool);
             if (build == null || build.isEmpty() || p.part < 0 || p.part >= build.parts().size()) {
                 return;
             }
@@ -216,7 +219,8 @@ public final class SWNetwork {
                 }
             }
             if (BrickWorld.placeAll(level, placed)) {
-                tool.remove(dev.studworks.registry.SWRegistry.ASSEMBLY.get());
+                dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(dev.studworks.tool.BuildLifter.ref(tool).id());
+                tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
                 AABB box = new BrickWorld.Placed(p.cell, at).box();
                 level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.4f);
             }
@@ -241,11 +245,71 @@ public final class SWNetwork {
             if (tool.isEmpty()) {
                 return;
             }
-            dev.studworks.brick.Assembly build = dev.studworks.tool.BuildLifter.held(tool);
-            tool.remove(dev.studworks.registry.SWRegistry.ASSEMBLY.get());
+            dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(tool);
+            dev.studworks.brick.Assembly build = dev.studworks.tool.BuildLifter.build(player.level().getServer(), tool);
+            if (ref == null || build == null) {
+                tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+                return;
+            }
+            dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(ref.id());
+            tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
             for (Piece q : player.getAbilities().instabuild ? java.util.List.<Piece>of() : build.parts()) {
                 player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1), net.minecraft.util.Prediction.SERVER_ONLY);
             }
+        }
+    }
+
+    /** Where a client takes a build's parts as they come (client.Placing sets it). */
+    public static java.util.function.Consumer<BuildPart> onBuildPart = p -> {};
+
+    /** A client asks for a lifted build (to draw its ghost). */
+    public record BuildNeed(String id) implements CustomPacketPayload {
+        public static final Type<BuildNeed> TYPE = payloadType("build_need");
+        public static final StreamCodec<RegistryFriendlyByteBuf, BuildNeed> CODEC = ByteBufCodecs.STRING_UTF8.map(BuildNeed::new, BuildNeed::id).cast();
+
+        @Override
+        public Type<BuildNeed> type() {
+            return TYPE;
+        }
+
+        static void handle(BuildNeed p, IPayloadContext context) {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            dev.studworks.brick.Assembly build = dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).get(p.id);
+            if (build == null) {
+                return;
+            }
+            io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+            dev.studworks.brick.Assembly.STREAM_CODEC.encode(buf, build);
+            byte[] all = new byte[buf.readableBytes()];
+            buf.readBytes(all);
+            byte[][] parts = BookNetwork.parts(all);
+            for (int i = 0; i < parts.length; i++) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new BuildPart(p.id, i, parts.length, parts[i]));
+            }
+        }
+    }
+
+    /** A part of a lifted build, to a client. */
+    public record BuildPart(String id, int index, int total, byte[] data) implements CustomPacketPayload {
+        public static final Type<BuildPart> TYPE = payloadType("build_part");
+        public static final StreamCodec<RegistryFriendlyByteBuf, BuildPart> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, BuildPart::id, ByteBufCodecs.VAR_INT, BuildPart::index, ByteBufCodecs.VAR_INT, BuildPart::total,
+                ByteBufCodecs.BYTE_ARRAY, BuildPart::data, BuildPart::new);
+
+        @Override
+        public Type<BuildPart> type() {
+            return TYPE;
+        }
+
+        /** The whole build from its parts. */
+        public static dev.studworks.brick.Assembly join(byte[][] parts) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            for (byte[] b : parts) {
+                out.writeBytes(b);
+            }
+            return dev.studworks.brick.Assembly.STREAM_CODEC.decode(io.netty.buffer.Unpooled.wrappedBuffer(out.toByteArray()));
         }
     }
 }

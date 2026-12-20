@@ -714,6 +714,33 @@ public final class Lab {
             }
         }
         check(setDown, "the lifted build goes down on a 2x4 brick, turned to fit, the 1x2 brick still on its plate" + (setDown ? "" : whySet.toString()));
+        // A big build (700 plates in a column, past the old limit): lifted whole, its lowest piece first, set down elsewhere.
+        int tall = 700;
+        for (int i = 0; i < tall; i++) {
+            put(level, "3023", i % 40, ox + 1470, gy + i * 8, cz + 75, 0);
+        }
+        BrickWorld.Placed mid = placedAt(level, ox + 1470, gy + 350 * 8, cz + 75, "3023");
+        long t0 = System.nanoTime();
+        List<BrickWorld.Placed> column = mid == null ? List.of() : dev.studworks.brick.Assembly.connected(level, mid);
+        dev.studworks.brick.Assembly big = column.isEmpty() ? null : dev.studworks.brick.Assembly.of(column);
+        long t1 = System.nanoTime();
+        boolean lowestFirst = big != null && Math.abs(big.parts().getFirst().y() - (-350 * 8)) < 0.01;
+        check(column.size() == tall && lowestFirst, "a build of " + tall + " pieces is lifted whole (" + column.size() + "), its lowest piece first ("
+                + (big == null ? "-" : big.parts().getFirst().y()) + "), found in " + (t1 - t0) / 1_000_000 + " ms");
+        boolean bigDown = false;
+        if (big != null) {
+            for (BrickWorld.Placed g : column) {
+                if (level.getBlockEntity(g.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+                    BrickWorld.remove(level, g.cell(), owner.pieces().indexOf(g.piece()));
+                }
+            }
+            long t2 = System.nanoTime();
+            var at = BrickWorld.at(big.parts().getFirst().mould(), 0, ox + 1530, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            bigDown = BrickWorld.placeAll(level, big.place(0, at));
+            pieceCount += bigDown ? tall : 0;
+            Studworks.LOGGER.info("Lab timing: setting down a {}-piece build took {} ms", tall, (System.nanoTime() - t2) / 1_000_000);
+        }
+        check(bigDown, "the " + tall + "-piece build goes down on the ground by its lowest piece");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -1229,9 +1256,11 @@ public final class Lab {
         server.execute(() -> {
             ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
             var stack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
-            stack.set(dev.studworks.registry.SWRegistry.ASSEMBLY.get(), new dev.studworks.brick.Assembly(List.of(
+            dev.studworks.brick.Assembly small = new dev.studworks.brick.Assembly(List.of(
                     new Piece(Moulds.byPart("3020"), 4, 0, 0, 0, 0, 0, 0, 1, Piece.DEFAULT_SCALE),
-                    new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE))));
+                    new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE)));
+            String id = dev.studworks.brick.LiftedBuilds.of(server).add(small);
+            stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, 2));
             p.getInventory().setItem(p.getInventory().getSelectedSlot(), stack);
         });
     }
