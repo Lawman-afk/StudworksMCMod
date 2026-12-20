@@ -485,7 +485,7 @@ public final class Lab {
         for (String part : List.of("6541", "3700", "32000", "3701", "3894", "3702", "2730", "3895", "3703", "18654", "32523", "32316", "32524",
                 "40490", "32525", "41239", "32278", "2780", "6558", "43093", "3704", "4519", "3705", "32073", "3706", "44294", "3707", "3737",
                 "3708", "3713", "59443", "62462", "87994", "30374", "63965", "61252", "60470b", "11476", "60897", "63868", "44861", "15712",
-                "4081b", "48336", "2540", "26047", "60478", "32828", "88072")) {
+                "4081b", "48336", "2540", "26047", "60478", "32828", "88072", "35480", "86996", "60475b", "20482")) {
             int mi = Moulds.byPart(part);
             if (mi < 0) {
                 check(false, "a Technic part is in the catalogue: " + part);
@@ -641,6 +641,20 @@ public final class Lab {
             onHandle = fit(level, hp, Direction.SOUTH, "61252", 2, k * Math.PI / 2, new Vector3d(ox + 800, gy + 6, cz + 99));
         }
         check(onHandle != null, "a clip goes onto a plate's handle");
+        // Hollow studs (from the LDraw files) take a bar's end: the 1x1 brick's side stud, a Technic brick's top studs.
+        var side = Moulds.get(Moulds.byPart("87087")).hollowStuds();
+        var tech = Moulds.get(Moulds.byPart("3700")).hollowStuds();
+        var plain = Moulds.get(Moulds.byPart("3004")).hollowStuds();
+        check(side.equals(List.of(false, true)) && tech.equals(List.of(true, true)) && !plain.contains(true),
+                "open studs are where the parts have them (1x1 side stud brick " + side + ", Technic 1x2 " + tech + ", 1x2 brick none)");
+        put(level, "87087", 1, ox + 960, gy, cz + 75, 0);
+        BrickWorld.Placed ss = placedAt(level, ox + 960, gy, cz + 75);
+        Connect.Spot barSide = ss == null ? null : fit(level, ss, Direction.SOUTH, "87994", 0, 0, new Vector3d(ox + 960, gy + 14, cz + 86));
+        check(barSide != null && Math.abs(barSide.y() - (gy + 14)) < 0.5, "a bar goes into a 1x1 brick's open side stud, standing out of it");
+        put(level, "3700", 4, ox + 1030, gy, cz + 75, 0);
+        BrickWorld.Placed tt = placedAt(level, ox + 1030, gy, cz + 75);
+        Connect.Spot barTop = tt == null ? null : fit(level, tt, Direction.UP, "87994", 14, 0, new Vector3d(ox + 1020, gy + 28, cz + 75));
+        check(barTop != null, "a bar stands in a Technic brick's open top stud");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -882,6 +896,7 @@ public final class Lab {
                 new View("technic_close", new Vec3(33.3, ground + 1.62, -10.5), 160f, 50f, mc -> hotbar(mc, List.of("43093", "6558", "3713", "62462", "18654", "32000", "3706"))),
                 new View("bars", new Vec3(38.6, ground + 1.7, -9.8), 150f, 30f, mc -> hotbar(mc, List.of("61252", "60470b", "60897", "44861", "15712", "4081b", "48336"))),
                 new View("bars_close", new Vec3(37.4, ground + 1.62, -10.4), 170f, 35f, mc -> hotbar(mc, List.of("2540", "26047", "60478", "32828", "88072", "30374", "63965"))),
+                new View("hollow", new Vec3(40.4, ground + 1.62, -10.3), 160f, 30f, mc -> hotbar(mc, List.of("87087", "4733", "3700", "3794b", "35480", "86996", "60475b"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

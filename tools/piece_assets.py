@@ -27,6 +27,52 @@ def moulds():
                  side=int(m[8] or 0)) for m in MOULD.findall(text)]
 
 
+def hollow_flags():
+    """From HollowStuds.java: per part, whether its top studs and its side studs are open (LDraw y 0 is the top)."""
+    text = (JAVA / "HollowStuds.java").read_text(encoding="utf-8")
+    out = {}
+    for part, nums in re.findall(r'Map\.entry\("([^"]+)", new float\[\] \{([^}]*)\}', text):
+        v = [float(x.strip().rstrip("f")) for x in nums.split(",")]
+        ys = v[1::3]
+        out[part] = (any(abs(y) < 0.5 for y in ys), any(y > 0.5 for y in ys))
+    return out
+
+
+HOLLOW = None
+
+
+def hollow(part):
+    global HOLLOW
+    if HOLLOW is None:
+        HOLLOW = hollow_flags()
+    return HOLLOW.get(part, (False, False))
+
+
+def dark_disc(cx, cy, cz, ax, rad, t=0.08):
+    """A dark octagon (the second tint) on a face: a hole's or an open stud's inside, seen from outside."""
+    dark = {"texture": "#plastic", "tintindex": 1}
+    side = rad * 2 * math.tan(math.pi / 8)
+    els = []
+    for turned in (False, True):
+        for a2, b2 in ((rad, side / 2), (side / 2, rad)):
+            if ax == "y":
+                e = {"from": [r(cx - a2), r(cy), r(cz - b2)], "to": [r(cx + a2), r(cy + t), r(cz + b2)]}
+                rot = "y"
+            elif ax in ("z", "-z"):
+                z0, z1 = (cz, cz + t) if ax == "z" else (cz - t, cz)
+                e = {"from": [r(cx - a2), r(cy - b2), r(z0)], "to": [r(cx + a2), r(cy + b2), r(z1)]}
+                rot = "z"
+            else:
+                x0, x1 = (cx, cx + t) if ax == "x" else (cx - t, cx)
+                e = {"from": [r(x0), r(cy - b2), r(cz - a2)], "to": [r(x1), r(cy + b2), r(cz + a2)]}
+                rot = "x"
+            e["faces"] = {f: dict(dark) for f in ("north", "south", "east", "west", "up", "down")}
+            if turned:
+                e["rotation"] = {"origin": [r(cx), r(cy), r(cz)], "axis": rot, "angle": 45}
+            els.append(e)
+    return els
+
+
 # Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
 # piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
 # or "z" (facing the front). Slanted and round faces are drawn at their true angles (never as steps).
@@ -488,6 +534,11 @@ SPECIAL = {
                              + cyl_x(-4, 4, 4, cy=6, cz=-30), plate_studs(1, 2)),
     "round_plate_1x1_bar": ("1x1 Round Plate with Bar", cone_boxes([(0, 8, 10, 10)]) + cyl_x(8, 30, 4, cy=6, cz=0), [(0, 8, 0, "y")]),
     "plate_1x2_bar_up": ("1x2 Plate with Bar Up", [(-20, 0, -10, 20, 8, 10), (-4, 0, 10, 4, 8, 17)] + cyl_y(0, 24, 4, cx=0, cz=20), plate_studs(2, 1)),
+    "plate_1x2_rounded": ("1x2 Rounded Plate with Open Studs", prism_y(0, 8, [(10 + 10 * math.cos(-math.pi / 2 + math.pi * i / 8), 10 * math.sin(-math.pi / 2 + math.pi * i / 8)) for i in range(9)]
+                                                                     + [(-10 + 10 * math.cos(math.pi / 2 + math.pi * i / 8), 10 * math.sin(math.pi / 2 + math.pi * i / 8)) for i in range(9)]),
+                          [(-10, 8, 0, "y"), (10, 8, 0, "y")]),
+    "brick_1x1_clip_vertical": ("1x1 Brick with Vertical Clip", [(-10, 0, -10, 10, 24, 10), (-4, 8, 10, 4, 16, 11.6)] + ring_y(8, 16, 0, 18, 4.2, 7.4, 90), [(0, 24, 0, "y")]),
+    "tile_round_1x1_bar": ("1x1 Round Tile with Bar", cone_boxes([(0, 8, 10, 10)]) + cyl_y(8, 16, 4), []),
 }
 
 
@@ -513,6 +564,11 @@ def special_model(m):
     off = [8 - (lo[0] + hi[0]) / 2 * k, (16 - (hi[1] - lo[1] + 4) * k) / 2 - lo[1] * k, 8 - (lo[2] + hi[2]) / 2 * k]
     face = {"texture": "#plastic", "tintindex": 0}
     els = []
+    top_open, side_open = hollow(m["part"])
+    if top_open or side_open:
+        tip = {"y": (0, 4, 0), "z": (0, 0, 4), "-z": (0, 0, -4), "x": (4, 0, 0), "-x": (-4, 0, 0)}
+        boxes = list(boxes) + [("hole", x + tip[ax][0], y + tip[ax][1], z + tip[ax][2], ax, 4) for (x, y, z, ax) in studs
+                               if (ax == "y" and top_open) or (ax != "y" and side_open)]
     dark = {"texture": "#plastic", "tintindex": 1}
     for b in boxes:
         if b[0] in ("hull", "bbox"):
@@ -710,6 +766,8 @@ def item_model(m):
                         if turned:
                             e["rotation"] = {"origin": [r(cx), r(y0 + h), r(cz)], "axis": "y", "angle": 45}
                         elements.append(e)
+            if hollow(m["part"])[0]:
+                elements += dark_disc(cx, y0 + h + stud_h, cz, "y", 0.2 * pitch)
     for i in range(m["side"]):
         # A side stud on the front (+z, south): an octagon of boxes standing out of the face, turned about z.
         cx, cy = x0 + (i + 0.5) * pitch, y0 + (m["plates"] * 8 - 10) * pitch / 20     # 10 LDU below the top
@@ -723,6 +781,8 @@ def item_model(m):
                 if turned:
                     e["rotation"] = {"origin": [r(cx), r(cy), r(z1)], "axis": "z", "angle": 45}
                 elements.append(e)
+        if hollow(m["part"])[1]:
+            elements += dark_disc(cx, cy, z1 + 0.2 * pitch, "z", 0.2 * pitch)
     return {"parent": "minecraft:block/block", "textures": {"plastic": "studworks:block/plastic", "particle": "studworks:block/plastic"},
             "elements": elements}
 

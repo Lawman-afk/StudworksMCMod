@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/brick_1x1_clip_vertical",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      },
+      {
+        "type": "studworks:piece_colour",
+        "dark": 0.35
+      }
+    ]
+  }
+}

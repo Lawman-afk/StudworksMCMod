@@ -515,5 +515,13 @@
   "mould.studworks.round_plate_1x1_bar": "1x1 Round Plate with Bar",
   "item.studworks.round_plate_1x1_bar": "1x1 Round Plate with Bar",
   "mould.studworks.plate_1x2_bar_up": "1x2 Plate with Bar Up",
-  "item.studworks.plate_1x2_bar_up": "1x2 Plate with Bar Up"
+  "item.studworks.plate_1x2_bar_up": "1x2 Plate with Bar Up",
+  "mould.studworks.plate_1x2_rounded": "1x2 Rounded Plate with Open Studs",
+  "item.studworks.plate_1x2_rounded": "1x2 Rounded Plate with Open Studs",
+  "mould.studworks.plate_1x1x2": "1x1 Plate",
+  "item.studworks.plate_1x1x2": "1x1 Plate",
+  "mould.studworks.brick_1x1_clip_vertical": "1x1 Brick with Vertical Clip",
+  "item.studworks.brick_1x1_clip_vertical": "1x1 Brick with Vertical Clip",
+  "mould.studworks.tile_round_1x1_bar": "1x1 Round Tile with Bar",
+  "item.studworks.tile_round_1x1_bar": "1x1 Round Tile with Bar"
 }

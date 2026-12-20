@@ -190,9 +190,36 @@ public final class MouldShapes {
             Map.entry("plate_1x1_round_handle", handled(1, 1, false, 0, 6, 20, -4, 4, new float[] {-10, -4, 4, 10}, true)),
             Map.entry("plate_1x2_handle_end", handled(1, 2, true, 0, 6, -30, -4, 4, new float[] {-10, -4, 4, 10}, false)),
             Map.entry("round_plate_1x1_bar", roundBar()),
-            Map.entry("plate_1x2_bar_up", barUp()));
+            Map.entry("plate_1x2_bar_up", barUp()),
+            // Hollow-stud pieces (2026-12-20): the rounded 1x2 plate, the 1x1 brick with a vertical clip, the round tile with
+            // a bar (their open studs from HollowStuds).
+            Map.entry("plate_1x2_rounded", new Shape(List.of(Solid.upright(0, 8, stadiumX(20, 10))), null, null, null)),
+            Map.entry("brick_1x1_clip_vertical", clipped(1, 1, 24, false, List.of(ringY(0, 12, 18, 7.4f)), 0)),
+            Map.entry("tile_round_1x1_bar", new Shape(List.of(Solid.cone(0, 8, 10, 10), Solid.cone(8, 16, 4, 4)), List.of(), null, null, null, null, false,
+                    List.of(new Grip(0, 12, 0, 0, 1, 0, GripKind.BAR, 8, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, 8, false)))));
 
     private MouldShapes() {}
+
+    /** An outline seen from above ((x, z) pairs) {@code hw} half long along x with round ends of radius {@code r}. */
+    private static float[] stadiumX(float hw, float r) {
+        List<Float> xz = new java.util.ArrayList<>();
+        float c = hw - r;
+        for (int i = 0; i <= 8; i++) {                           // the +x end, from -z round to +z
+            double a = -Math.PI / 2 + Math.PI * i / 8;
+            xz.add((float) (c + r * Math.cos(a)));
+            xz.add((float) (r * Math.sin(a)));
+        }
+        for (int i = 0; i <= 8; i++) {                           // the -x end, from +z round to -z
+            double a = Math.PI / 2 + Math.PI * i / 8;
+            xz.add((float) (-c + r * Math.cos(a)));
+            xz.add((float) (r * Math.sin(a)));
+        }
+        float[] o = new float[xz.size()];
+        for (int i = 0; i < o.length; i++) {
+            o[i] = xz.get(i);
+        }
+        return o;
+    }
 
     /** One clip ring: its middle, its axis ('x' or 'y'), its outer radius, and which way it opens (degrees; -1: closed). */
     private record Ring(float x, float y, float z, char axis, float rOut, float open) {}
@@ -212,9 +239,14 @@ public final class MouldShapes {
      * clips: each ring as sectors (convex pieces) round its axis, the opening left out, and a neck to the body.
      */
     private static Shape clipped(int w, int d, boolean alongZ, List<Ring> rings, int top) {
+        return clipped(w, d, 8, alongZ, rings, top);
+    }
+
+    /** As {@link #clipped(int, int, boolean, List, int)}, the body {@code h} high (a brick: 24). */
+    private static Shape clipped(int w, int d, float h, boolean alongZ, List<Ring> rings, int top) {
         float hw = w * 10f, hd = d * 10f;
         List<Solid> solids = new java.util.ArrayList<>();
-        solids.add(Solid.box(-hw, 0, -hd, hw, 8, hd));
+        solids.add(Solid.box(-hw, 0, -hd, hw, h, hd));
         List<Grip> grips = new java.util.ArrayList<>();
         for (Ring r : rings) {
             solids.addAll(ring(r));
@@ -230,7 +262,7 @@ public final class MouldShapes {
                 grips.add(new Grip(r.x, r.y, r.z, 1, 0, 0, GripKind.CLIP, Mould.CLIP_WIDTH, false));
             } else {
                 float near = r.z - (r.rOut - 1);
-                solids.add(Solid.box(r.x - 4, 0, hd, r.x + 4, 8, near));
+                solids.add(Solid.box(r.x - 4, r.y - 4, hd, r.x + 4, r.y + 4, near));
                 grips.add(new Grip(r.x, r.y, r.z, 0, 1, 0, GripKind.CLIP, Mould.CLIP_WIDTH, false));
             }
         }

@@ -137,13 +137,18 @@ public final class PieceMesher {
         float r = Mould.STUD_DIAMETER / 2f - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
-        for (Mould.Stud st : m.allStuds()) {
+        List<Boolean> hollow = m.hollowStuds();
+        List<Mould.Stud> studList = m.allStuds();
+        for (int si = 0; si < studList.size(); si++) {
+            Mould.Stud st = studList.get(si);
             float half = Mould.STUD_HEIGHT / 2f;
             p.toCell(st.x() + st.nx() * half, st.y() + st.ny() * half, st.z() + st.nz() * half, probe);
             if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
                 continue;
             }
-            if (st.onTop()) {
+            if (hollow.get(si)) {
+                c.sideStud(st, r, inset, true);                 // (an open stud: a tube a bar goes into)
+            } else if (st.onTop()) {
                 c.stud(st.x(), st.y() - inset, st.y() + Mould.STUD_HEIGHT - inset, st.z(), r);
             } else {
                 c.sideStud(st, r, inset);
@@ -523,6 +528,11 @@ public final class PieceMesher {
 
         /** A stud on a side face: standing out along its direction, from the face (less the inset) to its tip. */
         void sideStud(Mould.Stud st, float r, float inset) {
+            sideStud(st, r, inset, false);
+        }
+
+        /** A stud pointing any way; {@code hollow}: open at its end (a ring, its inside and a floor below). */
+        void sideStud(Mould.Stud st, float r, float inset, boolean hollow) {
             float nx = st.nx(), ny = st.ny(), nz = st.nz();
             // Two directions across the stud: a = n x up (or x for an up stud), b = n x a.
             float ax, ay, az;
@@ -549,6 +559,25 @@ public final class PieceMesher {
                 quad(px0 + nx * b0, py0 + ny * b0, pz0 + nz * b0, px1 + nx * b0, py1 + ny * b0, pz1 + nz * b0,
                         px1 + nx * b1, py1 + ny * b1, pz1 + nz * b1, px0 + nx * b1, py0 + ny * b1, pz0 + nz * b1,
                         ax * mx + bx * ms, ay * mx + by * ms, az * mx + bz * ms);
+            }
+            if (hollow) {
+                float ri = Mould.BAR_RADIUS + 0.1f, fl = b0;          // (the floor is the face it stands on)
+                for (int k = 0; k < SIDES; k++) {
+                    float c0 = COS[k], s0 = SIN[k], c1 = COS[k + 1], s1 = SIN[k + 1];
+                    float mx = (c0 + c1) / 2, ms = (s0 + s1) / 2;
+                    float[] o0 = {st.x() + (ax * c0 + bx * s0) * r, st.y() + (ay * c0 + by * s0) * r, st.z() + (az * c0 + bz * s0) * r};
+                    float[] o1 = {st.x() + (ax * c1 + bx * s1) * r, st.y() + (ay * c1 + by * s1) * r, st.z() + (az * c1 + bz * s1) * r};
+                    float[] i0 = {st.x() + (ax * c0 + bx * s0) * ri, st.y() + (ay * c0 + by * s0) * ri, st.z() + (az * c0 + bz * s0) * ri};
+                    float[] i1 = {st.x() + (ax * c1 + bx * s1) * ri, st.y() + (ay * c1 + by * s1) * ri, st.z() + (az * c1 + bz * s1) * ri};
+                    // the ring at the top
+                    quad(i0[0] + nx * b1, i0[1] + ny * b1, i0[2] + nz * b1, o0[0] + nx * b1, o0[1] + ny * b1, o0[2] + nz * b1,
+                            o1[0] + nx * b1, o1[1] + ny * b1, o1[2] + nz * b1, i1[0] + nx * b1, i1[1] + ny * b1, i1[2] + nz * b1, nx, ny, nz);
+                    // the inside, facing in
+                    quad(i0[0] + nx * fl, i0[1] + ny * fl, i0[2] + nz * fl, i1[0] + nx * fl, i1[1] + ny * fl, i1[2] + nz * fl,
+                            i1[0] + nx * b1, i1[1] + ny * b1, i1[2] + nz * b1, i0[0] + nx * b1, i0[1] + ny * b1, i0[2] + nz * b1,
+                            -(ax * mx + bx * ms), -(ay * mx + by * ms), -(az * mx + bz * ms));
+                }
+                return;
             }
             for (int k = 0; k < SIDES; k += 2) {
                 float tx = st.x() + nx * b1, ty = st.y() + ny * b1, tz = st.z() + nz * b1;

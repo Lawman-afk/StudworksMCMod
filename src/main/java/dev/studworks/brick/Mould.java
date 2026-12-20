@@ -71,8 +71,13 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     public enum GripKind { BAR, CLIP, HOLE }
 
-    /** A bar's radius (LDU; 3.2 mm) and a clip's width along its bar. */
-    public static final float BAR_RADIUS = 4, CLIP_WIDTH = 8;
+    /** A bar's radius (LDU; 3.2 mm), a clip's width along its bar, and how deep a bar goes into a hollow stud. */
+    public static final float BAR_RADIUS = 4, CLIP_WIDTH = 8, HOLLOW_DEPTH = 6;
+
+    /** For each of {@link #allStuds()}: whether it is hollow (an open stud a bar's end goes into; cached). */
+    public List<Boolean> hollowStuds() {
+        return Points.of(this).hollow;
+    }
 
     /** The piece's bar joints (cached). */
     public List<Grip> grips() {
@@ -296,7 +301,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /** The connector points of each mould, worked out once. */
     private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds,
-                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips) {
+                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips, List<Boolean> hollow) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -421,8 +426,34 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                     }
                 }
             }
+            // Hollow studs (HollowStuds, from the LDraw files): each is also a bar hole, its mouth at the stud's top.
+            List<Boolean> hollow = new ArrayList<>();
+            List<Grip> grips = new ArrayList<>(sh != null && sh.grips() != null ? sh.grips() : List.of());
+            float[] open = HollowStuds.BY_PART.get(m.part);
+            MouldShapes.Shape shp = sh;
+            float[] o = shp != null && shp.ldrawOrigin() != null ? shp.ldrawOrigin() : new float[] {0, m.height(), 0};
+            for (Stud st : all) {
+                boolean h = false;
+                if (open != null && (shp == null || !shp.ldrawAlongZ())) {
+                    float lx = o[0] + st.x(), ly = o[1] - st.y(), lz = o[2] - st.z();
+                    for (int i = 0; i + 2 < open.length; i += 3) {
+                        if (Math.abs(open[i] - lx) < 1 && Math.abs(open[i + 1] - ly) < 1 && Math.abs(open[i + 2] - lz) < 1) {
+                            h = true;
+                            break;
+                        }
+                    }
+                }
+                hollow.add(h);
+                if (h) {
+                    float mx = st.x() + st.nx() * STUD_HEIGHT, my = st.y() + st.ny() * STUD_HEIGHT, mz = st.z() + st.nz() * STUD_HEIGHT;
+                    boolean dup = grips.stream().anyMatch(g -> g.kind() == GripKind.HOLE && Math.abs(g.x() - mx) < 1 && Math.abs(g.y() - my) < 1 && Math.abs(g.z() - mz) < 1);
+                    if (!dup) {
+                        grips.add(new Grip(mx, my, mz, st.nx(), st.ny(), st.nz(), GripKind.HOLE, HOLLOW_DEPTH, false));
+                    }
+                }
+            }
             return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b,
-                    List.copyOf(pinHoles), List.copyOf(shafts), sh != null && sh.grips() != null ? List.copyOf(sh.grips()) : List.of());
+                    List.copyOf(pinHoles), List.copyOf(shafts), List.copyOf(grips), List.copyOf(hollow));
         }
     }
 }

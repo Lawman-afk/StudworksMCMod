@@ -33,3 +33,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: Technic first part: 32 moulds (180), joints (holes and shaft segments), real holes drawn, smooth round icons; 64.4 % of set pieces; Lab 63 of 63.
 - 2026-12-20: V steps a pin or axle through every segment both ways round (an axle pin's round end can go in); Lab 64 of 64.
 - 2026-12-20: clips and bars: 17 moulds (197), grips (bar, clip, bar hole); 67.1 % of set pieces; Lab 70 of 70.
+- 2026-12-20: hollow studs from the part files (45 parts) drawn open and take bars; 4 new pieces (201); Lab 73 of 73.

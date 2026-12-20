@@ -222,7 +222,12 @@ public final class Moulds {
             new Mould("26047", "plate_1x1_round_handle", Kind.PLATE, 1, 1, 1),
             new Mould("60478", "plate_1x2_handle_end", Kind.PLATE, 1, 2, 1),
             new Mould("32828", "round_plate_1x1_bar", Kind.PLATE, 1, 1, 1),
-            new Mould("88072", "plate_1x2_bar_up", Kind.PLATE, 2, 1, 1));
+            new Mould("88072", "plate_1x2_bar_up", Kind.PLATE, 2, 1, 1),
+            // Hollow-stud pieces (2026-12-20)
+            new Mould("35480", "plate_1x2_rounded", Kind.PLATE, 2, 1, 1),
+            new Mould("86996", "plate_1x1x2", Kind.PLATE, 1, 1, 2),
+            new Mould("60475b", "brick_1x1_clip_vertical", Kind.BRICK, 1, 1, 3, "60475a", "60475"),
+            new Mould("20482", "tile_round_1x1_bar", Kind.TILE, 1, 1, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

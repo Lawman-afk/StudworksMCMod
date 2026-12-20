@@ -529,6 +529,14 @@ by the port tools. Every feature goes to every version.
 - Clip rings reach 1.4 below the plate, as the real parts: a clip plate can't lie flat on the ground or beside a stud.
 - Coverage of real sets since 2000: 67.1 % of pieces (from 64.4 %), median set 61.9 %, a quarter of sets 75 %+.
 
+## As built: hollow studs (2026-12-20, 26.3)
+- Open (hollow) studs are where the LDraw files have them (stud2, stud2a, stud6, stud17a; HollowStuds, 45 parts): side
+  stud bricks, the headlight brick, brackets, jumpers, Technic bricks, cones, the round 1x1 brick, the tall bricks and
+  more. Each is drawn open (a ring and its inside) and is a bar hole 6 deep: a bar's end goes in; a stud still goes
+  into a piece's underside as before. Icons show their dark centres.
+- New: the 1x2 rounded plate with 2 open studs, the 1x1 plate 2 plates high, the 1x1 brick with a vertical clip, the
+  round 1x1 tile with a bar (201 moulds).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -571,3 +579,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Curved slopes get the real parts' underside cut-outs; holes may carry a height; icons never show slanted faces as steps; ghosts drawn whole | "Are the curved slope pieces supposed to have cutouts undeath that let them be placed on stepped surfaces?"; "The cone shapes have the same problem in the inventory as the othe slopes did"; "the 2x2 corner tile is segemented in the preview placement" |
 | 2026-12-20 | Technic first: pin holes, pins, axles, beams, joiners as joints along an axis; pins turn freely | "Okay good, let's keep it going then." (step 4's rest, agreed earlier: Technic, then clips/bars, hinges) |
 | 2026-12-20 | Clips and bars: grips (bar, clip, bar hole); clips slide along bars and turn about them | "Good, let's move on to clips and bars please." |
+| 2026-12-20 | Open studs from the part files take bars | "you need to stat adding in the variations of bricks with the hole through them like the 1x1 side stud piece that has a hole in it" |
