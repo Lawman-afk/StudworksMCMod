@@ -1,5 +1,7 @@
 package dev.studworks.network;
 
+import java.util.List;
+
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickCellBlockEntity;
 import dev.studworks.brick.BrickWorld;
@@ -36,6 +38,7 @@ public final class SWNetwork {
             var registrar = event.registrar(VERSION);
             registrar.playToServer(Place.TYPE, Place.CODEC, Place::handle);
             registrar.playToServer(Take.TYPE, Take.CODEC, Take::handle);
+            registrar.playToServer(Resync.TYPE, Resync.CODEC, Resync::handle);
             registrar.playToServer(Lift.TYPE, Lift.CODEC, Lift::handle);
             registrar.playToServer(SetDown.TYPE, SetDown.CODEC, SetDown::handle);
             registrar.playToServer(Unload.TYPE, Unload.CODEC, Unload::handle);
@@ -95,6 +98,42 @@ public final class SWNetwork {
         }
     }
 
+    /** Sends a player the cells a box reaches into again (block and pieces), so a view that fell behind catches up. */
+    static void resend(ServerPlayer player, BrickWorld.Placed where) {
+        Level level = player.level();
+        for (BlockPos pos : BrickWorld.cells(where.box().inflate(0.5))) {
+            if (level.isLoaded(pos)) {
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(level, pos));
+                if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                    var packet = cell.getUpdatePacket();
+                    if (packet != null) {
+                        player.connection.send(packet);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A client clicked a cell where it saw a piece but found none to take: send it that area again. */
+    public record Resync(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<Resync> TYPE = payloadType("resync");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Resync> CODEC = BlockPos.STREAM_CODEC.map(Resync::new, Resync::pos).cast();
+
+        @Override
+        public Type<Resync> type() {
+            return TYPE;
+        }
+
+        static void handle(Resync p, IPayloadContext context) {
+            if (context.player() instanceof ServerPlayer player && player.blockPosition().distSqr(p.pos) < 64 * 64) {
+                resend(player, new BrickWorld.Placed(p.pos, Piece.of(0, 0, 40, 40, 40, 0, Piece.DEFAULT_SCALE)));
+            }
+        }
+    }
+
+    /** Why the last take was refused (dev checks read it; empty if it was done). */
+    public static volatile String refused = "";
+
     /** Take the piece at {@code index} of the cell at {@code owner}, if it is still {@code piece}. */
     public record Take(BlockPos owner, int index, Piece piece) implements CustomPacketPayload {
         public static final Type<Take> TYPE = payloadType("take");
@@ -108,21 +147,61 @@ public final class SWNetwork {
 
         static void handle(Take p, IPayloadContext context) {
             if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+                refused = "no player";
                 return;
             }
             Level level = player.level();
-            if (!(level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell) || p.index < 0 || p.index >= cell.pieces().size()
-                    || !cell.pieces().get(p.index).equals(p.piece)) {
+            // The piece the client means: at its index if still there, else the same piece elsewhere in that cell's list,
+            // else the one of that mould nearest where the client saw it (a client a step behind still takes the right one).
+            int index = -1;
+            if (level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell) {
+                List<Piece> list = cell.pieces();
+                if (p.index >= 0 && p.index < list.size() && list.get(p.index).equals(p.piece)) {
+                    index = p.index;
+                } else {
+                    index = list.indexOf(p.piece);
+                    double best = 2.0;
+                    for (int i = 0; index < 0 && i < list.size(); i++) {
+                        Piece q = list.get(i);
+                        double d = Math.sqrt(Math.pow(q.x() - p.piece.x(), 2) + Math.pow(q.y() - p.piece.y(), 2) + Math.pow(q.z() - p.piece.z(), 2));
+                        if (q.mould() == p.piece.mould() && d < best) {
+                            best = d;
+                            index = i;
+                        }
+                    }
+                    if (index >= 0) {
+                        for (int i = 0; i < list.size(); i++) {
+                            Piece q = list.get(i);
+                            double d = Math.sqrt(Math.pow(q.x() - p.piece.x(), 2) + Math.pow(q.y() - p.piece.y(), 2) + Math.pow(q.z() - p.piece.z(), 2));
+                            if (q.mould() == p.piece.mould() && d < best) {
+                                best = d;
+                                index = i;
+                            }
+                        }
+                    }
+                }
+            }
+            if (index < 0) {
+                refused = "not there on the server";
+                resend(player, new BrickWorld.Placed(p.owner, p.piece));       // (the client's view was behind: show it what's there)
                 return;
             }
-            BrickWorld.Placed placed = new BrickWorld.Placed(p.owner, p.piece);
-            if (!inReach(player, placed.box()) || !level.mayInteract(player, p.owner)) {
+            Piece actual = ((BrickCellBlockEntity) level.getBlockEntity(p.owner)).pieces().get(index);
+            BrickWorld.Placed placed = new BrickWorld.Placed(p.owner, actual);
+            if (!inReach(player, placed.box())) {
+                refused = "out of reach: " + placed.box() + " from " + player.getEyePosition();
                 return;
             }
-            Piece taken = BrickWorld.remove(level, p.owner, p.index);
+            if (!level.mayInteract(player, p.owner)) {
+                refused = "may not interact at " + p.owner;
+                return;
+            }
+            Piece taken = BrickWorld.remove(level, p.owner, index);
             if (taken == null) {
+                refused = "remove gave nothing";
                 return;
             }
+            refused = "";
             if (!player.getAbilities().instabuild) {
                 ItemStack stack = PieceItem.stack(taken.mould(), taken.colour(), 1);
                 player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);

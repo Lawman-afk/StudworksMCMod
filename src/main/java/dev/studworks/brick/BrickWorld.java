@@ -318,12 +318,19 @@ public final class BrickWorld {
         }
     }
 
-    /** On a client: the cells a cell's pieces cover have new shapes. */
+    /**
+     * On a client: the cells a cell's pieces cover have new shapes and are drawn again (a cell draws the parts of its
+     * owners' pieces that reach it: had it been drawn before the owner's news came, it kept a piece that was gone,
+     * floating and untakeable, found by the user 2026-12-21).
+     */
     static void invalidateFootprints(Level level, BlockPos ownerPos, List<Piece> pieces) {
         for (Piece p : pieces) {
             for (BlockPos pos : cells(new Placed(ownerPos, p).box())) {
                 if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
                     cell.invalidateShape();
+                    if (!pos.equals(ownerPos)) {
+                        cell.refreshModel();
+                    }
                 }
             }
         }

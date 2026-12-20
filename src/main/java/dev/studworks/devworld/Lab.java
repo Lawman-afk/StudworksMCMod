@@ -27,6 +27,7 @@ import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -85,6 +86,10 @@ public final class Lab {
     private static BrickWorld.Placed handAngled;
     /** Whether the "anchor_aim" view's ghost fit (a 1x4 plate by its first hole on a round plate). */
     private static boolean anchorFits;
+    /** The take-a-copied-piece test: what the client aimed at and what the server made of it. */
+    private static String takeCopy = "not run";
+    private static dev.studworks.brick.@org.jspecify.annotations.Nullable Piece takeCopyPiece;
+    private static BlockPos takeCopyOwner;
     private static boolean sideFits;
     /** The Instruction Book's walk-through: the test set as read, the base, the piece snapped into step 1. */
     private static dev.studworks.instructions.Instructions parsed;
@@ -183,6 +188,8 @@ public final class Lab {
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
+        check(takeCopy.startsWith("taken"), "a piece of a build set down turned (as the Copier does) can be taken: " + takeCopy);
+        check(TAKES.getOrDefault("bar", "").startsWith("taken"), "the user's stuck pair can be taken: " + TAKES.get("bar"));
         check(handAngled != null && !handAngled.piece().square() && Math.abs(Math.toDegrees(handAngled.piece().yaw()) - 30) < 0.5
                         && BrickWorld.blocked(level, handAngled.owned()) != null,
                 "aiming at a round plate with a 1x4 plate turned 30 degrees put it there at that angle (" + handAngled + ")");
@@ -750,6 +757,23 @@ public final class Lab {
             var two = BrickWorld.at(lifted.parts().getFirst().mould(), 4, ox + 1700, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
             twice = BrickWorld.placeAll(level, lifted.place(0, one)) && BrickWorld.placeAll(level, lifted.place(0, two));
         }
+        // The user's stuck pair, as their save had it (2026-12-21): a 4L bar standing on the ground turned half round, a 1x1
+        // clip plate on it turned upright; both alone in one cell (here moved to x 53, z -12 so the take views can aim).
+        {
+            BlockPos c = new BlockPos(53, Mth.floor(gy / L), -12);
+            Piece bar = new Piece(Moulds.byPart("30374"), 0, 10, (float) (gy - c.getY() * L), 50, 0, 1, 0, 0, Piece.DEFAULT_SCALE);
+            Piece clip = new Piece(Moulds.byPart("61252"), 2, 4, (float) (gy - c.getY() * L) + 66, 68, 0.70710677f, 0.70710677f, 0, 0, Piece.DEFAULT_SCALE);
+            check(BrickWorld.place(level, new BrickWorld.Placed(c, bar)), "the user's bar goes down as their save had it");
+            String clipWhy = BrickWorld.blocked(level, new BrickWorld.Placed(c, clip).owned());
+            check(clipWhy == null && BrickWorld.place(level, new BrickWorld.Placed(c, clip)), "the user's clip goes on it as their save had it (" + clipWhy + ")");
+        }
+        if (lifted != null) {
+            // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
+            // take_copy view's aim.
+            var turned = BrickWorld.at(lifted.parts().getFirst().mould(), 4, 46 * L, gy, -9.5 * L,
+                    new org.joml.Quaternionf().rotationY((float) (Math.PI / 2)), Piece.DEFAULT_SCALE);
+            BrickWorld.placeAll(level, lifted.place(0, turned));
+        }
         check(dev.studworks.tool.BuildLifter.isCopier(copierStack) && !dev.studworks.tool.BuildLifter.isCopier(lifterStack) && twice,
                 "the Build Copier is the copying one, and one build sets down twice (" + twice + ")");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
@@ -1015,6 +1039,43 @@ public final class Lab {
                 // The Build Lifter holding a little build (a plate with a brick on it), aimed at a 2x4 brick.
                 new View("lifter_aim", new Vec3(44.0, ground + 1.7, -10.0), 0f, 62f, mc -> holdLifter(mc)),
                 new View("copier_aim", new Vec3(44.0, ground + 1.7, -10.0), 0f, 62f, mc -> holdLifter(mc, true)),
+                // Take a piece of a copy set down turned: through the client's own aim and packet, then see what's left.
+                new View("take_copy", new Vec3(46.0, ground + 1.7, -10.3), 0f, 62f, mc -> {
+                    hold(mc, -1);
+                    PieceRay.Hit h = PieceRay.look(mc.player);
+                    if (h == null) {
+                        takeCopy = "nothing aimed at";
+                        return;
+                    }
+                    takeCopyPiece = h.piece();
+                    takeCopyOwner = h.owner();
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    int index = h.index();
+                    server.execute(() -> {
+                        var sl = server.overworld();
+                        if (!(sl.getBlockEntity(h.owner()) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
+                            takeCopy = "no cell at the owner on the server " + h.owner();
+                        } else if (index < 0 || index >= cell.pieces().size()) {
+                            takeCopy = "index " + index + " out of " + cell.pieces().size();
+                        } else if (!cell.pieces().get(index).equals(h.piece())) {
+                            takeCopy = "server's piece differs: " + cell.pieces().get(index) + " vs client's " + h.piece();
+                        } else {
+                            takeCopy = "same on both";
+                        }
+                    });
+                    net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+                }),
+                new View("take_copy_after", new Vec3(46.0, ground + 1.7, -10.3), 0f, 62f, mc -> {
+                    MinecraftServer server = mc.getSingleplayerServer();
+                    server.execute(() -> {
+                        boolean still = server.overworld().getBlockEntity(takeCopyOwner) instanceof dev.studworks.brick.BrickCellBlockEntity cell
+                                && takeCopyPiece != null && cell.pieces().contains(takeCopyPiece);
+                        takeCopy = (still ? "still there (" : "taken (") + takeCopy + ")";
+                    });
+                }),
+                new View("take_bar_settle", new Vec3(53.13, ground + 1.62, -10.5), 180f, 45f, mc -> hold(mc, -1)),
+                new View("take_bar", new Vec3(53.13, ground + 1.62, -10.5), 180f, 45f, mc -> takeAimed(mc, "bar")),
+                new View("take_bar_after", new Vec3(53.13, ground + 1.62, -10.5), 180f, 45f, mc -> takeAfter(mc, "bar")),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
@@ -1257,6 +1318,44 @@ public final class Lab {
                 p.getInventory().setItem(p.getInventory().getSelectedSlot(), PieceItem.stack(mould, colour, 16));
             });
         }
+    }
+
+    private static final java.util.Map<String, String> TAKES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Object[]> TAKE_PIECES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Takes whatever the client aims at, through its own packet; notes what both sides had. */
+    private static void takeAimed(Minecraft mc, String name) {
+        hold(mc, -1);
+        PieceRay.Hit h = PieceRay.look(mc.player);
+        if (h == null) {
+            TAKES.put(name, "nothing aimed at (eye " + mc.player.getEyePosition() + ", looking " + mc.player.getViewVector(1f) + ")");
+            return;
+        }
+        TAKE_PIECES.put(name, new Object[] {h.owner(), h.piece()});
+        MinecraftServer server = mc.getSingleplayerServer();
+        int index = h.index();
+        server.execute(() -> {
+            var sl = server.overworld();
+            if (!(sl.getBlockEntity(h.owner()) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
+                TAKES.put(name, "no cell at the owner on the server " + h.owner());
+            } else if (index < 0 || index >= cell.pieces().size() || !cell.pieces().get(index).equals(h.piece())) {
+                TAKES.put(name, "server's list differs at " + index + ": " + cell.pieces() + " vs client's " + h.piece());
+            } else {
+                TAKES.put(name, "aimed at " + Moulds.get(h.piece().mould()).key() + ", same on both");
+            }
+        });
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+    }
+
+    private static void takeAfter(Minecraft mc, String name) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            Object[] t = TAKE_PIECES.get(name);
+            boolean still = t != null && server.overworld().getBlockEntity((BlockPos) t[0]) instanceof dev.studworks.brick.BrickCellBlockEntity cell
+                    && cell.pieces().contains(t[1]);
+            TAKES.put(name, (still ? "still there (" : t == null ? "(" : "taken (") + TAKES.getOrDefault(name, "?") + "; server: "
+                    + dev.studworks.network.SWNetwork.refused + "; aimed piece " + (t == null ? "-" : t[1] + " in " + t[0]) + ")");
+        });
     }
 
     /** Puts a Build Lifter holding a small build (a 2x4 plate, a 1x2 brick on it) in the player's hand. */

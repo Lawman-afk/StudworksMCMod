@@ -38,3 +38,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: the Build Lifter (lift a joined build, set it down by any piece, R and V); Lab 80 of 80.
 - 2026-12-21: Build Lifter: whole models (kept with the world, sent in parts), lowest piece first; Lab 82 of 82.
 - 2026-12-21: creative Build Copier (copies, sets down again and again, Shift clears); Lab 83 of 83.
+- 2026-12-21: stuck pieces: neighbour cells redraw when an owner's pieces change; takes find the meant piece; out-of-step views resync; the user's Brick Lab is never replaced (fresh one beside it); Lab 87 of 87.

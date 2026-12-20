@@ -381,6 +381,11 @@ public final class Placing {
                     && mc.level.getBlockState(b.getBlockPos()).is(SWRegistry.CELL.get())) {
                 event.setCanceled(true);                        // never break a cell as a block
                 event.setSwingHand(false);
+                // A cell aimed at with no piece found in it: this client's view may be behind; ask for it again.
+                if (takeDelay == 0) {
+                    takeDelay = TAKE_PAUSE;
+                    ClientPacketDistributor.sendToServer(new SWNetwork.Resync(b.getBlockPos()));
+                }
             }
         }
     }
