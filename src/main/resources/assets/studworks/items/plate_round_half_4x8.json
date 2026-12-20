@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/plate_round_half_4x8",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/cone_3x3x2",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      }
+    ]
+  }
+}

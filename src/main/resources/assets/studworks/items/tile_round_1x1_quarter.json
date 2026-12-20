@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/tile_round_1x1_quarter",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      }
+    ]
+  }
+}

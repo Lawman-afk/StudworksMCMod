@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/bracket_1x1_2x1_down",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      }
+    ]
+  }
+}

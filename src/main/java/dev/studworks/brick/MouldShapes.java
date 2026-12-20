@@ -70,7 +70,57 @@ public final class MouldShapes {
                     new float[] {-10, 14, -10, 0, 0, -1}, new float[] {10, 14, -10, 0, 0, -1}), 2)),
             Map.entry("brick_1x1x5_side_studs", sides(40, List.of(new float[] {0, 30, 10, 0, 0, 1}, new float[] {0, 10, 10, 0, 0, 1}), 1)),
             Map.entry("brick_1x2x5_side_studs", sides(40, List.of(new float[] {-10, 30, 10, 0, 0, 1}, new float[] {10, 30, 10, 0, 0, 1},
-                    new float[] {-10, 10, 10, 0, 0, 1}, new float[] {10, 10, 10, 0, 0, 1}), 2)));
+                    new float[] {-10, 10, 10, 0, 0, 1}, new float[] {10, 10, 10, 0, 0, 1}), 2)),
+            // Curved slopes (profiles sampled from their LDraw cylinders; low end at the front)
+            Map.entry("curved_2x1", curve(10, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, 0)),
+            Map.entry("curved_2x2", curve(20, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, 0)),
+            Map.entry("curved_3x1", curve(10, 24, new float[] {30, 4, 21.7f, 9.9f, 12.4f, 14.9f, 2.5f, 18.8f, -8, 21.7f, -18.9f, 23.4f, -30, 24}, 30, 0)),
+            Map.entry("curved_4x1", curve(10, 24, new float[] {40, 4, 21.2f, 12.6f, 1.4f, 18.9f, -19.1f, 22.7f, -40, 24}, 40, 0)),
+            Map.entry("curved_4x1_double", curve(10, 0, new float[] {40, 4, 28.3f, 10.5f, 14.6f, 14.6f, 0, 16, -14.6f, 14.6f, -28.3f, 10.5f, -40, 4}, 40, 0)),
+            Map.entry("curved_top_1x2", curve(20, 24, new float[] {10, 4, 8.5f, 11.7f, 4.1f, 18.1f, -2.3f, 22.5f, -10, 24}, 10, 0)),
+            // 18 degree slopes (and the 33 3x4, 75 2x2x3) on the usual slope pattern
+            Map.entry("slope_18_4x1", slope(10, 40, 60)),
+            Map.entry("slope_18_4x2", slope(20, 40, 60)),
+            Map.entry("slope_33_3x4", slope(40, 30, 40)),
+            Map.entry("slope_75_2x2x3", slope(20, 20, 20, 72, 0)),
+            Map.entry("slope_18_2x1", new Shape(List.of(new Solid(-10, 10, new float[] {-20, 0, 20, 0, 20, 4, -11, 13.3f, -20, 16})), List.of(),
+                    null, new float[] {0, 0, 0})),
+            // Wedge plates: outlines seen from above (LDraw x, z), studs and holes where the grid fits inside
+            Map.entry("wedge_3x2_right", wedge(2, 3, new float[] {-20, 30, 0, -30, 20, -30, 20, 30}, 0, 0, new float[] {10, -20, 10, 0, 10, 20})),
+            Map.entry("wedge_3x2_left", wedge(2, 3, new float[] {20, 30, -20, 30, -20, -30, 0, -30}, 0, 0, new float[] {-10, -20, -10, 0, -10, 20})),
+            Map.entry("wedge_4x2_right", wedge(2, 4, new float[] {20, 40, 20, -40, 0, -40, -20, 40}, 0, 0, new float[] {10, -30, 10, -10, 10, 10, 10, 30})),
+            Map.entry("wedge_4x2_left", wedge(2, 4, new float[] {-20, 40, -20, -40, 0, -40, 20, 40}, 0, 0, new float[] {-10, -30, -10, -10, -10, 10, -10, 30})),
+            Map.entry("wedge_2x4", wedge(4, 2, new float[] {38.5f, 20, -38.5f, 20, -38.5f, 17, -20, -20, 20, -20, 38.5f, 17}, 0, 0, new float[] {-10, -10, 10, -10, -10, 10, 10, 10})),
+            Map.entry("wedge_2x2_right", wedge(2, 2, new float[] {0, -20, 20, -20, 20, 20, -18.5f, 20, -18.5f, 17}, 0, 0, new float[] {10, -10, 10, 10})),
+            Map.entry("wedge_2x2_left", wedge(2, 2, new float[] {0, -20, -20, -20, -20, 20, 18.5f, 20, 18.5f, 17}, 0, 0, new float[] {-10, -10, -10, 10})),
+            Map.entry("plate_2x2_cut_corner", wedge(2, 2, new float[] {-20, -20, 0, -20, 20, 0, 20, 20, -20, 20}, 0, 0, new float[] {10, 10, -10, 10, -10, -10})),
+            Map.entry("plate_3x3_cut_corner", wedge(3, 3, new float[] {-30, -30, -10, -30, 30, 10, 30, 30, -30, 30}, 0, 0, new float[] {20, 20, -20, -20, -20, 0, 0, 0, -20, 20, 0, 20})),
+            Map.entry("plate_3x6_cut_corners", wedge(6, 3, new float[] {-60, 10, -20, -30, 20, -30, 60, 10, 60, 30, -60, 30}, 0, 0, new float[] {50, 20, -50, 20, -10, -20, 10, -20, 10, 0, 30, 0, 10, 20, 30, 20, -10, 0, -30, 0, -10, 20, -30, 20})),
+            // Round shapes seen from above: quarter and half tiles, round corner plates, half round plates
+            Map.entry("tile_round_1x1_quarter", wedge(1, 1, join(new float[] {-10, 10}, arc(-10, 10, 20, 0, -90, 8)), 0, 0, false)),
+            Map.entry("tile_round_1x1_half", wedge(1, 1, join(new float[] {-10, 10, 10, 10}, arc(0, 0, 9.5f, 0, -180, 10)), 0, 0, false)),
+            Map.entry("tile_round_1x2_half", wedge(2, 1, arc(0, 10, 20, 0, -180, 14), 0, 0, false)),
+            Map.entry("plate_round_corner_3x3", wedge(3, 3, join(new float[] {-10, -10, 50, -10, 50, 10}, arc(10, 10, 40, 0, 90, 10), new float[] {10, 50, -10, 50}), 20, 20)),
+            Map.entry("plate_round_corner_4x4", wedge(4, 4, join(new float[] {-40, 40}, arc(-40, 40, 80, -90, 0, 14)), 0, 0)),
+            Map.entry("plate_round_half_4x8", wedge(8, 4, arc(0, 40, 80, 0, -180, 18), 0, 0)),
+            // Round plates, bricks and tiles bigger than 2x2, and cones
+            Map.entry("plate_round_4x4", round(40, 8, true)),
+            Map.entry("plate_round_6x6", round(60, 8, true)),
+            Map.entry("brick_round_4x4", round(40, 24, true)),
+            Map.entry("tile_round_3x3", round(30, 8, false)),
+            Map.entry("cone_1x1", new Shape(List.of(Solid.cone(0, 24, 10, 6)), List.of(new Stud(0, 24, 0, 0, 1, 0)), List.of(new float[] {0, 0}), null)),
+            Map.entry("cone_2x2x2", new Shape(List.of(Solid.cone(0, 4, 20, 20), Solid.cone(4, 36, 16, 8), Solid.cone(36, 48, 8, 8)),
+                    List.of(new Stud(0, 48, 0, 0, 1, 0)), null, null)),
+            Map.entry("cone_3x3x2", new Shape(List.of(Solid.cone(0, 8, 30, 30), Solid.cone(8, 48, 30, 20)),
+                    List.of(new Stud(-10, 48, -10, 0, 1, 0), new Stud(10, 48, -10, 0, 1, 0), new Stud(-10, 48, 10, 0, 1, 0), new Stud(10, 48, 10, 0, 1, 0)), null, null)),
+            // More brackets
+            Map.entry("bracket_1x1_2x1_down", bracket1(-32, 8, List.of(-2f, -22f))),
+            Map.entry("bracket_1x2_1x4", wideBracket(40, 2, -12, 8, List.of(-2f), 40)),
+            Map.entry("bracket_1x2_2x4", wideBracket(20, 2, -28, 8, List.of(-2f, -22f), 40)),
+            Map.entry("bracket_2x2_2x2_up", new Shape(List.of(Solid.box(-20, 0, -20, 20, 8, 20), Solid.box(-20, 0, 20, 20, 48, 28)),
+                    List.of(new Stud(-10, 8, -10, 0, 1, 0), new Stud(10, 8, -10, 0, 1, 0), new Stud(-10, 8, 10, 0, 1, 0), new Stud(10, 8, 10, 0, 1, 0),
+                            new Stud(-10, 18, 28, 0, 0, 1), new Stud(10, 18, 28, 0, 0, 1), new Stud(-10, 38, 28, 0, 0, 1), new Stud(10, 38, 28, 0, 0, 1)),
+                    null, null)));
 
     private MouldShapes() {}
 
@@ -105,6 +155,146 @@ public final class MouldShapes {
         }
         return new Shape(List.of(new Solid(-hw, hw, new float[] {-20, 0, 0, 0, 20, 20, 20, 24, -20, 24})), null, holes,
                 new float[] {0, 24, -10});
+    }
+
+    /** A curved slope {@code hw} half-wide: its outline from the bottom front up the curve ((z, y) pairs, front to back). */
+    private static Shape curve(float hw, float originY, float[] top, float hd, float unused) {
+        float[] pr = new float[top.length + 4];
+        pr[0] = -hd;
+        pr[1] = 0;
+        pr[2] = hd;
+        pr[3] = 0;
+        System.arraycopy(top, 0, pr, 4, top.length);
+        // (the curve runs front (+z) to back: the outline goes bottom back, bottom front, then up the curve to the back)
+        return new Shape(List.of(new Solid(-hw, hw, pr)), List.of(), null, new float[] {0, originY, 0});
+    }
+
+    /**
+     * A plate-thick piece with an outline seen from above, given in LDraw's x, z about the footprint's middle
+     * ({@code cx}, {@code cz}): studs where a stud fits inside, holes where the grid is inside.
+     */
+    private static Shape wedge(int w, int d, float[] ldrawXz, float cx, float cz) {
+        return wedge(w, d, ldrawXz, cx, cz, true);
+    }
+
+    /** As {@link #wedge(int, int, float[], float, float)}, with the part's own studs (LDraw x, z pairs about the middle). */
+    private static Shape wedge(int w, int d, float[] ldrawXz, float cx, float cz, float[] ldrawStuds) {
+        Shape base = wedge(w, d, ldrawXz, cx, cz, false);
+        List<Stud> studs = new java.util.ArrayList<>();
+        for (int i = 0; i < ldrawStuds.length; i += 2) {
+            studs.add(new Stud(ldrawStuds[i] - cx, 8, -(ldrawStuds[i + 1] - cz), 0, 1, 0));
+        }
+        return new Shape(base.solids(), studs, base.holes(), base.ldrawOrigin());
+    }
+
+    private static Shape wedge(int w, int d, float[] ldrawXz, float cx, float cz, boolean studded) {
+        float[] xz = new float[ldrawXz.length];
+        for (int i = 0; i < ldrawXz.length; i += 2) {
+            xz[i] = ldrawXz[i] - cx;
+            xz[i + 1] = -(ldrawXz[i + 1] - cz);                 // (LDraw's z is our -z)
+        }
+        List<Stud> studs = new java.util.ArrayList<>();
+        List<float[]> holes = new java.util.ArrayList<>();
+        for (int i = 0; i < w; i++) {
+            for (int j = 0; j < d; j++) {
+                float x = -w * 10 + 10 + i * 20, z = -d * 10 + 10 + j * 20;
+                if (studded && inside(xz, x, z, 6)) {
+                    studs.add(new Stud(x, 8, z, 0, 1, 0));
+                }
+                if (inside(xz, x, z, 2)) {
+                    holes.add(new float[] {x, z});
+                }
+            }
+        }
+        return new Shape(List.of(Solid.upright(0, 8, xz)), studs, holes, new float[] {cx, 8, cz});
+    }
+
+    /** Whether (x, z) lies inside a convex outline at least {@code margin} from every edge. */
+    private static boolean inside(float[] xz, float x, float z, float margin) {
+        int n = xz.length / 2;
+        float cx = 0, cz = 0;
+        for (int i = 0; i < n; i++) {
+            cx += xz[2 * i] / n;
+            cz += xz[2 * i + 1] / n;
+        }
+        for (int i = 0; i < n; i++) {
+            float ax = xz[2 * i], az = xz[2 * i + 1], bx = xz[(2 * i + 2) % (2 * n)], bz = xz[(2 * i + 3) % (2 * n)];
+            float ex = bx - ax, ez = bz - az, len = (float) Math.hypot(ex, ez);
+            if (len < 1e-4f) {
+                continue;
+            }
+            float nx = ez / len, nz = -ex / len;                // a normal to the edge, turned to face the middle
+            if ((cx - ax) * nx + (cz - az) * nz < 0) {
+                nx = -nx;
+                nz = -nz;
+            }
+            if ((x - ax) * nx + (z - az) * nz < margin) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Points along a circle (LDraw x, z): centre, radius, from angle a0 to a1 (degrees, from +x toward +z), n steps. */
+    private static float[] arc(float cx, float cz, float r, float a0, float a1, int n) {
+        float[] out = new float[2 * (n + 1)];
+        for (int k = 0; k <= n; k++) {
+            double a = Math.toRadians(a0 + (a1 - a0) * k / n);
+            out[2 * k] = cx + (float) (r * Math.cos(a));
+            out[2 * k + 1] = cz + (float) (r * Math.sin(a));
+        }
+        return out;
+    }
+
+    private static float[] join(float[]... parts) {
+        int n = 0;
+        for (float[] p : parts) {
+            n += p.length;
+        }
+        float[] out = new float[n];
+        int at = 0;
+        for (float[] p : parts) {
+            System.arraycopy(p, 0, out, at, p.length);
+            at += p.length;
+        }
+        return out;
+    }
+
+    /** A round plate, brick or tile of radius {@code r}, {@code h} high: studs where they fit inside the circle. */
+    private static Shape round(float r, float h, boolean studded) {
+        List<Stud> studs = new java.util.ArrayList<>();
+        List<float[]> holes = new java.util.ArrayList<>();
+        int n = Math.round(r / 10);
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                float x = -r + 10 + i * 20, z = -r + 10 + j * 20;
+                if (studded && Math.hypot(x, z) <= r - 6) {
+                    studs.add(new Stud(x, h, z, 0, 1, 0));
+                }
+                if (Math.hypot(x, z) <= r - 2) {
+                    holes.add(new float[] {x, z});
+                }
+            }
+        }
+        return new Shape(List.of(Solid.cone(0, h, r, r)), studs, holes, null);
+    }
+
+    /** A bracket whose plate is {@code phw} half-wide with {@code plateStuds} studs, its flap {@code fhw} half-wide with a stud every 20. */
+    private static Shape wideBracket(float phw, int plateStuds, float y0, float y1, List<Float> rows, float fhw) {
+        List<Stud> studs = new java.util.ArrayList<>();
+        for (int i = 0; i < plateStuds; i++) {
+            studs.add(new Stud(-plateStuds * 10 + 10 + i * 20, 8, 0, 0, 1, 0));
+        }
+        for (float y : rows) {
+            for (float x = -fhw + 10; x < fhw; x += 20) {
+                studs.add(new Stud(x, y, 14, 0, 0, 1));
+            }
+        }
+        List<float[]> holes = new java.util.ArrayList<>();
+        for (float x = -phw + 10; x < phw; x += 20) {
+            holes.add(new float[] {x, 0});
+        }
+        return new Shape(List.of(Solid.box(-phw, 0, -10, phw, 8, 10), Solid.box(-fhw, y0, 10, fhw, y1, 14)), studs, holes, null);
     }
 
     /** A corner: an L of three studs (or none, a tile), {@code h} high, the back right quarter (+x, -z) missing (LDraw's 2420). */

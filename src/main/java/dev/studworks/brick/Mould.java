@@ -71,14 +71,36 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
      * One solid of a piece's body: a prism along x from {@code x0} to {@code x1} whose outline across it is the convex
      * polygon {@code profile} ((z, y) pairs, LDU). A box is a prism with a rectangle outline; a slope's is a wedge.
      */
-    public record Solid(float x0, float x1, float[] profile) {
+    public record Solid(float x0, float x1, float[] profile, boolean vertical, float r0, float r1) {
+        /** A prism along x (the usual kind). */
+        public Solid(float x0, float x1, float[] profile) {
+            this(x0, x1, profile, false, 0, 0);
+        }
+
         public static Solid box(float x0, float y0, float z0, float x1, float y1, float z1) {
             return new Solid(x0, x1, new float[] {z0, y0, z1, y0, z1, y1, z0, y1});
         }
 
+        /**
+         * A prism standing up, from {@code y0} to {@code y1}, whose outline seen from above is {@code xz} ((x, z) pairs):
+         * wedge plates, quarter and half round tiles, round corner plates. {@code x0}/{@code x1} hold y0/y1.
+         */
+        public static Solid upright(float y0, float y1, float[] xz) {
+            return new Solid(y0, y1, xz, true, 0, 0);
+        }
+
+        /** A round solid standing up from {@code y0} (radius {@code r0}) to {@code y1} (radius {@code r1}): a cone or cylinder. */
+        public static Solid cone(float y0, float y1, float r0, float r1) {
+            return new Solid(y0, y1, new float[0], true, r0, r1);
+        }
+
+        public boolean isCone() {
+            return r0 > 0 || r1 > 0;
+        }
+
         /** Whether its outline is a rectangle square to the axes. */
         public boolean isBox() {
-            if (profile.length != 8) {
+            if (isCone() || profile.length != 8) {
                 return false;
             }
             for (int i = 0; i < 4; i++) {
@@ -248,7 +270,32 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             }
             List<float[]> boxes = new ArrayList<>();
             for (Solid so : solids) {
+                if (so.isCone()) {
+                    // A cone: a few stacked square boxes inside it (for walking, aiming and overlap).
+                    for (int k = 0; k < 3; k++) {
+                        float ya = so.x0() + (so.x1() - so.x0()) * k / 3, yb = so.x0() + (so.x1() - so.x0()) * (k + 1) / 3;
+                        float r = Math.max(so.r0() + (so.r1() - so.r0()) * k / 3f, so.r0() + (so.r1() - so.r0()) * (k + 1) / 3f) * 0.85f;
+                        boxes.add(new float[] {-r, ya, -r, r, yb, r});
+                    }
+                    continue;
+                }
                 float[] e = so.extent();
+                if (so.vertical()) {
+                    // Standing up: the outline (x, z) cut into bands across x, each band's z range, the solid's height.
+                    if (so.isBox()) {
+                        boxes.add(new float[] {e[0], so.x0(), e[1], e[2], so.x1(), e[3]});
+                        continue;
+                    }
+                    int steps = Math.max(2, Math.round((e[2] - e[0]) / 5f));
+                    for (int k = 0; k < steps; k++) {
+                        float xa = e[0] + (e[2] - e[0]) * k / steps, xb = e[0] + (e[2] - e[0]) * (k + 1) / steps;
+                        float[] z = so.yRange(xa, xb);
+                        if (z[1] > z[0]) {
+                            boxes.add(new float[] {xa, so.x0(), z[0], xb, so.x1(), z[1]});
+                        }
+                    }
+                    continue;
+                }
                 if (so.isBox()) {
                     boxes.add(new float[] {so.x0(), e[1], e[0], so.x1(), e[3], e[2]});
                     continue;

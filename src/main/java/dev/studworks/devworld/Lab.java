@@ -465,6 +465,35 @@ public final class Lab {
             put(level, part, (int) (rx / 11) % 40, rx - b[0], gy, oz - 230 + 30, 0);
             rx += (b[3] - b[0]) + 20;
         }
+        // Curved slopes, wedge plates, round shapes and cones in a second row (z about -12.5), with checks.
+        double cx = ox + 20, cz = oz - 360;
+        for (String part : List.of("11477", "15068", "50950", "61678", "93273", "37352", "60477", "30363", "3297", "98560", "5404", "43722",
+                "43723", "41769", "41770", "51739", "24307", "24299", "26601", "2450", "2419", "25269", "24246", "1748", "30357", "30565",
+                "22888", "60474", "87081", "67095", "4589", "3942c", "6233", "79389", "2436", "3956")) {
+            int mi = Moulds.byPart(part);
+            if (mi < 0) {
+                check(false, "a new part is in the catalogue: " + part);
+                continue;
+            }
+            float[] b = Moulds.get(mi).bounds();
+            boolean hangs = b[1] < -1;
+            put(level, part, (int) (cx / 13) % 40, cx - b[0], gy + (hangs ? -b[1] : 0), cz - (b[2] + b[5]) / 2, 0);
+            cx += (b[3] - b[0]) + 20;
+        }
+        put(level, "43722", 1, ox + 40, gy, cz + 75, 0);
+        BrickWorld.Placed wedge = placedAt(level, ox + 40, gy, cz + 75);
+        boolean onWedge = false;
+        if (wedge != null) {
+            for (Connect.Spot sp : Connect.onto(level, wedge, Direction.UP, Moulds.get(Moulds.byPart("3023")), Math.PI / 2, new Vector3d(ox + 50, gy + 8, cz + 75))) {
+                if (putSpot(level, "3023", 4, sp)) {
+                    onWedge = true;
+                    break;
+                }
+            }
+        }
+        check(onWedge && Moulds.get(Moulds.byPart("43722")).studPoints().size() == 3, "a 1x2 plate goes on a 3x2 wedge plate's studs (it has 3)");
+        put(level, "4589", 2, ox + 120, gy, cz + 75, 0);
+        check(put(level, "4073", 14, ox + 120, gy + 24, cz + 75, 0), "a round 1x1 plate goes on a cone's top stud");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -686,6 +715,11 @@ public final class Lab {
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
                 new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "4286", "60481", "4460b", "3747b", "54200"))),
+                new View("curves", new Vec3(31.0, ground + 2.4, -10.2), 200f, 32f, mc -> hotbar(mc, List.of("11477", "93273", "43722", "51739", "25269", "30565", "4589"))),
+                new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
+                new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
+                new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
+                new View("cones", new Vec3(58.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("newest", new Vec3(31.5, ground + 2.2, -8.6), 200f, 30f, mc -> {}),
                 new View("newest_far", new Vec3(36.0, ground + 2.6, -8.4), 160f, 28f, mc -> {}),
                 new View("brackets", new Vec3(31.6, ground + 2.6, -4.3), 140f, 22f, mc -> hotbar(mc, List.of())),

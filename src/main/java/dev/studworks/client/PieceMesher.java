@@ -103,9 +103,15 @@ public final class PieceMesher {
             c.round(0, inset, h - inset, 0, hw - inset);
         } else {
             for (Mould.Solid so : m.solids()) {
-                if (so.isBox()) {
+                if (so.isCone()) {
+                    c.cone(so, inset);
+                } else if (so.isBox()) {
                     float[] e = so.extent();
-                    c.box(so.x0() + inset, e[1] + inset, e[0] + inset, so.x1() - inset, e[3] - inset, e[2] - inset);
+                    if (so.vertical()) {
+                        c.box(e[0] + inset, so.x0() + inset, e[1] + inset, e[2] - inset, so.x1() - inset, e[3] - inset);
+                    } else {
+                        c.box(so.x0() + inset, e[1] + inset, e[0] + inset, so.x1() - inset, e[3] - inset, e[2] - inset);
+                    }
                 } else {
                     c.prism(so, inset);
                 }
@@ -457,12 +463,45 @@ public final class PieceMesher {
                 if (nl < 1e-6f) {
                     continue;
                 }
-                quad(x0, ys[i], zs[i], x1, ys[i], zs[i], x1, ys[j], zs[j], x0, ys[j], zs[j], 0, ny / nl, nz / nl);
+                boolean v = so.vertical();
+                // (an along-x prism's outline is (z, y); an upright one's is (x, z) with the axis y)
+                quad(v ? zs[i] : x0, v ? x0 : ys[i], v ? ys[i] : zs[i], v ? zs[i] : x1, v ? x1 : ys[i], v ? ys[i] : zs[i],
+                        v ? zs[j] : x1, v ? x1 : ys[j], v ? ys[j] : zs[j], v ? zs[j] : x0, v ? x0 : ys[j], v ? ys[j] : zs[j],
+                        v ? nz / nl : 0, v ? 0 : ny / nl, v ? ny / nl : nz / nl);
             }
             for (int i = 1; i + 1 < n; i++) {
                 for (float x : new float[] {x0, x1}) {
                     float nx = x == x0 ? -1 : 1;
-                    quad(x, ys[0], zs[0], x, ys[i], zs[i], x, ys[i + 1], zs[i + 1], x, ys[i + 1], zs[i + 1], nx, 0, 0);
+                    if (so.vertical()) {
+                        quad(zs[0], x, ys[0], zs[i], x, ys[i], zs[i + 1], x, ys[i + 1], zs[i + 1], x, ys[i + 1], 0, nx, 0);
+                    } else {
+                        quad(x, ys[0], zs[0], x, ys[i], zs[i], x, ys[i + 1], zs[i + 1], x, ys[i + 1], zs[i + 1], nx, 0, 0);
+                    }
+                }
+            }
+        }
+
+        /** A cone (or cylinder) standing up: 24 sides, its slant faces leaning as the cone does, a top and a bottom. */
+        void cone(Mould.Solid so, float inset) {
+            int n = ROUND_SIDES;
+            float y0 = so.x0() + inset, y1 = so.x1() - inset, r0 = so.r0() - inset, r1 = so.r1() - inset;
+            float lean = (r0 - r1) / Math.max(1e-4f, y1 - y0);         // how far the side leans in per unit up
+            for (int k = 0; k < n; k++) {
+                double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, am = (a0 + a1) / 2;
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                float nl = (float) Math.sqrt(1 + lean * lean);
+                quad(c0 * r0, y0, s0 * r0, c1 * r0, y0, s1 * r0, c1 * r1, y1, s1 * r1, c0 * r1, y1, s0 * r1,
+                        (float) Math.cos(am) / nl, lean / nl, (float) Math.sin(am) / nl);
+            }
+            for (int k = 0; k < n; k += 2) {
+                for (int side = 0; side < 2; side++) {
+                    float y = side == 0 ? y1 : y0, r = side == 0 ? r1 : r0;
+                    if (r <= 0) {
+                        continue;
+                    }
+                    double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, a2 = Math.PI * 2 * (k + 2) / n;
+                    quad(0, y, 0, (float) Math.cos(a0) * r, y, (float) Math.sin(a0) * r, (float) Math.cos(a1) * r, y, (float) Math.sin(a1) * r,
+                            (float) Math.cos(a2) * r, y, (float) Math.sin(a2) * r, 0, side == 0 ? 1 : -1, 0);
                 }
             }
         }

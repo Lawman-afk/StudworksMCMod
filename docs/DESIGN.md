@@ -471,8 +471,21 @@ by the port tools. Every feature goes to every version.
   1x4 plate with 2 studs, the 1x3 jumper, the round 2x2 jumper; brackets 1x2-2x2 up, 1x1-1x1 down and up, 1x1-2x1 up;
   bricks with studs on 2 and 4 sides, 1x2 with studs on 2 sides, and the 1 2/3 tall 1x1 and 1x2 with side studs. Shapes
   from their LDraw files (a web-fetch agent read 26 files); the round 1x1 plate takes 85861 as another number.
-- Next for coverage: shapes along other axes (wedge plates, quarter tiles), curved slopes (outlines with arcs), cones,
-  then the rest of step 4 (Technic holes and pins, clips and bars, hinges). The test car's unknown part is now 3700.
+- **Second batch (49 moulds, 148 in all; coverage 56.5 %, median set 52.6 %, 17.7 % of sets 75 %+)**: curved slopes
+  2x1, 2x2, 3x1, 4x1, 4x1 double, the 1x2 curved-top brick; slopes 18 4x1, 4x2, 2x1x2/3, 33 3x4, 75 2x2x3; wedge plates
+  3x2, 4x2 and 2x2 left and right, 2x4, plates with cut corners 2x2, 3x3, 3x6; quarter and half round tiles 1x1, half
+  1x2; round corner plates 3x3, 4x4, half round 4x8; round plates 4x4, 6x6, round brick 4x4, round tile 3x3; cones 1x1,
+  2x2x2, 3x3x2; brackets 1x1-2x1 down, 1x2-1x4, 1x2-2x4, 2x2-2x2 up; plates 2x14, 6x12, 6x14, 6x16, 8x16; bricks 1x16,
+  2x10, 1x1x5, 1x2x5, 2x2x3, 1x2x3 (after the user's word: "The curved slopes and wedge plates, and ... longer versions
+  ... similiar to ones we already have"). Two web-fetch agents read 49 LDraw files.
+- **New solids** (`Mould.Solid`): upright prisms (an outline seen from above, extruded up: wedge plates, round corner
+  and quarter shapes) and cones (round, radius at bottom and top: cones, and the big round plates as cylinders). Their
+  boxes: bands across x (upright), three stacked squares (cones). Drawn as true faces (`Ctx.prism` both ways,
+  `Ctx.cone`). Wedge plates take their studs from the part files; round shapes put studs where they fit inside.
+- Icons: outlines as fine bands plus thin slabs turned to each slanted or curved edge; cones as stacked rings.
+- Left out for now (uncertain shapes): 6x6 round corner plate (6003), 2x6 double rounded (18980), half round brick
+  (68013), truncated cone (98100), 2x2 curved with studs (47457), the curved 1x2x1 1/3 (6091), inverted curves.
+- Next: the rest of step 4 (Technic holes and pins, clips and bars, hinges): the biggest group left.
 
 ## As built: solid studs (2026-12-20, 26.3)
 - Studs are solid in the fit check (`Connect.studsHit`, after `clash` in `BrickWorld.blocked`): each stud is a box
@@ -512,6 +525,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | A Brick Bin reaches the 3x3 chunks around its own | "You can set it to a 3x3 chunk radius actually, with the chunk the bin is placed in acting as the centre." |
 | 2026-12-20 | Rebrickable data downloaded; catalogue grown by 45 moulds to 99 (coverage 41 % to 51 % of set pieces) | "Yes, download the Rebrickable data please" |
 | 2026-12-20 | Studs are solid in the fit check; every slope icon a true slope | "the new slopes all still show up as steps ... the 1x1 brick with studs on 4 sides incorectly allows them to be placed directly next to another one ... It also let the 1x1 down bracket intersect it." |
+| 2026-12-20 | Curved slopes, wedge plates, round shapes, cones and longer plain pieces (+49, 148 moulds, 56.5 % coverage) | "The curved slopes and wedge plates, and theres probably quite a few real lego pieces that are easy for us to implement ..." |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

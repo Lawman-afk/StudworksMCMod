@@ -62,6 +62,126 @@ def slope_boxes(hw, hd, run, angle=None, inverted=False, top=24.0, lip=4.0):
     return boxes
 
 
+def band_range(poly, a, b):
+    """The second coordinate's range of a convex polygon ((p, q) pairs) over p in [a, b]."""
+    def clip(pts, v, above):
+        out = []
+        for i in range(len(pts)):
+            p0, p1 = pts[i], pts[(i + 1) % len(pts)]
+            in0 = p0[0] >= v - 1e-6 if above else p0[0] <= v + 1e-6
+            in1 = p1[0] >= v - 1e-6 if above else p1[0] <= v + 1e-6
+            if in0:
+                out.append(p0)
+            if in0 != in1:
+                t = (v - p0[0]) / (p1[0] - p0[0])
+                out.append((v, p0[1] + (p1[1] - p0[1]) * t))
+        return out
+    pts = clip(clip(list(poly), a, True), b, False)
+    if not pts:
+        return None
+    return min(q for _, q in pts), max(q for _, q in pts)
+
+
+def edge_slabs(poly):
+    """A convex polygon's slanted edges ((p, q) pairs): (start p, start q, length, angle) with p increasing along each."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        (p0, q0), (p1, q1) = poly[i], poly[(i + 1) % n]
+        if p1 < p0:
+            p0, q0, p1, q1 = p1, q1, p0, q0
+        dp, dq = p1 - p0, q1 - q0
+        length = math.hypot(dp, dq)
+        if length < 0.5 or abs(dq) < 1e-3 or abs(dp) < 1e-3:
+            continue
+        out.append((p0, q0, length, math.degrees(math.atan2(dq, dp))))
+    return out
+
+
+def prism_x(hw, profile, steps=16):
+    """Icon boxes for a solid along x with outline profile ((z, y) pairs): bands across z, plus thin slabs on the
+    slanted and curved edges at their angles (tilted about x)."""
+    zs = [z for z, _ in profile]
+    z0, z1 = min(zs), max(zs)
+    boxes = []
+    for k in range(steps):
+        a, b = z0 + (z1 - z0) * k / steps, z0 + (z1 - z0) * (k + 1) / steps
+        rng = band_range(profile, a, b)
+        if rng:
+            boxes.append((-hw, rng[0], a, hw, rng[1] - 0.8, b))
+    for (pz, py, length, ang) in edge_slabs(profile):
+        # A thin slab on the edge, tilted about x to its angle (it straddles the edge).
+        boxes.append((-hw, py - 1.2, pz, hw, py + 1.2, pz + length, (-ang, (0, py, pz))))
+    return boxes
+
+
+def prism_y(y0, y1, outline, steps=16):
+    """Icon boxes for an upright solid with outline seen from above ((x, z) pairs): bands across x, plus thin slabs on the
+    slanted and round edges at their angles (turned about y)."""
+    xs = [x for x, _ in outline]
+    x0, x1 = min(xs), max(xs)
+    boxes = []
+    for k in range(steps):
+        a, b = x0 + (x1 - x0) * k / steps, x0 + (x1 - x0) * (k + 1) / steps
+        rng = band_range(outline, a, b)
+        if rng and rng[1] - rng[0] > 1.6:
+            boxes.append((a, y0, rng[0] + 0.8, b, y1, rng[1] - 0.8))
+    for (px, pz, length, ang) in edge_slabs(outline):
+        boxes.append((px, y0, pz - 1.2, px + length, y1, pz + 1.2, ("y", -ang, (px, y0, pz))))
+    return boxes
+
+
+def cone_boxes(parts):
+    """Icon rings for cones: each (y0, y1, r0, r1) as stacked octagon-ish boxes."""
+    boxes = []
+    for (y0, y1, r0, r1) in parts:
+        n = 4 if r0 != r1 else 1
+        for k in range(n):
+            ya, yb = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
+            r = r0 + (r1 - r0) * (k + 0.5) / n
+            boxes.append(("oct", ya, yb, r))
+    return boxes
+
+
+def ld_outline(xz, cx=0.0, cz=0.0):
+    """LDraw (x, z) pairs about (cx, cz) into the mod's (x, z) (LDraw's z is our -z)."""
+    return [(xz[i] - cx, -(xz[i + 1] - cz)) for i in range(0, len(xz), 2)]
+
+
+def arc_pts(cx, cz, r, a0, a1, n):
+    out = []
+    for k in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * k / n)
+        out += [cx + r * math.cos(a), cz + r * math.sin(a)]
+    return out
+
+
+def grid_studs(w, d, outline, y, margin=6.0):
+    out = []
+    for i in range(w):
+        for j in range(d):
+            x, z = -w * 10 + 10 + i * 20, -d * 10 + 10 + j * 20
+            n = len(outline)
+            cx = sum(p for p, _ in outline) / n
+            cz = sum(q for _, q in outline) / n
+            ok = True
+            for k in range(n):
+                (ax, az), (bx, bz) = outline[k], outline[(k + 1) % n]
+                ex, ez = bx - ax, bz - az
+                L = math.hypot(ex, ez)
+                if L < 1e-4:
+                    continue
+                nx, nz = ez / L, -ex / L
+                if (cx - ax) * nx + (cz - az) * nz < 0:
+                    nx, nz = -nx, -nz
+                if (x - ax) * nx + (z - az) * nz < margin:
+                    ok = False
+                    break
+            if ok:
+                out.append((x, y, z, "y"))
+    return out
+
+
 def corner_boxes(h):
     return [(-20, 0, 0, 20, h, 20), (-20, 0, -20, 0, h, 0)]
 
@@ -101,6 +221,48 @@ SPECIAL = {
     "brick_1x2_studs_2_sides": ("1x2 Brick with Studs on 2 Sides", plate_box(2, 1, 24),
                                 [(-10, 24, 0, "y"), (10, 24, 0, "y")] + [(x, 14, z, d) for x in (-10, 10) for z, d in ((10, "z"), (-10, "-z"))]),
     "brick_1x1x5_side_studs": ("1x1x1 2/3 Brick with Side Studs", plate_box(1, 1, 40), [(0, 40, 0, "y"), (0, 30, 10, "z"), (0, 10, 10, "z")]),
+    "curved_2x1": ("2x1 Curved Slope", prism_x(10, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)]), []),
+    "curved_2x2": ("2x2 Curved Slope", prism_x(20, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)]), []),
+    "curved_3x1": ("3x1 Curved Slope", prism_x(10, [(-30, 0), (30, 0), (30, 4), (21.7, 9.9), (12.4, 14.9), (2.5, 18.8), (-8, 21.7), (-18.9, 23.4), (-30, 24)]), []),
+    "curved_4x1": ("4x1 Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (21.2, 12.6), (1.4, 18.9), (-19.1, 22.7), (-40, 24)]), []),
+    "curved_4x1_double": ("4x1 Double Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (28.3, 10.5), (14.6, 14.6), (0, 16), (-14.6, 14.6), (-28.3, 10.5), (-40, 4)]), []),
+    "curved_top_1x2": ("1x2 Brick with Curved Top", prism_x(20, [(-10, 0), (10, 0), (10, 4), (8.5, 11.7), (4.1, 18.1), (-2.3, 22.5), (-10, 24)]), []),
+    "slope_18_4x1": ("4x1 Slope 18", slope_boxes(10, 40, 60), [(0, 24, -30, "y")]),
+    "slope_18_4x2": ("4x2 Slope 18", slope_boxes(20, 40, 60), [(-10, 24, -30, "y"), (10, 24, -30, "y")]),
+    "slope_33_3x4": ("3x4 Slope 33", slope_boxes(40, 30, 40), [(x, 24, -20, "y") for x in (-30, -10, 10, 30)]),
+    "slope_75_2x2x3": ("2x2x3 Slope 75", slope_boxes(20, 20, 20, top=72, lip=0), [(-10, 72, -10, "y"), (10, 72, -10, "y")]),
+    "slope_18_2x1": ("2x1 Slope 18", prism_x(10, [(-20, 0), (20, 0), (20, 4), (-11, 13.3), (-20, 16)]), []),
+    "wedge_3x2_right": ("3x2 Wedge Plate (Right)", prism_y(0, 8, ld_outline([-20, 30, 0, -30, 20, -30, 20, 30])), [(10.0, 8, 20.0, 'y'), (10.0, 8, -0.0, 'y'), (10.0, 8, -20.0, 'y')]),
+    "wedge_3x2_left": ("3x2 Wedge Plate (Left)", prism_y(0, 8, ld_outline([20, 30, -20, 30, -20, -30, 0, -30])), [(-10.0, 8, 20.0, 'y'), (-10.0, 8, -0.0, 'y'), (-10.0, 8, -20.0, 'y')]),
+    "wedge_4x2_right": ("4x2 Wedge Plate (Right)", prism_y(0, 8, ld_outline([20, 40, 20, -40, 0, -40, -20, 40])), [(10.0, 8, 30.0, 'y'), (10.0, 8, 10.0, 'y'), (10.0, 8, -10.0, 'y'), (10.0, 8, -30.0, 'y')]),
+    "wedge_4x2_left": ("4x2 Wedge Plate (Left)", prism_y(0, 8, ld_outline([-20, 40, -20, -40, 0, -40, 20, 40])), [(-10.0, 8, 30.0, 'y'), (-10.0, 8, 10.0, 'y'), (-10.0, 8, -10.0, 'y'), (-10.0, 8, -30.0, 'y')]),
+    "wedge_2x4": ("2x4 Wedge Plate", prism_y(0, 8, ld_outline([38.5, 20, -38.5, 20, -38.5, 17, -20, -20, 20, -20, 38.5, 17])), [(-10.0, 8, 10.0, 'y'), (10.0, 8, 10.0, 'y'), (-10.0, 8, -10.0, 'y'), (10.0, 8, -10.0, 'y')]),
+    "wedge_2x2_right": ("2x2 Wedge Plate (Right)", prism_y(0, 8, ld_outline([0, -20, 20, -20, 20, 20, -18.5, 20, -18.5, 17])), [(10.0, 8, 10.0, 'y'), (10.0, 8, -10.0, 'y')]),
+    "wedge_2x2_left": ("2x2 Wedge Plate (Left)", prism_y(0, 8, ld_outline([0, -20, -20, -20, -20, 20, 18.5, 20, 18.5, 17])), [(-10.0, 8, 10.0, 'y'), (-10.0, 8, -10.0, 'y')]),
+    "plate_2x2_cut_corner": ("2x2 Plate with Cut Corner", prism_y(0, 8, ld_outline([-20, -20, 0, -20, 20, 0, 20, 20, -20, 20])), [(10.0, 8, -10.0, 'y'), (-10.0, 8, -10.0, 'y'), (-10.0, 8, 10.0, 'y')]),
+    "plate_3x3_cut_corner": ("3x3 Plate with Cut Corner", prism_y(0, 8, ld_outline([-30, -30, -10, -30, 30, 10, 30, 30, -30, 30])), [(20.0, 8, -20.0, 'y'), (-20.0, 8, 20.0, 'y'), (-20.0, 8, -0.0, 'y'), (0.0, 8, -0.0, 'y'), (-20.0, 8, -20.0, 'y'), (0.0, 8, -20.0, 'y')]),
+    "plate_3x6_cut_corners": ("3x6 Plate with Cut Corners", prism_y(0, 8, ld_outline([-60, 10, -20, -30, 20, -30, 60, 10, 60, 30, -60, 30])), [(50.0, 8, -20.0, 'y'), (-50.0, 8, -20.0, 'y'), (-10.0, 8, 20.0, 'y'), (10.0, 8, 20.0, 'y'), (10.0, 8, -0.0, 'y'), (30.0, 8, -0.0, 'y'), (10.0, 8, -20.0, 'y'), (30.0, 8, -20.0, 'y'), (-10.0, 8, -0.0, 'y'), (-30.0, 8, -0.0, 'y'), (-10.0, 8, -20.0, 'y'), (-30.0, 8, -20.0, 'y')]),
+    "tile_round_1x1_quarter": ("1x1 Quarter Round Tile", prism_y(0, 8, ld_outline([-10, 10] + arc_pts(-10, 10, 20, 0, -90, 8))), []),
+    "tile_round_1x1_half": ("1x1 Half Round Tile", prism_y(0, 8, ld_outline([-10, 10, 10, 10] + arc_pts(0, 0, 9.5, 0, -180, 10))), []),
+    "tile_round_1x2_half": ("1x2 Half Round Tile", prism_y(0, 8, ld_outline(arc_pts(0, 10, 20, 0, -180, 14))), []),
+    "plate_round_corner_3x3": ("3x3 Round Corner Plate", prism_y(0, 8, ld_outline([-10, -10, 50, -10, 50, 10] + arc_pts(10, 10, 40, 0, 90, 10) + [10, 50, -10, 50], 20, 20)), "grid:3:3"),
+    "plate_round_corner_4x4": ("4x4 Round Corner Plate", prism_y(0, 8, ld_outline([-40, 40] + arc_pts(-40, 40, 80, -90, 0, 14))), "grid:4:4"),
+    "plate_round_half_4x8": ("4x8 Half Round Plate", prism_y(0, 8, ld_outline(arc_pts(0, 40, 80, 0, -180, 18))), "grid:8:4"),
+    "plate_round_4x4": ("4x4 Round Plate", cone_boxes([(0, 8, 40, 40)]), "round:40:8"),
+    "plate_round_6x6": ("6x6 Round Plate", cone_boxes([(0, 8, 60, 60)]), "round:60:8"),
+    "brick_round_4x4": ("4x4 Round Brick", cone_boxes([(0, 24, 40, 40)]), "round:40:24"),
+    "tile_round_3x3": ("3x3 Round Tile", cone_boxes([(0, 8, 30, 30)]), []),
+    "cone_1x1": ("1x1 Cone", cone_boxes([(0, 24, 10, 6)]), [(0, 24, 0, "y")]),
+    "cone_2x2x2": ("2x2x2 Cone", cone_boxes([(0, 4, 20, 20), (4, 36, 16, 8), (36, 48, 8, 8)]), [(0, 48, 0, "y")]),
+    "cone_3x3x2": ("3x3x2 Cone", cone_boxes([(0, 8, 30, 30), (8, 48, 30, 20)]), [(x, 48, z, "y") for x in (-10, 10) for z in (-10, 10)]),
+    "bracket_1x1_2x1_down": ("1x1 - 2x1 Bracket (Down)", [(-10, 0, -10, 10, 8, 10), (-10, -32, 10, 10, 8, 14)], [(0, 8, 0, "y"), (0, -2, 14, "z"), (0, -22, 14, "z")]),
+    "bracket_1x2_1x4": ("1x2 - 1x4 Bracket", [(-40, 0, -10, 40, 8, 10), (-40, -12, 10, 40, 8, 14)], [(-10, 8, 0, "y"), (10, 8, 0, "y")] + [(x, -2, 14, "z") for x in (-30, -10, 10, 30)]),
+    "bracket_1x2_2x4": ("1x2 - 2x4 Bracket", [(-20, 0, -10, 20, 8, 10), (-40, -28, 10, 40, 8, 14)], [(-10, 8, 0, "y"), (10, 8, 0, "y")] + [(x, y, 14, "z") for x in (-30, -10, 10, 30) for y in (-2, -22)]),
+    "bracket_2x2_2x2_up": ("2x2 - 2x2 Bracket (Up)", [(-20, 0, -20, 20, 8, 20), (-20, 0, 20, 20, 48, 28)], [(x, 8, z, "y") for x in (-10, 10) for z in (-10, 10)] + [(x, y, 28, "z") for x in (-10, 10) for y in (18, 38)]),
+    "brick_1x1x5": ("1x1x5 Brick", plate_box(1, 1, 120), [(0, 120, 0, "y")]),
+    "brick_1x2x5": ("1x2x5 Brick", plate_box(2, 1, 120), [(-10, 120, 0, "y"), (10, 120, 0, "y")]),
+    "brick_2x2x3": ("2x2x3 Brick", plate_box(2, 2, 72), [(x, 72, z, "y") for x in (-10, 10) for z in (-10, 10)]),
+    "brick_1x2x3": ("1x2x3 Brick", plate_box(2, 1, 72), [(-10, 72, 0, "y"), (10, 72, 0, "y")]),
     "brick_1x2x5_side_studs": ("1x2x1 2/3 Brick with 4 Side Studs", plate_box(2, 1, 40),
                                [(-10, 40, 0, "y"), (10, 40, 0, "y")] + [(x, y, 10, "z") for x in (-10, 10) for y in (10, 30)]),
     "slope_45_2x2": ("2x2 Slope 45", slope_boxes(20, 20, 20), [(-10, 24, -10, "y"), (10, 24, -10, "y")]),
@@ -123,18 +285,35 @@ SPECIAL = {
 def special_model(m):
     """An item model from SPECIAL: its boxes and studs, scaled to fit the 16 px frame."""
     _, boxes, studs = SPECIAL[m["key"]]
-    lo = [min(b[i] for b in boxes if len(b) == 6) for i in range(3)]
-    hi = [max(b[i + 3] for b in boxes if len(b) == 6) for i in range(3)]
+    if isinstance(studs, str) and studs.startswith("grid:"):
+        w, d = map(int, studs.split(":")[1:])
+        outline = None
+        studs = grid_studs(w, d, SHAPE_OUTLINES[m["key"]], 8)
+    elif isinstance(studs, str) and studs.startswith("round:"):
+        rr, hh = map(float, studs.split(":")[1:])
+        n = round(rr / 10)
+        studs = [(-rr + 10 + i * 20, hh, -rr + 10 + j * 20, "y") for i in range(n) for j in range(n)
+                 if math.hypot(-rr + 10 + i * 20, -rr + 10 + j * 20) <= rr - 6]
+    plain = [b for b in boxes if b[0] != "oct" and len(b) == 6]
+    plain += [(-b[3], b[1], -b[3], b[3], b[2], b[3]) for b in boxes if b[0] == "oct"]
+    lo = [min(b[i] for b in plain) for i in range(3)]
+    hi = [max(b[i + 3] for b in plain) for i in range(3)]
     size = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1] + 4)
     k = 14.0 / size                                  # LDU to px
     off = [8 - (lo[0] + hi[0]) / 2 * k, (16 - (hi[1] - lo[1] + 4) * k) / 2 - lo[1] * k, 8 - (lo[2] + hi[2]) / 2 * k]
     face = {"texture": "#plastic", "tintindex": 0}
     els = []
     for b in boxes:
+        if b[0] == "oct":
+            els += octagon(off[0], off[2], b[3] * k, b[1] * k + off[1], b[2] * k + off[1], ("north", "south", "east", "west", "up", "down"), face)
+            continue
         el = {"from": [r(b[0] * k + off[0]), r(b[1] * k + off[1]), r(b[2] * k + off[2])],
               "to": [r(b[3] * k + off[0]), r(b[4] * k + off[1]), r(b[5] * k + off[2])],
               "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}
-        if len(b) > 6:
+        if len(b) > 6 and b[6][0] == "y":
+            _, ang, (oxx, oy, oz) = b[6]
+            el["rotation"] = {"origin": [r(oxx * k + off[0]), r(oy * k + off[1]), r(oz * k + off[2])], "axis": "y", "angle": ang}
+        elif len(b) > 6:
             ang, (oxx, oy, oz) = b[6]
             # Tilted about x (the sign checked in game, after facing_viewer mirrors it: the slab's front falls).
             el["rotation"] = {"origin": [r(oxx * k + off[0]), r(oy * k + off[1]), r(oz * k + off[2])], "axis": "x", "angle": ang}
@@ -191,6 +370,23 @@ def facing_viewer(model):
             if rot["axis"] in ("x", "y"):
                 rot["angle"] = -rot["angle"]
     return model
+
+
+SHAPE_OUTLINES = {
+    "wedge_3x2_right": ld_outline([-20, 30, 0, -30, 20, -30, 20, 30]),
+    "wedge_3x2_left": ld_outline([20, 30, -20, 30, -20, -30, 0, -30]),
+    "wedge_4x2_right": ld_outline([20, 40, 20, -40, 0, -40, -20, 40]),
+    "wedge_4x2_left": ld_outline([-20, 40, -20, -40, 0, -40, 20, 40]),
+    "wedge_2x4": ld_outline([38.5, 20, -38.5, 20, -38.5, 17, -20, -20, 20, -20, 38.5, 17]),
+    "wedge_2x2_right": ld_outline([0, -20, 20, -20, 20, 20, -18.5, 20, -18.5, 17]),
+    "wedge_2x2_left": ld_outline([0, -20, -20, -20, -20, 20, 18.5, 20, 18.5, 17]),
+    "plate_2x2_cut_corner": ld_outline([-20, -20, 0, -20, 20, 0, 20, 20, -20, 20]),
+    "plate_3x3_cut_corner": ld_outline([-30, -30, -10, -30, 30, 10, 30, 30, -30, 30]),
+    "plate_3x6_cut_corners": ld_outline([-60, 10, -20, -30, 20, -30, 60, 10, 60, 30, -60, 30]),
+    "plate_round_corner_3x3": ld_outline([-10, -10, 50, -10, 50, 10] + arc_pts(10, 10, 40, 0, 90, 10) + [10, 50, -10, 50], 20, 20),
+    "plate_round_corner_4x4": ld_outline([-40, 40] + arc_pts(-40, 40, 80, -90, 0, 14)),
+    "plate_round_half_4x8": ld_outline(arc_pts(0, 40, 80, 0, -180, 18)),
+}
 
 
 def mould_name(m):
