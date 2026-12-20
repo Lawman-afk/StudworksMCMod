@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Obb {
     /** The middle, the box's own axes (unit, in the world), and its half sizes along them, all in blocks. */
     private final double cx, cy, cz;
-    private final double[][] axis = new double[3][3];
+    private double[][] axis = new double[3][3];
     private final double[] half = new double[3];
 
     private Obb(double cx, double cy, double cz) {
@@ -23,26 +23,43 @@ public final class Obb {
         this.cz = cz;
     }
 
-    /** A placed piece's body (studs left out). */
-    public static Obb of(BrickWorld.Placed placed) {
+    /** A placed piece's body (studs left out): one turned box for each of its mould's boxes. */
+    public static java.util.List<Obb> of(BrickWorld.Placed placed) {
         Piece p = placed.piece();
-        Mould m = p.shape();
         double s = 1.0 / p.lduPerBlock();
-        Vector3f c = p.toCell(0, m.height() / 2f, -m.frontInset() / 2f, new Vector3f());
-        Obb o = new Obb(placed.cell().getX() + c.x * s, placed.cell().getY() + c.y * s, placed.cell().getZ() + c.z * s);
         Quaternionfc q = p.rotation();
+        double[][] axes = new double[3][3];
         Vector3f v = new Vector3f();
         for (int a = 0; a < 3; a++) {
             v.set(a == 0 ? 1 : 0, a == 1 ? 1 : 0, a == 2 ? 1 : 0);
             q.transform(v);
-            o.axis[a][0] = v.x;
-            o.axis[a][1] = v.y;
-            o.axis[a][2] = v.z;
+            axes[a][0] = v.x;
+            axes[a][1] = v.y;
+            axes[a][2] = v.z;
         }
-        o.half[0] = m.width() * Mould.STUD / 2.0 * s;
-        o.half[1] = m.height() / 2.0 * s;
-        o.half[2] = (m.depth() * Mould.STUD - m.frontInset()) / 2.0 * s;
-        return o;
+        java.util.List<Obb> out = new java.util.ArrayList<>();
+        for (float[] b : p.shape().boxes()) {
+            Vector3f c = p.toCell((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, new Vector3f());
+            Obb o = new Obb(placed.cell().getX() + c.x * s, placed.cell().getY() + c.y * s, placed.cell().getZ() + c.z * s);
+            for (int a = 0; a < 3; a++) {
+                o.axis[a] = axes[a].clone();
+                o.half[a] = (b[a + 3] - b[a]) / 2.0 * s;
+            }
+            out.add(o);
+        }
+        return out;
+    }
+
+    /** Whether any of one list's boxes overlaps any of the other's by more than {@code play}. */
+    public static boolean any(java.util.List<Obb> a, java.util.List<Obb> b, double play) {
+        for (Obb x : a) {
+            for (Obb y : b) {
+                if (x.intersects(y, play)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Whether the two bodies overlap by more than {@code play} blocks (each is shrunk by it on every side). */

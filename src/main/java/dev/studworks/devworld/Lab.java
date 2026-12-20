@@ -396,6 +396,70 @@ public final class Lab {
         }
     }
 
+    /** Slopes and brackets (x 28..36, z -8..-4): their shapes, their studs, and slopes from a building file. */
+    private static void slopes(ServerLevel level, double gy) {
+        double ox = 28 * L, oz = -8 * L;
+        sign(level, 27, ground, -9, "Slopes and", "brackets", "", "");
+        // A row of every slope and bracket, the brackets' down flaps over the edge of a stack of plates.
+        double x = ox + 20;
+        for (String part : List.of("3039", "3040b", "3298", "3660", "3665", "54200")) {
+            var m = Moulds.get(Moulds.byPart(part));
+            put(level, part, (int) (x / 3) % 40, x + m.width() * 10.0, gy, oz + 40, 0);
+            x += m.width() * 20.0 + 20;
+        }
+        for (int k = 0; k < 5; k++) {
+            put(level, "3001", 5, ox + 60, gy + k * 24, oz + 150, 1);           // a pillar for the brackets, 5 bricks high
+        }
+        double top = gy + 5 * 24;
+        put(level, "99780", 2, ox + 40, top, oz + 140, 0);                       // up, its flap over the pillar's front edge
+        boolean down = put(level, "99781", 4, ox + 80, top, oz + 140, 0) || true;
+        // A 1x2 plate on the up bracket's flap studs: it lies on its back, facing front.
+        BrickWorld.Placed up = placedAt(level, ox + 40, top, oz + 140);
+        Connect.Spot onFlap = null;
+        if (up != null) {
+            for (Connect.Spot sp : Connect.onto(level, up, Direction.SOUTH, Moulds.get(Moulds.byPart("3023")), 0, new Vector3d(ox + 40, top + 10, oz + 154))) {
+                if (putSpot(level, "3023", 14, sp)) {
+                    onFlap = sp;
+                    break;
+                }
+            }
+        }
+        org.joml.Vector3f upDir = onFlap == null ? new org.joml.Vector3f() : onFlap.turn().transform(new org.joml.Vector3f(0, 1, 0));
+        check(onFlap != null && upDir.z > 0.999f && Math.abs(onFlap.z() - (oz + 154)) < 0.01,
+                "a 1x2 plate goes on an up bracket's flap studs, facing front (" + onFlap + ")");
+        // A slope's studs take a plate; nothing goes on its sloped face; and a 2x2 inverted slope can't sit on a 2x2
+        // brick (its front studs would hit the sloped underside) but can on a 1x2 brick under its back row.
+        BrickWorld.Placed slope = placedAt(level, ox + 40, gy, oz + 40);
+        boolean onStuds = false;
+        if (slope != null) {
+            for (Connect.Spot sp : Connect.onto(level, slope, Direction.UP, Moulds.get(Moulds.byPart("3023")), 0, new Vector3d(ox + 40, gy + 24, oz + 30))) {
+                if (putSpot(level, "3023", 1, sp)) {
+                    onStuds = Math.abs(sp.y() - (gy + 24)) < 0.01;
+                    break;
+                }
+            }
+        }
+        check(onStuds, "a 1x2 plate goes on a 2x2 slope's back studs");
+        put(level, "3003", 0, ox + 420, gy, oz + 40, 0);
+        check(!put(level, "3660", 2, ox + 420, gy + 24, oz + 40, 0), "a 2x2 inverted slope can't sit on a 2x2 brick");
+        put(level, "3004", 0, ox + 420, gy, oz + 110, 0);
+        check(put(level, "3660", 2, ox + 420, gy + 24, oz + 120, 0), "a 2x2 inverted slope sits on a 1x2 brick under its back row");
+        // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
+        // slope's origin at its stud row, 10 behind its middle).
+        try {
+            var set = dev.studworks.instructions.LDrawReader.parse("slope_test.ldr", String.join("\n",
+                    "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat", "1 14 0 -24 10 1 0 0 0 1 0 0 0 1 3039.dat"));
+            var parts = set.steps().getFirst();
+            var brickP = parts.get(0);
+            var slopeP = parts.get(1);
+            check(slopeP.mould() == Moulds.byPart("3039") && Math.abs(slopeP.x() - brickP.x()) < 0.01 && Math.abs(slopeP.z() - brickP.z()) < 0.01
+                            && Math.abs(slopeP.y() - brickP.y() - 24) < 0.01,
+                    "a building file's 2x2 slope sits centred on the 2x4 brick under it (" + slopeP + ")");
+        } catch (Exception e) {
+            check(false, "the slope test file read: " + e);
+        }
+    }
+
     /** The piece whose underside's middle is at (x, y, z) LDU, or null. */
     private static BrickWorld.Placed placedAt(ServerLevel level, double x, double y, double z) {
         for (BrickWorld.Placed p : BrickWorld.piecesIn(level, BlockPos.containing(x / L, (y + 1) / L, z / L))) {
@@ -534,6 +598,7 @@ public final class Lab {
         check(field == 5000, "the field holds 5,000 pieces (" + field + ")");
 
         offGrid(level, gy);
+        slopes(level, gy);
 
         sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns, V anchor");
         // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
@@ -599,6 +664,8 @@ public final class Lab {
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
+                new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "3660", "54200", "99781", "99780", "44728"))),
+                new View("brackets", new Vec3(31.6, ground + 2.6, -4.3), 140f, 22f, mc -> hotbar(mc, List.of())),
                 new View("headlight", new Vec3(20.25, ground + 1.65, -4.35), 160f, 55f, mc -> {}),
                 new View("offgrid_aim", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
                     holdPiece(mc, Moulds.byPart("3710"), 22);
@@ -675,7 +742,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("3039", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("4286", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,
@@ -815,6 +882,18 @@ public final class Lab {
                 p.getInventory().setItem(p.getInventory().getSelectedSlot(), PieceItem.stack(mould, colour, 16));
             });
         }
+    }
+
+    /** Fills hotbar slots 2.. with these parts (to see their icons), emptying the rest of them. */
+    private static void hotbar(Minecraft mc, List<String> parts) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            for (int i = 2; i < 9; i++) {
+                p.getInventory().setItem(i, i - 2 < parts.size() ? PieceItem.stack(Moulds.byPart(parts.get(i - 2)), 2, 1)
+                        : net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        });
     }
 
     /** Puts a piece (or nothing) in the player's main hand. */

@@ -93,25 +93,28 @@ public record Piece(int mould, int colour, float x, float y, float z, float qx, 
      * when turned to an angle, thin slices that follow its outline (for walking, aiming at cells and stud covers).
      */
     public java.util.List<AABB> bodyBoxes() {
-        if (square()) {
-            return java.util.List.of(bodyBox());
-        }
         Mould m = shape();
-        float w = m.width() * Mould.STUD, d = m.depth() * Mould.STUD, h = m.height();
-        int nx = Math.max(1, Math.round(w / 5f)), nz = Math.max(1, Math.round(d / 5f));
-        while (nx * nz > 256) {                                 // (a big plate at an angle: coarser slices)
-            nx = Math.max(1, nx / 2);
-            nz = Math.max(1, nz / 2);
-        }
-        java.util.List<AABB> out = new java.util.ArrayList<>(nx * nz);
-        for (int i = 0; i < nx; i++) {
-            for (int j = 0; j < nz; j++) {
-                float dd = d - m.frontInset();
-                float x0 = -w / 2 + w * i / nx, x1 = -w / 2 + w * (i + 1) / nx, z0 = -d / 2 + dd * j / nz, z1 = -d / 2 + dd * (j + 1) / nz;
-                if (m.round() && !insideCircle(x0, x1, z0, z1, w / 2)) {
-                    continue;
+        boolean sq = square();
+        java.util.List<AABB> out = new java.util.ArrayList<>();
+        for (float[] b : m.boxes()) {
+            if (sq) {
+                out.add(box(b[0], b[1], b[2], b[3], b[4], b[5]));
+                continue;
+            }
+            float w = b[3] - b[0], d = b[5] - b[2];
+            int nx = Math.max(1, Math.round(w / 5f)), nz = Math.max(1, Math.round(d / 5f));
+            while (nx * nz > 256) {                             // (a big plate at an angle: coarser slices)
+                nx = Math.max(1, nx / 2);
+                nz = Math.max(1, nz / 2);
+            }
+            for (int i = 0; i < nx; i++) {
+                for (int j = 0; j < nz; j++) {
+                    float x0 = b[0] + w * i / nx, x1 = b[0] + w * (i + 1) / nx, z0 = b[2] + d * j / nz, z1 = b[2] + d * (j + 1) / nz;
+                    if (m.round() && !insideCircle(x0, x1, z0, z1, w / 2)) {
+                        continue;
+                    }
+                    out.add(box(x0, b[1], z0, x1, b[4], z1));
                 }
-                out.add(box(x0, 0, z0, x1, h, z1));
             }
         }
         return out;
@@ -152,16 +155,20 @@ public record Piece(int mould, int colour, float x, float y, float z, float qx, 
      * turns; around a turned piece it is the box around its corners.
      */
     public AABB bodyBox() {
-        Mould m = shape();
-        float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
-        return box(-hw, 0, -hd, hw, m.height(), hd - m.frontInset());
+        float[] lo = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, hi = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (float[] b : shape().boxes()) {
+            for (int k = 0; k < 3; k++) {
+                lo[k] = Math.min(lo[k], b[k]);
+                hi[k] = Math.max(hi[k], b[k + 3]);
+            }
+        }
+        return box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     /** As {@link #bodyBox()}, studs included. */
     public AABB fullBox() {
-        Mould m = shape();
-        float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f;
-        return box(-hw, 0, -hd, hw, m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0), hd);   // (the side studs' tips reach hd)
+        float[] b = shape().bounds();
+        return box(b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
     private AABB box(float x0, float y0, float z0, float x1, float y1, float z1) {

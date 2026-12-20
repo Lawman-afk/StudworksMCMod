@@ -49,9 +49,15 @@ public final class PieceMesher {
             }
         }
         for (Piece p : pieces) {
-            piece(p, bodies, 0, sink, true);
+            piece(p, bodies, 0, sink, SEAMS);
         }
     }
+
+    /**
+     * Seams where pieces meet: off. Tried three ways on 2026-12-20 (a darker shade, a thin black line, rounded-edge
+     * shading); the user: "Nevermind just scratch that idea for now and move on". The code stays for a later try.
+     */
+    public static final boolean SEAMS = false;
 
     /**
      * Seams the way brick renders and games make them (researched 2026-12-20, after a darker shade and then a black line
@@ -95,15 +101,17 @@ public final class PieceMesher {
         // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
         if (m.round()) {
             c.round(0, inset, h - inset, 0, hw - inset);
-        } else if (m.body() == Mould.Body.HEADLIGHT) {
-            // The front set back above a lip at the bottom (the side stud stands on the set-back face).
-            float f = hd - Mould.HEADLIGHT_INSET;
-            c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, f - inset);
-            c.box(-hw + inset, inset, f - inset, hw - inset, Mould.HEADLIGHT_LIP - inset, hd - inset);
         } else {
-            c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
+            for (Mould.Solid so : m.solids()) {
+                if (so.isBox()) {
+                    float[] e = so.extent();
+                    c.box(so.x0() + inset, e[1] + inset, e[0] + inset, so.x1() - inset, e[3] - inset, e[2] - inset);
+                } else {
+                    c.prism(so, inset);
+                }
+            }
         }
-        float r = Mould.STUD_DIAMETER / 2f - inset, top = h + Mould.STUD_HEIGHT - inset;
+        float r = Mould.STUD_DIAMETER / 2f - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
         for (Mould.Stud st : m.allStuds()) {
@@ -113,7 +121,7 @@ public final class PieceMesher {
                 continue;
             }
             if (st.onTop()) {
-                c.stud(st.x(), h - inset, top, st.z(), r);
+                c.stud(st.x(), st.y() - inset, st.y() + Mould.STUD_HEIGHT - inset, st.z(), r);
             } else {
                 c.sideStud(st, r, inset);
             }
@@ -414,6 +422,49 @@ public final class PieceMesher {
             colourNow = col;
             quad(c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2], c[2][0], c[2][1], c[2][2], c[3][0], c[3][1], c[3][2], nrm[0], nrm[1], nrm[2]);
             colourNow = keep;
+        }
+
+        /**
+         * A solid that isn't a box (a slope's wedge): its two ends (the outline, as a fan) and a quad along each edge of
+         * the outline, each facing out from the outline's middle; drawn {@code inset} in for a ghost.
+         */
+        void prism(Mould.Solid so, float inset) {
+            float[] pr = so.profile();
+            int n = pr.length / 2;
+            float cz = 0, cy = 0;
+            for (int i = 0; i < n; i++) {
+                cz += pr[2 * i] / n;
+                cy += pr[2 * i + 1] / n;
+            }
+            float[] zs = new float[n], ys = new float[n];
+            for (int i = 0; i < n; i++) {
+                float dz = pr[2 * i] - cz, dy = pr[2 * i + 1] - cy, len = (float) Math.sqrt(dz * dz + dy * dy);
+                float k = len < 1e-4f ? 0 : inset / len;
+                zs[i] = pr[2 * i] - dz * k;
+                ys[i] = pr[2 * i + 1] - dy * k;
+            }
+            float x0 = so.x0() + inset, x1 = so.x1() - inset;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                float ez = zs[j] - zs[i], ey = ys[j] - ys[i];
+                float nz = ey, ny = -ez;                         // perpendicular to the edge, then out from the middle
+                float mz = (zs[i] + zs[j]) / 2 - cz, my = (ys[i] + ys[j]) / 2 - cy;
+                if (nz * mz + ny * my < 0) {
+                    nz = -nz;
+                    ny = -ny;
+                }
+                float nl = (float) Math.sqrt(nz * nz + ny * ny);
+                if (nl < 1e-6f) {
+                    continue;
+                }
+                quad(x0, ys[i], zs[i], x1, ys[i], zs[i], x1, ys[j], zs[j], x0, ys[j], zs[j], 0, ny / nl, nz / nl);
+            }
+            for (int i = 1; i + 1 < n; i++) {
+                for (float x : new float[] {x0, x1}) {
+                    float nx = x == x0 ? -1 : 1;
+                    quad(x, ys[0], zs[0], x, ys[i], zs[i], x, ys[i + 1], zs[i + 1], x, ys[i + 1], zs[i + 1], nx, 0, 0);
+                }
+            }
         }
 
         /** A round stud standing on y0, up to y1, centred at (x, z). */

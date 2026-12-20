@@ -27,7 +27,74 @@ def moulds():
                  side=int(m[8] or 0)) for m in MOULD.findall(text)]
 
 
+# Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
+# piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
+# or "z" (facing the front). Slopes are drawn as steps in the icon.
+def slope_boxes(hw, hd, run):
+    back = hd - run
+    boxes = [(-hw, 0, -hd, hw, 24, back)]
+    steps = 4
+    for k in range(steps):
+        z0 = back + run * k / steps
+        z1 = back + run * (k + 1) / steps
+        top = 24 - (24 - 4) * (k + 0.5) / steps
+        boxes.append((-hw, 0, z0, hw, top, z1))
+    return boxes
+
+
+SPECIAL = {
+    "slope_45_2x2": ("2x2 Slope 45", slope_boxes(20, 20, 20), [(-10, 24, -10, "y"), (10, 24, -10, "y")]),
+    "slope_45_2x1": ("2x1 Slope 45", slope_boxes(10, 20, 20), [(0, 24, -10, "y")]),
+    "slope_33_3x2": ("3x2 Slope 33", slope_boxes(20, 30, 40), [(-10, 24, -20, "y"), (10, 24, -20, "y")]),
+    "slope_inv_45_2x2": ("2x2 Inverted Slope 45", [(-20, 0, -20, 20, 24, 0), (-20, 5, 0, 20, 24, 10), (-20, 15, 10, 20, 24, 20)],
+                         [(x, 24, z, "y") for x in (-10, 10) for z in (-10, 10)]),
+    "slope_inv_45_2x1": ("2x1 Inverted Slope 45", [(-10, 0, -20, 10, 24, 0), (-10, 5, 0, 10, 24, 10), (-10, 15, 10, 10, 24, 20)],
+                         [(0, 24, z, "y") for z in (-10, 10)]),
+    "cheese_slope": ("1x1 Cheese Slope", [(-10, 0, -10, 10, 14, -3), (-10, 0, -3, 10, 9, 4), (-10, 0, 4, 10, 5, 10)], []),
+    "bracket_1x2_1x2_down": ("1x2 - 1x2 Bracket (Down)", [(-20, 0, -10, 20, 8, 10), (-20, -32, 10, 20, 8, 14)],
+                             [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, -2, 14, "z"), (10, -2, 14, "z")]),
+    "bracket_1x2_1x2_up": ("1x2 - 1x2 Bracket (Up)", [(-20, 0, -10, 20, 8, 10), (-20, 0, 10, 20, 20, 14)],
+                           [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, 10, 14, "z"), (10, 10, 14, "z")]),
+    "bracket_1x2_2x2_down": ("1x2 - 2x2 Bracket (Down)", [(-20, 0, -10, 20, 8, 10), (-20, -32, 10, 20, 8, 14)],
+                             [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, -2, 14, "z"), (10, -2, 14, "z"), (-10, -22, 14, "z"), (10, -22, 14, "z")]),
+}
+
+
+def special_model(m):
+    """An item model from SPECIAL: its boxes and studs, scaled to fit the 16 px frame."""
+    _, boxes, studs = SPECIAL[m["key"]]
+    lo = [min(b[i] for b in boxes) for i in range(3)]
+    hi = [max(b[i + 3] for b in boxes) for i in range(3)]
+    size = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1] + 4)
+    k = 14.0 / size                                  # LDU to px
+    off = [8 - (lo[0] + hi[0]) / 2 * k, (16 - (hi[1] - lo[1] + 4) * k) / 2 - lo[1] * k, 8 - (lo[2] + hi[2]) / 2 * k]
+    face = {"texture": "#plastic", "tintindex": 0}
+    els = []
+    for b in boxes:
+        els.append({"from": [r(b[0] * k + off[0]), r(b[1] * k + off[1]), r(b[2] * k + off[2])],
+                    "to": [r(b[3] * k + off[0]), r(b[4] * k + off[1]), r(b[5] * k + off[2])],
+                    "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}})
+    for (x, y, z, axis) in studs:
+        cx, cy, cz = x * k + off[0], y * k + off[1], z * k + off[2]
+        rad, h = 6 * k, 4 * k
+        if axis == "y":
+            els += octagon(cx, cz, rad, cy, cy + h, ("north", "south", "east", "west", "up"), face)
+        else:
+            sd = rad * 2 * math.tan(math.pi / 8)
+            for turned in (False, True):
+                for a, bb in ((rad, sd / 2), (sd / 2, rad)):
+                    e = {"from": [r(cx - a), r(cy - bb), r(cz)], "to": [r(cx + a), r(cy + bb), r(cz + h)],
+                         "faces": {f: dict(face) for f in ("east", "west", "up", "down", "south")}}
+                    if turned:
+                        e["rotation"] = {"origin": [r(cx), r(cy), r(cz)], "axis": "z", "angle": 45}
+                    els.append(e)
+    return {"parent": "minecraft:block/block", "textures": {"plastic": "studworks:block/plastic", "particle": "studworks:block/plastic"},
+            "elements": els}
+
+
 def mould_name(m):
+    if m["key"] in SPECIAL:
+        return SPECIAL[m["key"]][0]
     """The mould's English name: "2x4 Plate", "1x2 Jumper Plate", "1x1 Round Brick"."""
     if m["key"] == "headlight_brick":
         return "1x1 Headlight Brick"
@@ -66,6 +133,8 @@ def octagon(cx, cz, rad, y0, y1, sides, face):
 
 
 def item_model(m):
+    if m["key"] in SPECIAL:
+        return special_model(m)
     """The piece as JSON elements: the body, and each stud as an octagon (two boxes, one turned 45 degrees)."""
     w, d = m["w"], m["d"]
     pitch = min(16.0 / max(w, d), 6.0)              # one stud's pitch in model pixels

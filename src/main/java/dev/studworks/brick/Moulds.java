@@ -65,7 +65,17 @@ public final class Moulds {
             new Mould("87087", "brick_1x1_side_stud", Kind.BRICK, 1, 1, 3, Top.GRID, Body.BOX, 1),
             new Mould("4070", "headlight_brick", Kind.BRICK, 1, 1, 3, Top.GRID, Body.HEADLIGHT, 1),
             new Mould("11211", "brick_1x2_side_studs", Kind.BRICK, 2, 1, 3, Top.GRID, Body.BOX, 2),
-            new Mould("30414", "brick_1x4_side_studs", Kind.BRICK, 4, 1, 3, Top.GRID, Body.BOX, 4));
+            new Mould("30414", "brick_1x4_side_studs", Kind.BRICK, 4, 1, 3, Top.GRID, Body.BOX, 4),
+            // Slopes and brackets (their shapes: MouldShapes)
+            new Mould("3039", "slope_45_2x2", Kind.BRICK, 2, 2, 3),
+            new Mould("3040b", "slope_45_2x1", Kind.BRICK, 1, 2, 3, "3040a", "3040"),
+            new Mould("3298", "slope_33_3x2", Kind.BRICK, 2, 3, 3),
+            new Mould("3660", "slope_inv_45_2x2", Kind.BRICK, 2, 2, 3, "3660a"),
+            new Mould("3665", "slope_inv_45_2x1", Kind.BRICK, 1, 2, 3, "3665a"),
+            new Mould("54200", "cheese_slope", Kind.TILE, 1, 1, 2, "50746"),
+            new Mould("99781", "bracket_1x2_1x2_down", Kind.PLATE, 2, 1, 1),
+            new Mould("99780", "bracket_1x2_1x2_up", Kind.PLATE, 2, 1, 1),
+            new Mould("44728", "bracket_1x2_2x2_down", Kind.PLATE, 2, 1, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

@@ -153,9 +153,9 @@ public final class LDrawReader {
         }
         int colour = colour(ldrawColour);
         // A part the mod lacks: taken as brick-high (slopes and most others are), so its stand-in stands on what's below.
-        float h = mould >= 0 ? Moulds.get(mould).height() : 3 * Mould.PLATE;
-        // The underside's middle: the part's origin plus h down its own (LDraw) y.
-        org.joml.Vector3f down = turn.transform(new org.joml.Vector3f(0, h, 0));
+        // The underside's middle: where the mould says it lies in the part's own frame (most parts: h down its y).
+        float[] o = mould >= 0 ? Moulds.get(mould).ldrawOrigin() : new float[] {0, 3 * Mould.PLATE, 0};
+        org.joml.Vector3f down = turn.transform(new org.joml.Vector3f(o[0], o[1], o[2]));
         double bx = where.x + down.x, by = where.y + down.y, bz = where.z + down.z;
         // Into the mod's frame: F = diag(1, -1, -1).
         Matrix3f f = new Matrix3f().scaling(1, -1, -1);

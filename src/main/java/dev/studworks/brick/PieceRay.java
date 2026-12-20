@@ -42,9 +42,15 @@ public final class PieceRay {
         double bestDist = Double.MAX_VALUE;
         List<BrickWorld.Placed> pieces = BrickWorld.piecesIn(level, pos);
         for (BrickWorld.Placed placed : pieces) {
-            if (!placed.piece().square()) {
-                // Turned to an angle: the ray against its true body.
-                Obb.Hit hit = Obb.of(placed).clip(from, to);
+            if (!placed.piece().square() || placed.piece().shape().boxes().size() > 1) {
+                // Turned to an angle, or more than one box: the ray against its true body, box by box.
+                Obb.Hit hit = null;
+                for (Obb o : Obb.of(placed)) {
+                    Obb.Hit h = o.clip(from, to);
+                    if (h != null && (hit == null || h.point().distanceToSqr(from) < hit.point().distanceToSqr(from))) {
+                        hit = h;
+                    }
+                }
                 if (hit != null) {
                     double d = hit.point().distanceToSqr(from);
                     if (d < bestDist) {

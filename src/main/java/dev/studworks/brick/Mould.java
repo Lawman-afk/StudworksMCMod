@@ -67,6 +67,103 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return body == Body.HEADLIGHT ? HEADLIGHT_INSET : 0;
     }
 
+    /**
+     * One solid of a piece's body: a prism along x from {@code x0} to {@code x1} whose outline across it is the convex
+     * polygon {@code profile} ((z, y) pairs, LDU). A box is a prism with a rectangle outline; a slope's is a wedge.
+     */
+    public record Solid(float x0, float x1, float[] profile) {
+        public static Solid box(float x0, float y0, float z0, float x1, float y1, float z1) {
+            return new Solid(x0, x1, new float[] {z0, y0, z1, y0, z1, y1, z0, y1});
+        }
+
+        /** Whether its outline is a rectangle square to the axes. */
+        public boolean isBox() {
+            if (profile.length != 8) {
+                return false;
+            }
+            for (int i = 0; i < 4; i++) {
+                float z0 = profile[2 * i], y0 = profile[2 * i + 1], z1 = profile[(2 * i + 2) % 8], y1 = profile[(2 * i + 3) % 8];
+                if (z0 != z1 && y0 != y1) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** {minZ, minY, maxZ, maxY} of the outline. */
+        public float[] extent() {
+            float[] e = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (int i = 0; i < profile.length; i += 2) {
+                e[0] = Math.min(e[0], profile[i]);
+                e[1] = Math.min(e[1], profile[i + 1]);
+                e[2] = Math.max(e[2], profile[i]);
+                e[3] = Math.max(e[3], profile[i + 1]);
+            }
+            return e;
+        }
+
+        /** The outline's height range over z in [za, zb]: the outline cut to that band, its lowest and highest points. */
+        float[] yRange(float za, float zb) {
+            List<float[]> pts = new ArrayList<>();
+            for (int i = 0; i < profile.length; i += 2) {
+                pts.add(new float[] {profile[i], profile[i + 1]});
+            }
+            pts = clip(pts, za, true);
+            pts = clip(pts, zb, false);
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            for (float[] p : pts) {
+                lo = Math.min(lo, p[1]);
+                hi = Math.max(hi, p[1]);
+            }
+            return new float[] {lo, hi};
+        }
+
+        /** The polygon's part with z at least ({@code keepAbove}) or at most {@code z} (Sutherland-Hodgman). */
+        private static List<float[]> clip(List<float[]> in, float z, boolean keepAbove) {
+            List<float[]> out = new ArrayList<>();
+            for (int i = 0; i < in.size(); i++) {
+                float[] a = in.get(i), b = in.get((i + 1) % in.size());
+                boolean ina = keepAbove ? a[0] >= z - 1e-5f : a[0] <= z + 1e-5f, inb = keepAbove ? b[0] >= z - 1e-5f : b[0] <= z + 1e-5f;
+                if (ina) {
+                    out.add(a);
+                }
+                if (ina != inb) {
+                    float t = (z - a[0]) / (b[0] - a[0]);
+                    out.add(new float[] {z, a[1] + (b[1] - a[1]) * t});
+                }
+            }
+            return out;
+        }
+    }
+
+    /** The body's solids, in the piece's frame (cached). */
+    public List<Solid> solids() {
+        return Points.of(this).solids;
+    }
+
+    /**
+     * The body as boxes {x0, y0, z0, x1, y1, z1} (LDU, the piece's frame): each box solid as it is, each wedge as a few
+     * steps around it (for walking, aiming and overlap; cached).
+     */
+    public List<float[]> boxes() {
+        return Points.of(this).boxes;
+    }
+
+    /** The box round the body and its studs {x0, y0, z0, x1, y1, z1} (LDU, the piece's frame; cached). */
+    public float[] bounds() {
+        return Points.of(this).bounds;
+    }
+
+    /**
+     * Where the piece's origin (the middle of its footprint's underside) lies in the part's own LDraw frame (y down):
+     * most parts have theirs at the top's middle, so (0, height, 0); slopes at their stud row, the cheese slope at its
+     * underside (from the LDraw files, 2026-12-20).
+     */
+    public float[] ldrawOrigin() {
+        MouldShapes.Shape sh = MouldShapes.of(key);
+        return sh != null && sh.ldrawOrigin() != null ? sh.ldrawOrigin() : new float[] {0, height(), 0};
+    }
+
     /** Height of the body in LDU (studs not counted). */
     public int height() {
         return plates * PLATE;
@@ -91,7 +188,7 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
     }
 
     /** The connector points of each mould, worked out once. */
-    private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all) {
+    private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -111,8 +208,11 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                 case CENTRE -> List.of(new float[] {0, 0});
                 case NONE -> List.of();
             };
+            MouldShapes.Shape sh = MouldShapes.of(m.key);
             List<float[]> holes = new ArrayList<>(grid);
-            if (m.width >= 2 && m.depth >= 2) {
+            if (sh != null && sh.holes() != null) {
+                holes = new ArrayList<>(sh.holes());
+            } else if (m.width >= 2 && m.depth >= 2) {
                 for (int i = 1; i < m.width; i++) {
                     for (int j = 1; j < m.depth; j++) {
                         holes.add(new float[] {-hw + i * STUD, -hd + j * STUD});
@@ -120,13 +220,67 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                 }
             }
             List<Stud> all = new ArrayList<>();
-            for (float[] st : studs) {
-                all.add(new Stud(st[0], m.height(), st[1], 0, 1, 0));
+            if (sh != null && sh.studs() != null) {
+                all.addAll(sh.studs());
+                studs = new ArrayList<>();
+                for (Stud st : sh.studs()) {
+                    if (st.onTop()) {
+                        studs.add(new float[] {st.x(), st.z()});
+                    }
+                }
+            } else {
+                for (float[] st : studs) {
+                    all.add(new Stud(st[0], m.height(), st[1], 0, 1, 0));
+                }
+                for (int i = 0; i < m.sideStuds; i++) {
+                    all.add(new Stud(-hw + STUD / 2f + i * STUD, m.height() - SIDE_STUD_DROP, hd - m.frontInset(), 0, 0, 1));
+                }
             }
-            for (int i = 0; i < m.sideStuds; i++) {
-                all.add(new Stud(-hw + STUD / 2f + i * STUD, m.height() - SIDE_STUD_DROP, hd - m.frontInset(), 0, 0, 1));
+            // The body's solids: a shape's own, or the box (a headlight brick's: set back above its lip).
+            List<Solid> solids = new ArrayList<>();
+            if (sh != null && sh.solids() != null) {
+                solids.addAll(sh.solids());
+            } else if (m.body == Body.HEADLIGHT) {
+                solids.add(Solid.box(-hw, 0, -hd, hw, m.height(), hd - HEADLIGHT_INSET));
+                solids.add(Solid.box(-hw, 0, hd - HEADLIGHT_INSET, hw, HEADLIGHT_LIP, hd));
+            } else {
+                solids.add(Solid.box(-hw, 0, -hd, hw, m.height(), hd));
             }
-            return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all));
+            List<float[]> boxes = new ArrayList<>();
+            for (Solid so : solids) {
+                float[] e = so.extent();
+                if (so.isBox()) {
+                    boxes.add(new float[] {so.x0(), e[1], e[0], so.x1(), e[3], e[2]});
+                    continue;
+                }
+                int steps = Math.max(2, Math.round((e[2] - e[0]) / 5f));
+                for (int k = 0; k < steps; k++) {
+                    float za = e[0] + (e[2] - e[0]) * k / steps, zb = e[0] + (e[2] - e[0]) * (k + 1) / steps;
+                    float[] y = so.yRange(za, zb);
+                    if (y[1] > y[0]) {
+                        boxes.add(new float[] {so.x0(), y[0], za, so.x1(), y[1], zb});
+                    }
+                }
+            }
+            float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (float[] bx : boxes) {
+                for (int i = 0; i < 3; i++) {
+                    b[i] = Math.min(b[i], bx[i]);
+                    b[i + 3] = Math.max(b[i + 3], bx[i + 3]);
+                }
+            }
+            for (Stud st : all) {
+                float r = STUD_DIAMETER / 2f;
+                float[] tip = {st.x() + st.nx() * STUD_HEIGHT, st.y() + st.ny() * STUD_HEIGHT, st.z() + st.nz() * STUD_HEIGHT};
+                float[] mid = {st.x(), st.y(), st.z()};
+                for (float[] pt : new float[][] {tip, mid}) {
+                    for (int i = 0; i < 3; i++) {
+                        b[i] = Math.min(b[i], pt[i] - r);
+                        b[i + 3] = Math.max(b[i + 3], pt[i] + r);
+                    }
+                }
+            }
+            return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b);
         }
     }
 }

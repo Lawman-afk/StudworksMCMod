@@ -80,8 +80,8 @@ public final class BrickWorld {
             return "out_of_world";
         }
         AABB tight = box.deflate(PLAY);
-        boolean square = placed.piece().square();
-        Obb body = null;
+        boolean square = placed.piece().square() && placed.piece().shape().boxes().size() == 1;
+        List<Obb> body = null;
         java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : cells(box)) {
             BlockState state = level.getBlockState(pos);
@@ -90,13 +90,13 @@ public final class BrickWorld {
                     if (!seen.add(other.piece()) || !other.box().intersects(tight)) {
                         continue;
                     }
-                    if (square && other.piece().square()) {
-                        return "piece";                         // (square boxes: the boxes are the bodies)
+                    if (square && other.piece().square() && other.piece().shape().boxes().size() == 1) {
+                        return "piece";                         // (one square box each: the boxes are the bodies)
                     }
                     if (body == null) {
                         body = Obb.of(placed);
                     }
-                    if (body.intersects(Obb.of(other), PLAY)) {
+                    if (Obb.any(body, Obb.of(other), PLAY)) {
                         return "piece";
                     }
                 }

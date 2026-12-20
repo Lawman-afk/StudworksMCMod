@@ -258,6 +258,9 @@ public final class Placing {
         if (ph != null && !ph.piece().square()) {
             return null;                                        // (the sides of a turned piece: side studs come later)
         }
+        if (ph != null && ph.face() == Direction.UP && ph.point().y < ph.box().maxY - 1e-4) {
+            return null;                                        // (a slope's face, below its top: nothing sits on it)
+        }
         double yaw = Math.toRadians(angle) + (ph != null ? ph.piece().yaw() : 0);
         boolean across = Math.floorMod(Math.round(Math.toDegrees(yaw) / 90.0), 2) == 1;
         double hx = (across ? m.depth() : m.width()) * Mould.STUD / 2.0, hz = (across ? m.width() : m.depth()) * Mould.STUD / 2.0;
@@ -481,14 +484,13 @@ public final class Placing {
 
     /** The edges of a piece's box (studs included), turned as the piece is, a hair outside it. */
     private static void frame(PoseStack.Pose pose, VertexConsumer buffer, BlockPos cell, Piece piece, int colour) {
-        Mould m = piece.shape();
-        float e = 0.15f, hw = m.width() * Mould.STUD / 2f + e, hd = m.depth() * Mould.STUD / 2f + e;
-        float y1 = m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0) + e;
+        float[] bd = piece.shape().bounds();
+        float e = 0.15f;
         float s = 1f / piece.lduPerBlock();
         float[][] c = new float[8][];
         org.joml.Vector3f v = new org.joml.Vector3f();
         for (int k = 0; k < 8; k++) {
-            piece.toCell((k & 1) == 0 ? -hw : hw, (k & 2) == 0 ? -e : y1, (k & 4) == 0 ? -hd : hd, v).mul(s);
+            piece.toCell((k & 1) == 0 ? bd[0] - e : bd[3] + e, (k & 2) == 0 ? bd[1] - e : bd[4] + e, (k & 4) == 0 ? bd[2] - e : bd[5] + e, v).mul(s);
             c[k] = new float[] {(float) (v.x + cell.getX() - cam.x), (float) (v.y + cell.getY() - cam.y), (float) (v.z + cell.getZ() - cam.z)};
         }
         int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};

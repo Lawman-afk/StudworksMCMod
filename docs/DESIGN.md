@@ -433,6 +433,26 @@ by the port tools. Every feature goes to every version.
 - Cells now take as covers every other cell's piece touching theirs (not only those on their studs), and a change
   redraws the cells of every piece it touches, so seams run across block borders.
 - Cost: a cell's mesh ~5x the quads where pieces meet (Lab mesh timing 38 to 199 us); frame rate unchanged.
+- **Off since 2026-12-20** (`PieceMesher.SEAMS = false`; the code kept): after a darker shade, a black line and rounded-
+  edge shading, the user: "Nevermind just scratch that idea for now and move on".
+
+## As built: slopes and brackets (2026-12-20, 26.3)
+- **Bodies of several solids** (`Mould.Solid`: a prism along x with a convex outline across it; a box is one with a
+  rectangle outline). `Mould.boxes()` turns them into boxes (wedges as ~5 LDU steps) for walking, aiming (`PieceRay`
+  box by box), overlap (`Obb.of` gives one turned box each) and cell shapes; `Mould.bounds()` for outlines; the mesher
+  draws wedges as true sloped faces (`PieceMesher.Ctx.prism`).
+- **Shapes** (`brick/MouldShapes`, from the LDraw files read 2026-12-20; the front toward +z): slopes 45 2x2 (3039),
+  45 2x1 (3040b), 33 3x2 (3298): studs in the back row, a 4 LDU lip at the low front; inverted 45 2x2 (3660) and 2x1
+  (3665): studs all over, holes only in the back row; the cheese slope (54200): 1x1, 2 plates, no studs; brackets
+  1x2-1x2 down (99781; its flap 40 LDU down from the plate top) and up (99780; flap 20 up), 1x2-2x2 down (44728).
+  The files' titles: 99781 is "Down", 99780 "Up".
+- **LDraw origins** (`Mould.ldrawOrigin()`): slopes put their origin at the stud row (10 or 20 LDU behind the middle),
+  the cheese slope at its underside; the importer uses each mould's.
+- Nothing is placed on a sloped face (an aim below a piece's top on its up face places nothing). The test car's
+  unknown part is now 4286 (slope 33 3x1), as 3039 is known.
+- Item icons: slopes as steps (`tools/piece_assets.py` SPECIAL).
+- Lab: a slopes corner (x 28..36, z -8..-4), 5 checks (a plate on a bracket's flap, a plate on a slope's studs, the
+  inverted slope on a 2x2 brick refused and on a 1x2 brick under its back row allowed, a file's slope centred on its brick).
 
 ## Decision log
 
@@ -453,6 +473,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Seams where pieces meet, drawn as thin darker strips; sizes unchanged | "is there a way to recreate the seems shown when lego bricks are connected/next to each other? Without changing their size?" |
 | 2026-12-20 | Seams are thin black lines, not a darker shade | "No that doesnt look right, it should be a thin black line" |
 | 2026-12-20 | Seams as rounded edges (light above, shade below, a hairline crease), after research | "That still looks bad. Can you reserach how to make it look good?" |
+| 2026-12-20 | Seams off; slopes and brackets with bodies of several solids, shapes from the LDraw files | "Nevermind just scratch that idea for now and move on" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |
