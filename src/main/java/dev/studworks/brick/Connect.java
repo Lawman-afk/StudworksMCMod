@@ -78,7 +78,7 @@ public final class Connect {
         Vector3d down = q.transform(new Vector3d(0, -1, 0));
         List<Point> out = new ArrayList<>();
         for (float[] h : p.piece().shape().holePoints()) {
-            out.add(new Point(q.transform(new Vector3d(h[0], 0, h[1])).add(o), down));
+            out.add(new Point(q.transform(new Vector3d(h[0], Mould.holeY(h), h[1])).add(o), down));
         }
         return out;
     }
@@ -142,13 +142,13 @@ public final class Connect {
                         continue;
                     }
                     float[] h = holes.get(i);
-                    Vector3d at = new Vector3d(sAt).sub(q.transform(new Vector3d(h[0], 0, h[1])));
+                    Vector3d at = new Vector3d(sAt).sub(q.transform(new Vector3d(h[0], Mould.holeY(h), h[1])));
                     Quaterniond qq = q;
                     if (!quarter(rel)) {
                         double turnBy = click(level, held, sAt, h, q, n);
                         if (turnBy != 0) {
                             qq = new Quaterniond(q).rotateY(turnBy);    // (about the stud it sits on)
-                            at = new Vector3d(sAt).sub(qq.transform(new Vector3d(h[0], 0, h[1])));
+                            at = new Vector3d(sAt).sub(qq.transform(new Vector3d(h[0], Mould.holeY(h), h[1])));
                         }
                     }
                     add(out, seen, at, qq, n, aim, anchor >= 0 ? sAt : null);
@@ -201,15 +201,17 @@ public final class Connect {
         double best = 0, bestDiff = CLICK;
         for (float[] other : held.holePoints()) {
             Vector3d w = q.transform(new Vector3d(other[0] - hole[0], 0, other[1] - hole[1]));
+            double rise = Mould.holeY(other) - Mould.holeY(hole);         // (a hole higher up meets a stud higher up)
             double r = w.length();
             if (r < 1) {
                 continue;
             }
             for (Point s : near) {
-                if (s.n.dot(n) < 0.999 || Math.abs(new Vector3d(s.at).sub(pivot).dot(n)) > LEVEL) {
+                if (s.n.dot(n) < 0.999 || Math.abs(new Vector3d(s.at).sub(pivot).dot(n) - rise) > LEVEL) {
                     continue;
                 }
                 Vector3d u = new Vector3d(s.at).sub(pivot);
+                u.sub(new Vector3d(n).mul(u.dot(n)));
                 if (Math.abs(u.length() - r) > TOL) {
                     continue;
                 }
@@ -348,11 +350,8 @@ public final class Connect {
             return false;
         }
         Vector3d local = new Quaterniond(q).conjugate().transform(new Vector3d(stud.at).sub(origin(p)));
-        if (Math.abs(local.y) > LEVEL) {
-            return false;
-        }
         for (float[] hole : p.piece().shape().holePoints()) {
-            if (Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
+            if (Math.abs(local.y - Mould.holeY(hole)) < LEVEL && Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
                 return true;
             }
         }
@@ -367,18 +366,15 @@ public final class Connect {
             return true;
         }
         Vector3d local = new Quaterniond(q).conjugate().transform(new Vector3d(stud.at).sub(origin(p)));
-        if (Math.abs(local.y) > LEVEL) {
-            return true;
-        }
         Mould m = p.piece().shape();
         double reach = Mould.STUD_DIAMETER / 2.0 - TOL;             // (a stud just touching the edge is clear)
         double hw = m.width() * Mould.STUD / 2.0;
         boolean under = false;
         if (m.round()) {
-            under = Math.hypot(local.x, local.z) < hw + reach;
+            under = Math.abs(local.y) < LEVEL && Math.hypot(local.x, local.z) < hw + reach;
         } else {
             for (float[] b : m.boxes()) {                           // (the boxes the underside is made of: a corner's L)
-                if (Math.abs(b[1]) < LEVEL && local.x > b[0] - reach && local.x < b[3] + reach && local.z > b[2] - reach && local.z < b[5] + reach) {
+                if (Math.abs(b[1] - local.y) < LEVEL && local.x > b[0] - reach && local.x < b[3] + reach && local.z > b[2] - reach && local.z < b[5] + reach) {
                     under = true;
                     break;
                 }
@@ -388,7 +384,7 @@ public final class Connect {
             return true;
         }
         for (float[] hole : m.holePoints()) {
-            if (Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
+            if (Math.abs(local.y - Mould.holeY(hole)) < LEVEL && Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
                 return true;
             }
         }

@@ -112,6 +112,42 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             return true;
         }
 
+        /** Whether a point (the piece's frame) lies inside, more than {@code margin} from every face. */
+        public boolean contains(float x, float y, float z, float margin) {
+            if (isCone()) {
+                if (y < x0 + margin || y > x1 - margin) {
+                    return false;
+                }
+                float r = r0 + (r1 - r0) * (y - x0) / (x1 - x0);
+                return Math.hypot(x, z) < r - margin;
+            }
+            // along x: outline (z, y); upright: along y, outline (x, z)
+            float a = vertical ? y : x, u = vertical ? x : z, v = vertical ? z : y;
+            if (a < x0 + margin || a > x1 - margin) {
+                return false;
+            }
+            int n = profile.length / 2;
+            float sign = 0;
+            for (int i = 0; i < n; i++) {
+                float pu = profile[2 * i], pv = profile[2 * i + 1], qu = profile[(2 * i + 2) % profile.length], qv = profile[(2 * i + 3) % profile.length];
+                float eu = qu - pu, ev = qv - pv, len = (float) Math.sqrt(eu * eu + ev * ev);
+                if (len < 1e-6f) {
+                    continue;
+                }
+                float cross = (eu * (v - pv) - ev * (u - pu)) / len;     // signed distance from the edge
+                if (Math.abs(cross) < margin) {
+                    return false;
+                }
+                if (sign == 0) {
+                    sign = Math.signum(cross);
+                }
+                if (cross * sign < margin) {
+                    return false;
+                }
+            }
+            return sign != 0;
+        }
+
         /** {minZ, minY, maxZ, maxY} of the outline. */
         public float[] extent() {
             float[] e = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
@@ -204,7 +240,12 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return Points.of(this).all;
     }
 
-    /** Where studs go in underneath, as {x, z} pairs in LDU (cached). */
+    /** A hole's height above the underside: its third value, if it has one (a curved slope's raised back), else 0. */
+    public static float holeY(float[] hole) {
+        return hole.length > 2 ? hole[2] : 0;
+    }
+
+    /** Where studs go in underneath, as {x, z} or {x, z, y} in LDU (cached). */
     public List<float[]> holePoints() {
         return Points.of(this).holes;
     }

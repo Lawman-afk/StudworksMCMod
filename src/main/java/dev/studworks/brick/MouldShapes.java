@@ -72,12 +72,12 @@ public final class MouldShapes {
             Map.entry("brick_1x2x5_side_studs", sides(40, List.of(new float[] {-10, 30, 10, 0, 0, 1}, new float[] {10, 30, 10, 0, 0, 1},
                     new float[] {-10, 10, 10, 0, 0, 1}, new float[] {10, 10, 10, 0, 0, 1}), 2)),
             // Curved slopes (profiles sampled from their LDraw cylinders; low end at the front)
-            Map.entry("curved_2x1", curve(10, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, 0)),
-            Map.entry("curved_2x2", curve(20, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, 0)),
-            Map.entry("curved_3x1", curve(10, 24, new float[] {30, 4, 21.7f, 9.9f, 12.4f, 14.9f, 2.5f, 18.8f, -8, 21.7f, -18.9f, 23.4f, -30, 24}, 30, 0)),
-            Map.entry("curved_4x1", curve(10, 24, new float[] {40, 4, 21.2f, 12.6f, 1.4f, 18.9f, -19.1f, 22.7f, -40, 24}, 40, 0)),
-            Map.entry("curved_4x1_double", curve(10, 0, new float[] {40, 4, 28.3f, 10.5f, 14.6f, 14.6f, 0, 16, -14.6f, 14.6f, -28.3f, 10.5f, -40, 4}, 40, 0)),
-            Map.entry("curved_top_1x2", curve(20, 24, new float[] {10, 4, 8.5f, 11.7f, 4.1f, 18.1f, -2.3f, 22.5f, -10, 24}, 10, 0)),
+            Map.entry("curved_2x1", curve(10, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, -20, 0, 8)),
+            Map.entry("curved_2x2", curve(20, 0, new float[] {20, 4, 14.4f, 7.5f, 8.3f, 10.5f, 1.6f, 12.9f, -5.4f, 14.6f, -12.6f, 15.7f, -20, 16}, 20, -20, 0, 8)),
+            Map.entry("curved_3x1", curve(10, 24, new float[] {30, 4, 21.7f, 9.9f, 12.4f, 14.9f, 2.5f, 18.8f, -8, 21.7f, -18.9f, 23.4f, -30, 24}, 30, -30, -10, 8)),
+            Map.entry("curved_4x1", curve(10, 24, new float[] {40, 4, 21.2f, 12.6f, 1.4f, 18.9f, -19.1f, 22.7f, -40, 24}, 40, -20, 0, 8, -40, -20, 16)),
+            Map.entry("curved_4x1_double", curve(10, 0, new float[] {40, 4, 28.3f, 10.5f, 14.6f, 14.6f, 0, 16, -14.6f, 14.6f, -28.3f, 10.5f, -40, 4}, 40, -20, 20, 8)),
+            Map.entry("curved_top_1x2", curve(20, 24, new float[] {10, 4, 8.5f, 11.7f, 4.1f, 18.1f, -2.3f, 22.5f, -10, 24}, 10)),
             // 18 degree slopes (and the 33 3x4, 75 2x2x3) on the usual slope pattern
             Map.entry("slope_18_4x1", slope(10, 40, 60)),
             Map.entry("slope_18_4x2", slope(20, 40, 60)),
@@ -157,16 +157,65 @@ public final class MouldShapes {
                 new float[] {0, 24, -10});
     }
 
-    /** A curved slope {@code hw} half-wide: its outline from the bottom front up the curve ((z, y) pairs, front to back). */
-    private static Shape curve(float hw, float originY, float[] top, float hd, float unused) {
-        float[] pr = new float[top.length + 4];
-        pr[0] = -hd;
-        pr[1] = 0;
-        pr[2] = hd;
-        pr[3] = 0;
-        System.arraycopy(top, 0, pr, 4, top.length);
-        // (the curve runs front (+z) to back: the outline goes bottom back, bottom front, then up the curve to the back)
-        return new Shape(List.of(new Solid(-hw, hw, pr)), List.of(), null, new float[] {0, originY, 0});
+    /**
+     * A curved slope {@code hw} half-wide and {@code hd} half-deep: its top outline ((z, y) pairs, front to back), and
+     * its underside's cut-outs ({z0, z1, y} each: from z0 to z1 the underside is y up), as the real parts have under
+     * their high ends so they sit over a step (from the LDraw files, after the user's question 2026-12-20). The solid
+     * is cut where the underside steps, so each piece stays convex; a hole under each stud at its own height.
+     */
+    private static Shape curve(float hw, float originY, float[] top, float hd, float... cuts) {
+        java.util.TreeSet<Float> edges = new java.util.TreeSet<>(List.of(-hd, hd));
+        for (int i = 0; i < cuts.length; i += 3) {
+            edges.add(cuts[i]);
+            edges.add(cuts[i + 1]);
+        }
+        Float[] zs = edges.toArray(new Float[0]);
+        List<Solid> solids = new java.util.ArrayList<>();
+        for (int k = 0; k + 1 < zs.length; k++) {
+            float za = zs[k], zb = zs[k + 1], bottom = bottomAt(cuts, (za + zb) / 2);
+            List<Float> pr = new java.util.ArrayList<>(List.of(za, bottom, zb, bottom, zb, topAt(top, zb)));
+            for (int i = 0; i < top.length; i += 2) {
+                if (top[i] < zb - 0.01f && top[i] > za + 0.01f) {
+                    pr.add(top[i]);
+                    pr.add(top[i + 1]);
+                }
+            }
+            pr.add(za);
+            pr.add(topAt(top, za));
+            float[] p = new float[pr.size()];
+            for (int i = 0; i < p.length; i++) {
+                p[i] = pr.get(i);
+            }
+            solids.add(new Solid(-hw, hw, p));
+        }
+        List<float[]> holes = new java.util.ArrayList<>();
+        for (float x = -hw + 10; x < hw; x += 20) {
+            for (float z = -hd + 10; z < hd; z += 20) {
+                holes.add(new float[] {x, z, bottomAt(cuts, z)});
+            }
+        }
+        return new Shape(solids, null, holes, new float[] {0, originY, 0});
+    }
+
+    /** How far up the underside is at z, by the cut-outs ({z0, z1, y} each). */
+    private static float bottomAt(float[] cuts, float z) {
+        for (int i = 0; i < cuts.length; i += 3) {
+            if (z > Math.min(cuts[i], cuts[i + 1]) && z < Math.max(cuts[i], cuts[i + 1])) {
+                return cuts[i + 2];
+            }
+        }
+        return 0;
+    }
+
+    /** The top outline's height at z (its (z, y) pairs run front to back, z falling). */
+    private static float topAt(float[] top, float z) {
+        for (int i = 0; i + 3 < top.length; i += 2) {
+            float z0 = top[i], z1 = top[i + 2];
+            if (z <= z0 + 0.001f && z >= z1 - 0.001f) {
+                return z0 == z1 ? top[i + 1] : top[i + 1] + (top[i + 3] - top[i + 1]) * (z - z0) / (z1 - z0);
+            }
+        }
+        return z >= top[0] ? top[1] : top[top.length - 1];
     }
 
     /**

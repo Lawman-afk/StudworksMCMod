@@ -494,6 +494,17 @@ public final class Lab {
         check(onWedge && Moulds.get(Moulds.byPart("43722")).studPoints().size() == 3, "a 1x2 plate goes on a 3x2 wedge plate's studs (it has 3)");
         put(level, "4589", 2, ox + 120, gy, cz + 75, 0);
         check(put(level, "4073", 14, ox + 120, gy + 24, cz + 75, 0), "a round 1x1 plate goes on a cone's top stud");
+        // Curved slopes have their high ends cut out underneath (as the real parts): they sit over a step.
+        put(level, "3024", 4, ox + 160, gy, cz + 75, 0);
+        check(put(level, "11477", 14, ox + 160, gy, cz + 85, 0), "a 2x1 curved slope sits with its high end over a 1x1 plate");
+        put(level, "3024", 4, ox + 200, gy, cz + 95, 0);
+        check(!put(level, "11477", 14, ox + 200, gy, cz + 85, 0), "a 2x1 curved slope does not go over a plate under its low end");
+        put(level, "3024", 4, ox + 240, gy, cz + 75, 0);
+        put(level, "3024", 4, ox + 240, gy, cz + 55, 0);
+        put(level, "3024", 4, ox + 240, gy + 8, cz + 55, 0);
+        check(put(level, "61678", 1, ox + 240, gy, cz + 85, 0), "a 4x1 curved slope sits over a step of one plate and one of two");
+        put(level, "3024", 4, ox + 280, gy, cz + 85, 0);
+        check(put(level, "93273", 2, ox + 280, gy, cz + 95, 0), "a 4x1 double curved slope sits over a 1x1 plate under its middle");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -711,11 +722,16 @@ public final class Lab {
                     hold(mc, -1);
                 }),
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)),
+                // Ghosts of pieces made of several solids: whole, no lines where the solids meet (after the user's look).
+                new View("ghost_corner", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("14719"), 1)),
+                new View("ghost_curve", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("61678"), 14)),
+                new View("ghost_cone", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> holdPiece(mc, Moulds.byPart("3942c"), 4)),
                 new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
                 new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "4286", "60481", "4460b", "3747b", "54200"))),
                 new View("curves", new Vec3(31.0, ground + 2.4, -10.2), 200f, 32f, mc -> hotbar(mc, List.of("11477", "93273", "43722", "51739", "25269", "30565", "4589"))),
+                new View("cutouts", new Vec3(32.9, ground + 1.65, -10.2), 125f, 38f, mc -> hotbar(mc, List.of("4589", "3942c", "6233", "11477", "61678", "93273", "50950"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

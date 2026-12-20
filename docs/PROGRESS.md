@@ -29,3 +29,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: catalogue +45 moulds (99), 50.7 % of set pieces covered (was 41.3 %); Lab 47 of 47.
 - 2026-12-20: solid studs (studsHit), corner-aware stud rule, true-angle slope icons; Lab 50 of 50.
 - 2026-12-20: +49 moulds (148): curved slopes, wedge plates, round shapes, cones, more sizes; 56.5 % of set pieces; Lab 52 of 52.
+- 2026-12-20: curved slopes cut out under their high ends (as the real parts; holes with heights), cone icons tapered (no steps), ghosts drawn whole without inner faces (the corner tile looked cut); Lab 56 of 56.

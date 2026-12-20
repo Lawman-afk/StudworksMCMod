@@ -102,6 +102,15 @@ public final class PieceMesher {
         if (m.round()) {
             c.round(0, inset, h - inset, 0, hw - inset);
         } else {
+            float bodyInset = inset;
+            if (inset > 0) {
+                // A see-through ghost: drawn whole and shrunk, without the faces where its solids meet (they showed
+                // through as lines, after the user's look: the corner tile looked cut in two).
+                c.ghost(m, inset);
+                bodyInset = 0;
+            }
+            float inset0 = inset;
+            inset = bodyInset;
             for (Mould.Solid so : m.solids()) {
                 if (so.isCone()) {
                     c.cone(so, inset);
@@ -116,6 +125,8 @@ public final class PieceMesher {
                     c.prism(so, inset);
                 }
             }
+            c.solids = null;
+            inset = inset0;
         }
         float r = Mould.STUD_DIAMETER / 2f - inset;
         Vector3f probe = new Vector3f();
@@ -167,8 +178,96 @@ public final class PieceMesher {
             p.toCell(x, y, z, out).mul(s);
         }
 
+        /** For a ghost's body: its solids (to leave out faces inside another), and the shrink about its middle. */
+        List<Mould.Solid> solids;
+        private float gx, gy, gz, fx = 1, fy = 1, fz = 1;
+
+        void ghost(Mould m, float inset) {
+            float[] lo = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, hi = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (float[] b : m.boxes()) {
+                for (int i = 0; i < 3; i++) {
+                    lo[i] = Math.min(lo[i], b[i]);
+                    hi[i] = Math.max(hi[i], b[i + 3]);
+                }
+            }
+            gx = (lo[0] + hi[0]) / 2;
+            gy = (lo[1] + hi[1]) / 2;
+            gz = (lo[2] + hi[2]) / 2;
+            fx = shrink(hi[0] - lo[0], inset);
+            fy = shrink(hi[1] - lo[1], inset);
+            fz = shrink(hi[2] - lo[2], inset);
+            solids = m.solids();
+        }
+
+        private static float shrink(float size, float inset) {
+            return size > 4 * inset ? (size - 2 * inset) / size : 1;
+        }
+
         /** A quad given in the piece's frame, with its outward normal there; wound to face out. */
         void quad(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3,
+                  float nx, float ny, float nz) {
+            if (solids == null) {
+                emit(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, nx, ny, nz);
+            } else {
+                ghostQuad(new float[] {x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3}, nx, ny, nz, 0);
+            }
+        }
+
+        /** Whether a point just outside a face is free (not inside another of the piece's solids). */
+        private boolean open(float x, float y, float z, float nx, float ny, float nz) {
+            float px = x + nx * 0.3f, py = y + ny * 0.3f, pz = z + nz * 0.3f;
+            for (Mould.Solid so : solids) {
+                if (so.contains(px, py, pz, 0.05f)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** A ghost's face: whole where it is outside, none where it lies inside another solid, else split and looked at again. */
+        private void ghostQuad(float[] q, float nx, float ny, float nz, int depth) {
+            float cx = (q[0] + q[3] + q[6] + q[9]) / 4, cy = (q[1] + q[4] + q[7] + q[10]) / 4, cz = (q[2] + q[5] + q[8] + q[11]) / 4;
+            int free = 5;
+            if (solids.size() > 1) {
+                free = open(cx, cy, cz, nx, ny, nz) ? 1 : 0;
+                for (int i = 0; i < 4; i++) {
+                    // the corners, a little in (a corner on another solid's edge counts by its own side)
+                    free += open(q[3 * i] * 0.85f + cx * 0.15f, q[3 * i + 1] * 0.85f + cy * 0.15f, q[3 * i + 2] * 0.85f + cz * 0.15f, nx, ny, nz) ? 1 : 0;
+                }
+            }
+            if (free == 0 || depth >= 4 && free < 3) {
+                return;
+            }
+            if (free == 5 || depth >= 4) {
+                float[] s = new float[12];
+                for (int i = 0; i < 4; i++) {
+                    s[3 * i] = gx + (q[3 * i] - gx) * fx;
+                    s[3 * i + 1] = gy + (q[3 * i + 1] - gy) * fy;
+                    s[3 * i + 2] = gz + (q[3 * i + 2] - gz) * fz;
+                }
+                emit(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], nx, ny, nz);
+                return;
+            }
+            float[] m01 = mid(q, 0, 1), m12 = mid(q, 1, 2), m23 = mid(q, 2, 3), m30 = mid(q, 3, 0), cc = {cx, cy, cz};
+            ghostQuad(join(pt(q, 0), m01, cc, m30), nx, ny, nz, depth + 1);
+            ghostQuad(join(m01, pt(q, 1), m12, cc), nx, ny, nz, depth + 1);
+            ghostQuad(join(cc, m12, pt(q, 2), m23), nx, ny, nz, depth + 1);
+            ghostQuad(join(m30, cc, m23, pt(q, 3)), nx, ny, nz, depth + 1);
+        }
+
+        private static float[] pt(float[] q, int i) {
+            return new float[] {q[3 * i], q[3 * i + 1], q[3 * i + 2]};
+        }
+
+        private static float[] mid(float[] q, int i, int j) {
+            return new float[] {(q[3 * i] + q[3 * j]) / 2, (q[3 * i + 1] + q[3 * j + 1]) / 2, (q[3 * i + 2] + q[3 * j + 2]) / 2};
+        }
+
+        private static float[] join(float[] a, float[] b, float[] c, float[] d) {
+            return new float[] {a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]};
+        }
+
+        private void emit(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3,
                   float nx, float ny, float nz) {
             // Wound counter-clockwise seen from outside: flip if the corners turn the other way.
             float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, vx = x2 - x0, vy = y2 - y0, vz = z2 - z0;

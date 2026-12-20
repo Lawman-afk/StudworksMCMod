@@ -29,7 +29,7 @@ def moulds():
 
 # Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
 # piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
-# or "z" (facing the front). Slopes are drawn as steps in the icon.
+# or "z" (facing the front). Slanted and round faces are drawn at their true angles (never as steps).
 def slope_boxes(hw, hd, run, angle=None, inverted=False, top=24.0, lip=4.0):
     """A slope for its icon: the back block, a slab lying on the slope's face at its true angle (item models take any
     angle in 26.3), and steps tucked under the slab to fill the wedge. Each box is (x0, y0, z0, x1, y1, z1) or, tilted,
@@ -98,9 +98,10 @@ def edge_slabs(poly):
     return out
 
 
-def prism_x(hw, profile, steps=16):
+def prism_x(hw, profile, steps=16, cuts=()):
     """Icon boxes for a solid along x with outline profile ((z, y) pairs): bands across z, plus thin slabs on the
-    slanted and curved edges at their angles (tilted about x)."""
+    slanted and curved edges at their angles (tilted about x). {@code cuts}: (z0, z1, y) where the underside is y up
+    (a curved slope's raised back, as MouldShapes)."""
     zs = [z for z, _ in profile]
     z0, z1 = min(zs), max(zs)
     boxes = []
@@ -108,7 +109,9 @@ def prism_x(hw, profile, steps=16):
         a, b = z0 + (z1 - z0) * k / steps, z0 + (z1 - z0) * (k + 1) / steps
         rng = band_range(profile, a, b)
         if rng:
-            boxes.append((-hw, rng[0], a, hw, rng[1] - 0.8, b))
+            m = (a + b) / 2
+            lo = max([rng[0]] + [y for (c0, c1, y) in cuts if min(c0, c1) < m < max(c0, c1)])
+            boxes.append((-hw, lo, a, hw, rng[1] - 0.8, b))
     for (pz, py, length, ang) in edge_slabs(profile):
         # A thin slab on the edge, tilted about x to its angle (it straddles the edge).
         boxes.append((-hw, py - 1.2, pz, hw, py + 1.2, pz + length, (-ang, (0, py, pz))))
@@ -131,16 +134,54 @@ def prism_y(y0, y1, outline, steps=16):
     return boxes
 
 
-def cone_boxes(parts):
-    """Icon rings for cones: each (y0, y1, r0, r1) as stacked octagon-ish boxes."""
+def cone_boxes(parts, sides=8, segs=3):
+    """Icon solids for round and tapered pieces, each part (y0, y1, r0, r1). A straight part is an octagon; a tapered
+    one is a core of octagons with thin slabs lying on its eight slanted sides at their true angle (an Euler turn: about
+    x by the slant, then about y to the side), each side cut in {@code segs} along the slant so the slabs follow the
+    narrowing (after the user's look: stacked rings showed as steps)."""
     boxes = []
     for (y0, y1, r0, r1) in parts:
-        n = 4 if r0 != r1 else 1
+        boxes.append(("hull", y0, y1, max(r0, r1)))
+        if abs(r0 - r1) < 1e-6:
+            boxes.append(("oct", y0, y1, r0))
+            continue
+        t = 1.6
+        h = y1 - y0
+        theta = math.atan2(r0 - r1, h)
+        # the core: octagons just inside the slabs
+        n = 6
         for k in range(n):
-            ya, yb = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
-            r = r0 + (r1 - r0) * (k + 0.5) / n
-            boxes.append(("oct", ya, yb, r))
+            ya, yb = y0 + h * k / n, y0 + h * (k + 1) / n
+            rr = r0 + (r1 - r0) * (k + 1) / n - t / math.cos(theta)
+            if rr > 0.3:
+                boxes.append(("oct", ya, yb, rr))
+        tan = math.tan(math.pi / sides)
+        for i in range(sides):
+            phi = 2 * math.pi * i / sides
+            for j in range(segs):
+                fa, fb = j / segs, (j + 1) / segs
+                fm = (fa + fb) / 2
+                rm, ym = r0 + (r1 - r0) * fm, y0 + h * fm
+                seg_len = math.hypot(h, r0 - r1) / segs
+                width = 2 * rm * tan
+                boxes.append(("slab", phi, -theta, rm, ym, width, seg_len, t))
     return boxes
+
+
+def euler_slab(phi, ax, rm, ym, width, length, t):
+    """A slab whose outer face lies on a cone side: its box in the frame before the turn, and the turn (x then y,
+    about the axis point (0, 0, 0)). Returns (x0, y0, z0, x1, y1, z1, ("e", ax_deg, phi_deg, (0, 0, 0)))."""
+    cx_, sx = math.cos(ax), math.sin(ax)
+    cy_, sy = math.cos(phi), math.sin(phi)
+    # R = Ry(phi) Rx(ax); its columns are where the box's x, y, z axes go
+    Rx = [[1, 0, 0], [0, cx_, -sx], [0, sx, cx_]]
+    Ry = [[cy_, 0, sy], [0, 1, 0], [-sy, 0, cy_]]
+    R = [[sum(Ry[a][k] * Rx[k][b] for k in range(3)) for b in range(3)] for a in range(3)]
+    nrm = [R[a][2] for a in range(3)]
+    c = [rm * sy - nrm[0] * t / 2, ym - nrm[1] * t / 2, rm * cy_ - nrm[2] * t / 2]
+    loc = [sum(R[k][a] * c[k] for k in range(3)) for a in range(3)]   # R^T c
+    return (loc[0] - width / 2, loc[1] - length / 2, loc[2] - t / 2, loc[0] + width / 2, loc[1] + length / 2, loc[2] + t / 2,
+            ("e", math.degrees(ax), math.degrees(phi), (0.0, 0.0, 0.0)))
 
 
 def ld_outline(xz, cx=0.0, cz=0.0):
@@ -221,11 +262,11 @@ SPECIAL = {
     "brick_1x2_studs_2_sides": ("1x2 Brick with Studs on 2 Sides", plate_box(2, 1, 24),
                                 [(-10, 24, 0, "y"), (10, 24, 0, "y")] + [(x, 14, z, d) for x in (-10, 10) for z, d in ((10, "z"), (-10, "-z"))]),
     "brick_1x1x5_side_studs": ("1x1x1 2/3 Brick with Side Studs", plate_box(1, 1, 40), [(0, 40, 0, "y"), (0, 30, 10, "z"), (0, 10, 10, "z")]),
-    "curved_2x1": ("2x1 Curved Slope", prism_x(10, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)]), []),
-    "curved_2x2": ("2x2 Curved Slope", prism_x(20, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)]), []),
-    "curved_3x1": ("3x1 Curved Slope", prism_x(10, [(-30, 0), (30, 0), (30, 4), (21.7, 9.9), (12.4, 14.9), (2.5, 18.8), (-8, 21.7), (-18.9, 23.4), (-30, 24)]), []),
-    "curved_4x1": ("4x1 Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (21.2, 12.6), (1.4, 18.9), (-19.1, 22.7), (-40, 24)]), []),
-    "curved_4x1_double": ("4x1 Double Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (28.3, 10.5), (14.6, 14.6), (0, 16), (-14.6, 14.6), (-28.3, 10.5), (-40, 4)]), []),
+    "curved_2x1": ("2x1 Curved Slope", prism_x(10, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)], cuts=[(-20, 0, 8)]), []),
+    "curved_2x2": ("2x2 Curved Slope", prism_x(20, [(-20, 0), (20, 0), (20, 4), (14.4, 7.5), (8.3, 10.5), (1.6, 12.9), (-5.4, 14.6), (-12.6, 15.7), (-20, 16)], cuts=[(-20, 0, 8)]), []),
+    "curved_3x1": ("3x1 Curved Slope", prism_x(10, [(-30, 0), (30, 0), (30, 4), (21.7, 9.9), (12.4, 14.9), (2.5, 18.8), (-8, 21.7), (-18.9, 23.4), (-30, 24)], cuts=[(-30, -10, 8)]), []),
+    "curved_4x1": ("4x1 Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (21.2, 12.6), (1.4, 18.9), (-19.1, 22.7), (-40, 24)], cuts=[(-20, 0, 8), (-40, -20, 16)]), []),
+    "curved_4x1_double": ("4x1 Double Curved Slope", prism_x(10, [(-40, 0), (40, 0), (40, 4), (28.3, 10.5), (14.6, 14.6), (0, 16), (-14.6, 14.6), (-28.3, 10.5), (-40, 4)], cuts=[(-20, 20, 8)]), []),
     "curved_top_1x2": ("1x2 Brick with Curved Top", prism_x(20, [(-10, 0), (10, 0), (10, 4), (8.5, 11.7), (4.1, 18.1), (-2.3, 22.5), (-10, 24)]), []),
     "slope_18_4x1": ("4x1 Slope 18", slope_boxes(10, 40, 60), [(0, 24, -30, "y")]),
     "slope_18_4x2": ("4x2 Slope 18", slope_boxes(20, 40, 60), [(-10, 24, -30, "y"), (10, 24, -30, "y")]),
@@ -294,8 +335,9 @@ def special_model(m):
         n = round(rr / 10)
         studs = [(-rr + 10 + i * 20, hh, -rr + 10 + j * 20, "y") for i in range(n) for j in range(n)
                  if math.hypot(-rr + 10 + i * 20, -rr + 10 + j * 20) <= rr - 6]
-    plain = [b for b in boxes if b[0] != "oct" and len(b) == 6]
-    plain += [(-b[3], b[1], -b[3], b[3], b[2], b[3]) for b in boxes if b[0] == "oct"]
+    boxes = [euler_slab(*b[1:]) if b[0] == "slab" else b for b in boxes]
+    plain = [b for b in boxes if not isinstance(b[0], str) and len(b) == 6]
+    plain += [(-b[3], b[1], -b[3], b[3], b[2], b[3]) for b in boxes if b[0] in ("oct", "hull")]
     lo = [min(b[i] for b in plain) for i in range(3)]
     hi = [max(b[i + 3] for b in plain) for i in range(3)]
     size = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1] + 4)
@@ -304,13 +346,18 @@ def special_model(m):
     face = {"texture": "#plastic", "tintindex": 0}
     els = []
     for b in boxes:
+        if b[0] == "hull":
+            continue
         if b[0] == "oct":
             els += octagon(off[0], off[2], b[3] * k, b[1] * k + off[1], b[2] * k + off[1], ("north", "south", "east", "west", "up", "down"), face)
             continue
         el = {"from": [r(b[0] * k + off[0]), r(b[1] * k + off[1]), r(b[2] * k + off[2])],
               "to": [r(b[3] * k + off[0]), r(b[4] * k + off[1]), r(b[5] * k + off[2])],
               "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}
-        if len(b) > 6 and b[6][0] == "y":
+        if len(b) > 6 and b[6][0] == "e":
+            _, ex, ey, (oxx, oy, oz) = b[6]
+            el["rotation"] = {"origin": [r(oxx * k + off[0]), r(oy * k + off[1]), r(oz * k + off[2])], "x": r(ex), "y": r(ey), "z": 0}
+        elif len(b) > 6 and b[6][0] == "y":
             _, ang, (oxx, oy, oz) = b[6]
             el["rotation"] = {"origin": [r(oxx * k + off[0]), r(oy * k + off[1]), r(oz * k + off[2])], "axis": "y", "angle": ang}
         elif len(b) > 6:
@@ -367,7 +414,9 @@ def facing_viewer(model):
         rot = e.get("rotation")
         if rot:
             rot["origin"][2] = r(16 - rot["origin"][2])
-            if rot["axis"] in ("x", "y"):
+            if "axis" not in rot:
+                rot["x"], rot["y"] = -rot["x"], -rot["y"]      # mirroring z: an Euler turn's x and y change sign
+            elif rot["axis"] in ("x", "y"):
                 rot["angle"] = -rot["angle"]
     return model
 

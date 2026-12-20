@@ -500,6 +500,13 @@ by the port tools. Every feature goes to every version.
 - Slope icons: every slope a slab at its true angle (26.3 item models take any angle; 1.21.1 and 1.20.1 allow only
   22.5 degree steps: their ports will need the nearest step) over fine steps.
 
+## As built: curved slope undersides, cone icons, ghosts (2026-12-20, 26.3)
+- Curved slopes have the real parts' cut-outs under their high ends (from the LDraw bottom faces): the 2x1, 2x2 and
+  3x1 one plate under the last stud, the 4x1 one plate then two, the double 4x1 one plate under its middle two. They
+  sit over a step; a hole there takes a stud one or two plates up (holes carry a height).
+- Cone icons are tapered (slabs on 8 sides at the true slant), never stacked rings.
+- The placing ghost is drawn whole: pieces made of several solids show no lines where their solids meet.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -539,3 +546,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Miniatures proposed: 16 studs a block built directly (with zoom); 32 a block (a 32x32 baseplate in one block) by shrinking a finished build and growing it back, drawn as one cached mesh (agreed 2026-12-20) | "What about even smaller as well though? like a 32x32 baseplate fitting in a single block?" |
 | 2026-12-20 | Scalable size proposed: a scale per build in steps of 8, 4 (default), 2 and 1 studs a block; pieces take the scale of what they click onto; cost by volume (agreed 2026-12-20) | "What about making the size scalable?" |
 | 2026-12-19 | Connectors, not a grid: holes, angled placement | "for things like th eholes placed in ceratin bricks we can add more spots for bricks to go on them, and angled placements as seen in the picture are wanted as well if possible" |
+| 2026-12-20 | Curved slopes get the real parts' underside cut-outs; holes may carry a height; icons never show slanted faces as steps; ghosts drawn whole | "Are the curved slope pieces supposed to have cutouts undeath that let them be placed on stepped surfaces?"; "The cone shapes have the same problem in the inventory as the othe slopes did"; "the 2x2 corner tile is segemented in the preview placement" |
