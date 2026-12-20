@@ -96,7 +96,7 @@ public final class BrickWorld {
                     if (body == null) {
                         body = Obb.of(placed);
                     }
-                    if (Obb.any(body, Obb.of(other), PLAY)) {
+                    if (overlap(placed, body, other, Obb.of(other))) {
                         return "piece";
                     }
                 }
@@ -106,6 +106,31 @@ public final class BrickWorld {
         }
         String clash = Connect.clash(level, placed);
         return clash != null ? clash : Connect.studsHit(level, placed);
+    }
+
+    /**
+     * Whether two pieces' bodies overlap, a pin's or axle's segment sitting in the other's Technic hole left out (the
+     * body boxes of a shaft piece are its segments, in order).
+     */
+    private static boolean overlap(Placed a, List<Obb> aBoxes, Placed b, List<Obb> bBoxes) {
+        boolean aShaft = !a.piece().shape().shafts().isEmpty(), bShaft = !b.piece().shape().shafts().isEmpty();
+        if (!aShaft && !bShaft) {
+            return Obb.any(aBoxes, bBoxes, PLAY);
+        }
+        for (int i = 0; i < aBoxes.size(); i++) {
+            if (aShaft && Connect.seated(a, i, b)) {
+                continue;
+            }
+            for (int j = 0; j < bBoxes.size(); j++) {
+                if (bShaft && Connect.seated(b, j, a)) {
+                    continue;
+                }
+                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */

@@ -507,6 +507,17 @@ by the port tools. Every feature goes to every version.
 - Cone icons are tapered (slabs on 8 sides at the true slant), never stacked rings.
 - The placing ghost is drawn whole: pieces made of several solids show no lines where their solids meet.
 
+## As built: Technic, first part (2026-12-20, 26.3)
+- 32 moulds (180 in all): Technic bricks 1x1 to 1x16 with pin holes (and the 1x2 with two), studless beams 1 to 15
+  holes, pins (2L, 3L, axle pin), axles 2 to 12, the bush, the axle and pin joiners. Shapes from the LDraw files.
+- Joints: a Technic hole or a 20 long shaft segment, by its middle and axis (Mould.Joint). A held pin or axle goes into
+  a hole on the aimed face, one segment in, the rest standing out (the anchor key picks the segment); a held piece with
+  holes goes onto a pin's or axle's free segment (the anchor picks the hole), turned about it by the angle keys (pins
+  turn freely). Pins need round holes; axles go in round or cross holes. A segment in a hole may overlap that piece.
+- Holes are cut through the bodies (each face fanned from a 16-sided rim) with their insides drawn; icons show dark
+  holes (a second, darker tint) and round shafts as rings of slabs at their true angles.
+- Coverage of real sets since 2000: 64.4 % of pieces (from 56.5 %), median set 57.4 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -547,3 +558,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Scalable size proposed: a scale per build in steps of 8, 4 (default), 2 and 1 studs a block; pieces take the scale of what they click onto; cost by volume (agreed 2026-12-20) | "What about making the size scalable?" |
 | 2026-12-19 | Connectors, not a grid: holes, angled placement | "for things like th eholes placed in ceratin bricks we can add more spots for bricks to go on them, and angled placements as seen in the picture are wanted as well if possible" |
 | 2026-12-20 | Curved slopes get the real parts' underside cut-outs; holes may carry a height; icons never show slanted faces as steps; ghosts drawn whole | "Are the curved slope pieces supposed to have cutouts undeath that let them be placed on stepped surfaces?"; "The cone shapes have the same problem in the inventory as the othe slopes did"; "the 2x2 corner tile is segemented in the preview placement" |
+| 2026-12-20 | Technic first: pin holes, pins, axles, beams, joiners as joints along an axis; pins turn freely | "Okay good, let's keep it going then." (step 4's rest, agreed earlier: Technic, then clips/bars, hinges) |

@@ -146,7 +146,8 @@ public final class Placing {
         if (hand == null || !(mc.player.getItemInHand(hand).getItem() instanceof PieceItem item)) {
             return;
         }
-        int count = Moulds.get(item.mould()).holePoints().size();
+        Mould hm = Moulds.get(item.mould());
+        int count = Math.max(hm.holePoints().size(), Math.max(hm.pinHoles().size(), hm.shafts().size()));
         if (item.mould() != anchorMould) {
             anchor = -1;
             anchorMould = item.mould();

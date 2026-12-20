@@ -231,6 +231,70 @@ def plate_box(w, d, h=8):
     return [(-w * 10, 0, -d * 10, w * 10, h, d * 10)]
 
 
+def circle_zy(r, n=16):
+    """A circle's outline ((z, y) pairs about the axis), as MouldShapes.circle."""
+    return [(r * math.cos(2 * math.pi * (i + 0.5) / n), r * math.sin(2 * math.pi * (i + 0.5) / n)) for i in range(n)]
+
+
+def technic_icon(n, xs):
+    """A Technic brick: the brick, and a dark hole on its front for each pin hole (holes run front to back)."""
+    return [(-n * 10, 0, -10, n * 10, 24, 10)] + [("hole", x, 14, 10, "z", 6) for x in xs]
+
+
+def beam_icon(n):
+    """A studless beam lying flat along z: its outline seen from above, round ends, dark holes on top."""
+    end = (n - 1) * 10.0
+    pts = [(9 * math.cos(math.pi * i / 8), end + 9 * math.sin(math.pi * i / 8)) for i in range(9)]
+    pts += [(9 * math.cos(math.pi + math.pi * i / 8), -end + 9 * math.sin(math.pi + math.pi * i / 8)) for i in range(9)]
+    return prism_y(0, 20, pts, steps=max(8, 4 * n)) + [("hole", 0, 20, -end + 20 * i, "y", 6) for i in range(n)]
+
+
+def cyl_x(a, b, r, sides=16):
+    """A cylinder along x from a to b, radius r, as a closed ring of thin slabs, one per side, each turned about x
+    to its side's true angle (multiples of 22.5 degrees: a quarter turn by swapping axes, the rest a turn of at most
+    45, so the older versions' item models can take it too). No bands, no ribs (after the user's look)."""
+    t = min(2.4, r * 0.6)
+    w = 2 * r * math.tan(math.pi / sides) + 0.05
+    out = [("bbox", a, -r, -r, b, r, r)]
+    for i in range(sides):
+        ang = 360.0 * i / sides
+        k = int(round(ang / 90.0)) % 4
+        rest = ang - 90.0 * round(ang / 90.0)
+        if k == 0:
+            box = (a, r - t, -w / 2, b, r, w / 2)
+        elif k == 1:
+            box = (a, -w / 2, r - t, b, w / 2, r)
+        elif k == 2:
+            box = (a, -r, -w / 2, b, -r + t, w / 2)
+        else:
+            box = (a, -w / 2, -r, b, w / 2, -r + t)
+        out.append(box + ((rest, (0, 0, 0)),) if abs(rest) > 1e-6 else box)
+    return out
+
+
+def shaft_icon(segs):
+    """A pin or axle along x: round segments (P) as a cylinder, axle segments (A) as a cross."""
+    n = len(segs)
+    x0 = -n * 10.0
+    out = []
+    i = 0
+    while i < n:
+        j = i
+        while j < n and segs[j] == segs[i]:
+            j += 1
+        a, b = x0 + i * 20, x0 + j * 20
+        out += cyl_x(a, b, 6) if segs[i] == "P" else [(a, -2, -6, b, 2, 6), (a, -6, -2, b, 6, 2)]
+        i = j
+    return out
+
+
+def joiner_icon(n, r, flange=0.0, cross=False):
+    """A round joiner along x with its holes along its axis (dark holes at its ends)."""
+    h = n * 10.0
+    out = cyl_x(-h, -h + 2, flange) + cyl_x(-h + 2, h - 2, r) + cyl_x(h - 2, h, flange) if flange else cyl_x(-h, h, r)
+    return out + [("hole", -h, 0, 0, "-x", 6), ("hole", h, 0, 0, "x", 6)]
+
+
 SPECIAL = {
     "slope_45_2x3": ("2x3 Slope 45", slope_boxes(30, 20, 20), [(x, 24, -10, "y") for x in (-20, 0, 20)]),
     "slope_45_2x4": ("2x4 Slope 45", slope_boxes(40, 20, 20), [(x, 24, -10, "y") for x in (-30, -10, 10, 30)]),
@@ -320,6 +384,38 @@ SPECIAL = {
                            [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, 10, 14, "z"), (10, 10, 14, "z")]),
     "bracket_1x2_2x2_down": ("1x2 - 2x2 Bracket (Down)", [(-20, 0, -10, 20, 8, 10), (-20, -32, 10, 20, 8, 14)],
                              [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, -2, 14, "z"), (10, -2, 14, "z"), (-10, -22, 14, "z"), (10, -22, 14, "z")]),
+    "technic_1x1": ("1x1 Technic Brick with Hole", technic_icon(1, [0]), [(x, 24, 0, "y") for x in range(-0, 1, 20)]),
+    "technic_1x2": ("1x2 Technic Brick with Hole", technic_icon(2, [0]), [(x, 24, 0, "y") for x in range(-10, 11, 20)]),
+    "technic_1x2_two_holes": ("1x2 Technic Brick with 2 Holes", technic_icon(2, [-10, 10]), [(x, 24, 0, "y") for x in range(-10, 11, 20)]),
+    "technic_1x4": ("1x4 Technic Brick", technic_icon(4, [-20, 0, 20]), [(x, 24, 0, "y") for x in range(-30, 31, 20)]),
+    "technic_1x6": ("1x6 Technic Brick", technic_icon(6, [-40, -20, 0, 20, 40]), [(x, 24, 0, "y") for x in range(-50, 51, 20)]),
+    "technic_1x8": ("1x8 Technic Brick", technic_icon(8, [-60, -40, -20, 0, 20, 40, 60]), [(x, 24, 0, "y") for x in range(-70, 71, 20)]),
+    "technic_1x10": ("1x10 Technic Brick", technic_icon(10, [-80, -60, -40, -20, 0, 20, 40, 60, 80]), [(x, 24, 0, "y") for x in range(-90, 91, 20)]),
+    "technic_1x12": ("1x12 Technic Brick", technic_icon(12, [-100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100]), [(x, 24, 0, "y") for x in range(-110, 111, 20)]),
+    "technic_1x16": ("1x16 Technic Brick", technic_icon(16, [-140, -120, -100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100, 120, 140]), [(x, 24, 0, "y") for x in range(-150, 151, 20)]),
+    "beam_1": ("Technic Beam 1", beam_icon(1), []),
+    "beam_3": ("Technic Beam 3", beam_icon(3), []),
+    "beam_5": ("Technic Beam 5", beam_icon(5), []),
+    "beam_7": ("Technic Beam 7", beam_icon(7), []),
+    "beam_9": ("Technic Beam 9", beam_icon(9), []),
+    "beam_11": ("Technic Beam 11", beam_icon(11), []),
+    "beam_13": ("Technic Beam 13", beam_icon(13), []),
+    "beam_15": ("Technic Beam 15", beam_icon(15), []),
+    "pin": ("Technic Pin", shaft_icon("PP"), []),
+    "pin_long": ("Technic Pin 3L", shaft_icon("PPP"), []),
+    "axle_pin": ("Technic Axle Pin", shaft_icon("AP"), []),
+    "axle_2": ("Technic Axle 2", shaft_icon("AA"), []),
+    "axle_3": ("Technic Axle 3", shaft_icon("AAA"), []),
+    "axle_4": ("Technic Axle 4", shaft_icon("AAAA"), []),
+    "axle_5": ("Technic Axle 5", shaft_icon("AAAAA"), []),
+    "axle_6": ("Technic Axle 6", shaft_icon("AAAAAA"), []),
+    "axle_7": ("Technic Axle 7", shaft_icon("AAAAAAA"), []),
+    "axle_8": ("Technic Axle 8", shaft_icon("AAAAAAAA"), []),
+    "axle_10": ("Technic Axle 10", shaft_icon("AAAAAAAAAA"), []),
+    "axle_12": ("Technic Axle 12", shaft_icon("AAAAAAAAAAAA"), []),
+    "bush": ("Technic Bush", joiner_icon(1, 6.5, 9, True), []),
+    "axle_joiner": ("Technic Axle Joiner", joiner_icon(2, 8, cross=True), []),
+    "pin_joiner": ("Technic Pin Joiner", joiner_icon(2, 8), []),
 }
 
 
@@ -336,7 +432,7 @@ def special_model(m):
         studs = [(-rr + 10 + i * 20, hh, -rr + 10 + j * 20, "y") for i in range(n) for j in range(n)
                  if math.hypot(-rr + 10 + i * 20, -rr + 10 + j * 20) <= rr - 6]
     boxes = [euler_slab(*b[1:]) if b[0] == "slab" else b for b in boxes]
-    plain = [b for b in boxes if not isinstance(b[0], str) and len(b) == 6]
+    plain = [b for b in boxes if not isinstance(b[0], str) and len(b) == 6] + [b[1:] for b in boxes if b[0] == "bbox"]
     plain += [(-b[3], b[1], -b[3], b[3], b[2], b[3]) for b in boxes if b[0] in ("oct", "hull")]
     lo = [min(b[i] for b in plain) for i in range(3)]
     hi = [max(b[i + 3] for b in plain) for i in range(3)]
@@ -345,8 +441,32 @@ def special_model(m):
     off = [8 - (lo[0] + hi[0]) / 2 * k, (16 - (hi[1] - lo[1] + 4) * k) / 2 - lo[1] * k, 8 - (lo[2] + hi[2]) / 2 * k]
     face = {"texture": "#plastic", "tintindex": 0}
     els = []
+    dark = {"texture": "#plastic", "tintindex": 1}
     for b in boxes:
-        if b[0] == "hull":
+        if b[0] in ("hull", "bbox"):
+            continue
+        if b[0] == "hole":
+            _, hx, hy, hz, ax, hr = b
+            cx, cy, cz, rad = hx * k + off[0], hy * k + off[1], hz * k + off[2], hr * k
+            t = 0.08
+            side = rad * 2 * math.tan(math.pi / 8)
+            for turned in (False, True):
+                for a2, b2 in ((rad, side / 2), (side / 2, rad)):
+                    if ax == "y":
+                        e = {"from": [r(cx - a2), r(cy), r(cz - b2)], "to": [r(cx + a2), r(cy + t), r(cz + b2)]}
+                        rot = "y"
+                    elif ax in ("z", "-z"):
+                        z0, z1 = (cz, cz + t) if ax == "z" else (cz - t, cz)
+                        e = {"from": [r(cx - a2), r(cy - b2), r(z0)], "to": [r(cx + a2), r(cy + b2), r(z1)]}
+                        rot = "z"
+                    else:
+                        x0, x1 = (cx, cx + t) if ax == "x" else (cx - t, cx)
+                        e = {"from": [r(x0), r(cy - b2), r(cz - a2)], "to": [r(x1), r(cy + b2), r(cz + a2)]}
+                        rot = "x"
+                    e["faces"] = {f: dict(dark) for f in ("north", "south", "east", "west", "up", "down")}
+                    if turned:
+                        e["rotation"] = {"origin": [r(cx), r(cy), r(cz)], "axis": rot, "angle": 45}
+                    els.append(e)
             continue
         if b[0] == "oct":
             els += octagon(off[0], off[2], b[3] * k, b[1] * k + off[1], b[2] * k + off[1], ("north", "south", "east", "west", "up", "down"), face)
@@ -555,7 +675,7 @@ def main():
     for m in ms:
         write(ASSETS / "models/item" / (m["key"] + ".json"), facing_viewer(item_model(m)))
         write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:model", "model": "studworks:item/" + m["key"],
-                                                                   "tints": [{"type": "studworks:piece_colour"}]}})
+                                                                   "tints": [{"type": "studworks:piece_colour"}, {"type": "studworks:piece_colour", "dark": 0.35}]}})
     write(ASSETS / "items/instruction_book.json", {"model": {"type": "minecraft:model", "model": "studworks:item/instruction_book"}})
     write(ASSETS / "models/item/instruction_book.json", {"parent": "minecraft:item/generated", "layer0": None} if False else
           {"parent": "minecraft:item/generated", "textures": {"layer0": "studworks:item/instruction_book"}})

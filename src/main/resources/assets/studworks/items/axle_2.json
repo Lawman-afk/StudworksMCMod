@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/axle_2",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      },
+      {
+        "type": "studworks:piece_colour",
+        "dark": 0.35
+      }
+    ]
+  }
+}

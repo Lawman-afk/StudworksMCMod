@@ -54,6 +54,26 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         }
     }
 
+    /**
+     * A Technic joint, in the piece's own frame (LDU): a pin hole (round, or an axle's cross) or one 20 long piece of a
+     * pin or axle (a shaft segment), by its middle and its axis (a unit vector). {@code cross}: an axle hole, or an
+     * axle's segment (a pin's is round). Round holes take pins and axles (turning freely); cross holes only axles.
+     */
+    public record Joint(float x, float y, float z, float ax, float ay, float az, boolean cross) {}
+
+    /** A Technic hole's radius and a joint's length along its axis (LDU; LDraw's peghole). */
+    public static final float PIN_RADIUS = 6, JOINT_LENGTH = 20;
+
+    /** The piece's Technic holes (cached). */
+    public List<Joint> pinHoles() {
+        return Points.of(this).pinHoles;
+    }
+
+    /** The piece's pin and axle segments (cached). */
+    public List<Joint> shafts() {
+        return Points.of(this).shafts;
+    }
+
     public boolean studs() {
         return top != Top.NONE;
     }
@@ -222,6 +242,12 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return sh != null && sh.ldrawOrigin() != null ? sh.ldrawOrigin() : new float[] {0, height(), 0};
     }
 
+    /** Whether LDraw has this part along z where the mod has it along x (the bush, the axle joiner). */
+    public boolean ldrawAlongZ() {
+        MouldShapes.Shape sh = MouldShapes.of(key);
+        return sh != null && sh.ldrawAlongZ();
+    }
+
     /** Height of the body in LDU (studs not counted). */
     public int height() {
         return plates * PLATE;
@@ -251,7 +277,8 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
     }
 
     /** The connector points of each mould, worked out once. */
-    private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds) {
+    private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds,
+                          List<Joint> pinHoles, List<Joint> shafts) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -309,8 +336,16 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             } else {
                 solids.add(Solid.box(-hw, 0, -hd, hw, m.height(), hd));
             }
+            List<Joint> pinHoles = sh != null && sh.pinHoles() != null ? sh.pinHoles() : List.of();
+            List<Joint> shafts = sh != null && sh.shafts() != null ? sh.shafts() : List.of();
             List<float[]> boxes = new ArrayList<>();
-            for (Solid so : solids) {
+            // A pin or axle: one box per segment, so a segment sitting in a hole can be told apart (BrickWorld.blocked).
+            for (Joint j : shafts) {
+                float h = JOINT_LENGTH / 2, r = PIN_RADIUS;
+                float hx = Math.abs(j.ax()) > 0.5f ? h : r, hy = Math.abs(j.ay()) > 0.5f ? h : r, hz = Math.abs(j.az()) > 0.5f ? h : r;
+                boxes.add(new float[] {j.x() - hx, j.y() - hy, j.z() - hz, j.x() + hx, j.y() + hy, j.z() + hz});
+            }
+            for (Solid so : shafts.isEmpty() ? solids : List.<Solid>of()) {
                 if (so.isCone()) {
                     // A cone: a few stacked square boxes inside it (for walking, aiming and overlap).
                     for (int k = 0; k < 3; k++) {
@@ -368,7 +403,8 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                     }
                 }
             }
-            return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b);
+            return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b,
+                    List.copyOf(pinHoles), List.copyOf(shafts));
         }
     }
 }

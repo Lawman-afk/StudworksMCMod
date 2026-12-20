@@ -480,6 +480,20 @@ public final class Lab {
             put(level, part, (int) (cx / 13) % 40, cx - b[0], gy + (hangs ? -b[1] : 0), cz - (b[2] + b[5]) / 2, 0);
             cx += (b[3] - b[0]) + 20;
         }
+        // Technic in a third row (z about -14).
+        double tx = ox + 20, tz = oz - 480;
+        for (String part : List.of("6541", "3700", "32000", "3701", "3894", "3702", "2730", "3895", "3703", "18654", "32523", "32316", "32524",
+                "40490", "32525", "41239", "32278", "2780", "6558", "43093", "3704", "4519", "3705", "32073", "3706", "44294", "3707", "3737",
+                "3708", "3713", "59443", "62462")) {
+            int mi = Moulds.byPart(part);
+            if (mi < 0) {
+                check(false, "a Technic part is in the catalogue: " + part);
+                continue;
+            }
+            float[] b = Moulds.get(mi).bounds();
+            put(level, part, (int) (tx / 13) % 40, tx - b[0], gy - b[1], tz - (b[2] + b[5]) / 2, 0);
+            tx += (b[3] - b[0]) + 20;
+        }
         put(level, "43722", 1, ox + 40, gy, cz + 75, 0);
         BrickWorld.Placed wedge = placedAt(level, ox + 40, gy, cz + 75);
         boolean onWedge = false;
@@ -505,6 +519,52 @@ public final class Lab {
         check(put(level, "61678", 1, ox + 240, gy, cz + 85, 0), "a 4x1 curved slope sits over a step of one plate and one of two");
         put(level, "3024", 4, ox + 280, gy, cz + 85, 0);
         check(put(level, "93273", 2, ox + 280, gy, cz + 95, 0), "a 4x1 double curved slope sits over a 1x1 plate under its middle");
+        // Technic: pins into holes, beams and bricks onto pins, axles through beams, joiners on axles.
+        put(level, "3700", 15, ox + 350, gy, cz + 75, 0);
+        BrickWorld.Placed tb = placedAt(level, ox + 350, gy, cz + 75);
+        Connect.Spot pinIn = tb == null ? null : fit(level, tb, Direction.SOUTH, "2780", 0, 0, new Vector3d(ox + 350, gy + 14, cz + 86));
+        check(pinIn != null && Math.abs(pinIn.z() - (cz + 85)) < 0.01 && Math.abs(pinIn.y() - (gy + 14)) < 0.01,
+                "a pin goes into a Technic brick's hole, half of it standing out");
+        BrickWorld.Placed pinP = pinIn == null ? null : placedAt(level, pinIn.x(), pinIn.y(), pinIn.z());
+        Connect.Spot beamOn = pinP == null ? null : fit(level, pinP, Direction.SOUTH, "32523", 1, Math.PI / 2, new Vector3d(ox + 350, gy + 14, cz + 95));
+        check(beamOn != null, "a 3 long beam goes onto the pin, turned about it");
+        boolean secondPin = false;
+        if (tb != null) {
+            for (Connect.Spot sp : Connect.onto(level, tb, Direction.NORTH, Moulds.get(Moulds.byPart("2780")), 0, new Vector3d(ox + 350, gy + 14, cz + 64))) {
+                secondPin |= BrickWorld.blocked(level, spotPlaced("2780", 0, sp).owned()) == null;
+            }
+        }
+        check(!secondPin, "a hole takes one pin");
+        put(level, "3700", 15, ox + 450, gy, cz + 75, 0);
+        BrickWorld.Placed tb2 = placedAt(level, ox + 450, gy, cz + 75);
+        Connect.Spot pin2 = tb2 == null ? null : fit(level, tb2, Direction.SOUTH, "2780", 0, 0, new Vector3d(ox + 450, gy + 14, cz + 86));
+        BrickWorld.Placed pin2P = pin2 == null ? null : placedAt(level, pin2.x(), pin2.y(), pin2.z());
+        Connect.Spot brickOn = pin2P == null ? null : fit(level, pin2P, Direction.SOUTH, "3700", 4, 0, new Vector3d(ox + 450, gy + 14, cz + 95));
+        String why = "";
+        if (brickOn == null && pin2P != null) {
+            for (Connect.Spot sp : Connect.onto(level, pin2P, Direction.SOUTH, Moulds.get(Moulds.byPart("3700")), 0, new Vector3d(ox + 450, gy + 14, cz + 95))) {
+                why += " [" + sp + " " + BrickWorld.blocked(level, spotPlaced("3700", 4, sp).owned()) + "]";
+            }
+        }
+        check(brickOn != null && Math.abs(brickOn.y() - gy) < 0.01 && Math.abs(brickOn.z() - (cz + 95)) < 0.01,
+                "a pin joins two Technic bricks face to face" + (pin2P == null ? " (no pin)" : "") + why + (brickOn != null ? " " + brickOn : ""));
+        put(level, "32523", 1, ox + 530, gy, cz + 95, 0);
+        BrickWorld.Placed beamFlat = placedAt(level, ox + 530, gy, cz + 95);
+        Connect.Spot axleIn = beamFlat == null ? null : fit(level, beamFlat, Direction.UP, "4519", 0, 0, new Vector3d(ox + 530, gy + 20, cz + 95));
+        check(axleIn != null, "an axle goes into a beam's hole, standing up");
+        BrickWorld.Placed axleP = axleIn == null ? null : placedAt(level, axleIn.x(), axleIn.y(), axleIn.z());
+        Connect.Spot joinOn = axleP == null ? null : fit(level, axleP, Direction.UP, "59443", 4, 0, new Vector3d(ox + 530, gy + 50, cz + 95));
+        check(joinOn != null, "an axle joiner goes onto the axle");
+        BrickWorld.Placed joinP = joinOn == null ? null : placedAt(level, joinOn.x(), joinOn.y(), joinOn.z());
+        boolean pinInCross = false;
+        if (joinP != null) {
+            for (Direction d : Direction.values()) {
+                for (Connect.Spot sp : Connect.onto(level, joinP, d, Moulds.get(Moulds.byPart("2780")), 0, new Vector3d(joinOn.x(), joinOn.y() + 20, joinOn.z()))) {
+                    pinInCross |= BrickWorld.blocked(level, spotPlaced("2780", 0, sp).owned()) == null;
+                }
+            }
+        }
+        check(!pinInCross, "a pin does not go into an axle hole");
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -528,6 +588,16 @@ public final class Lab {
                     pz = p.cell().getZ() * (double) L + p.piece().z();
             if (Math.abs(px - x) < 0.01 && Math.abs(py - y) < 0.01 && Math.abs(pz - z) < 0.01) {
                 return p;
+            }
+        }
+        return null;
+    }
+
+    /** Places a held part at the first of its places on a target that fits; that place, or null. */
+    private static Connect.Spot fit(ServerLevel level, BrickWorld.Placed target, Direction face, String part, int colour, double rel, Vector3d aim) {
+        for (Connect.Spot sp : Connect.onto(level, target, face, Moulds.get(Moulds.byPart(part)), rel, aim)) {
+            if (putSpot(level, part, colour, sp)) {
+                return sp;
             }
         }
         return null;
@@ -732,6 +802,8 @@ public final class Lab {
                 new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "4286", "60481", "4460b", "3747b", "54200"))),
                 new View("curves", new Vec3(31.0, ground + 2.4, -10.2), 200f, 32f, mc -> hotbar(mc, List.of("11477", "93273", "43722", "51739", "25269", "30565", "4589"))),
                 new View("cutouts", new Vec3(32.9, ground + 1.65, -10.2), 125f, 38f, mc -> hotbar(mc, List.of("4589", "3942c", "6233", "11477", "61678", "93273", "50950"))),
+                new View("technic", new Vec3(34.2, ground + 1.7, -9.9), 150f, 35f, mc -> hotbar(mc, List.of("3700", "3701", "32523", "32316", "2780", "4519", "59443"))),
+                new View("technic_close", new Vec3(33.3, ground + 1.62, -10.5), 160f, 50f, mc -> hotbar(mc, List.of("43093", "6558", "3713", "62462", "18654", "32000", "3706"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -817,7 +889,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("3700", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("4865b", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,

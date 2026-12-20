@@ -71,6 +71,133 @@ public final class Connect {
         return out;
     }
 
+    /** A Technic joint in the world: its middle (LDU), its axis (unit) and whether it is an axle's (cross). */
+    record Axis(Vector3d at, Vector3d axis, boolean cross) {}
+
+    /** A placed piece's Technic joints (its pin holes, or its shaft segments) in the world. */
+    static List<Axis> joints(BrickWorld.Placed p, List<Mould.Joint> js) {
+        Vector3d o = origin(p);
+        Quaterniond q = turn(p.piece());
+        List<Axis> out = new ArrayList<>(js.size());
+        for (Mould.Joint j : js) {
+            out.add(new Axis(q.transform(new Vector3d(j.x(), j.y(), j.z())).add(o), q.transform(new Vector3d(j.ax(), j.ay(), j.az())), j.cross()));
+        }
+        return out;
+    }
+
+    /** Whether a shaft segment fits a hole: on its axis, at its middle; a pin's needs a round hole. */
+    static boolean fits(Axis shaft, Axis hole) {
+        return Math.abs(shaft.axis.dot(hole.axis)) > 0.999 && shaft.at.distance(hole.at) < TOL && (shaft.cross || !hole.cross);
+    }
+
+    /**
+     * Whether shaft segment {@code seg} of a placed piece sits in one of another piece's holes (BrickWorld.blocked
+     * lets them overlap there).
+     */
+    public static boolean seated(BrickWorld.Placed shaftPiece, int seg, BrickWorld.Placed holePiece) {
+        List<Mould.Joint> js = shaftPiece.piece().shape().shafts();
+        if (seg >= js.size() || holePiece.piece().shape().pinHoles().isEmpty()) {
+            return false;
+        }
+        Axis s = joints(shaftPiece, List.of(js.get(seg))).getFirst();
+        for (Axis h : joints(holePiece, holePiece.piece().shape().pinHoles())) {
+            if (fits(s, h)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Technic places (DESIGN §7): a held pin or axle into a target's hole that opens on the aimed face (a segment in
+     * the hole, the rest standing out of the face; the anchor picks which segment), or a held piece with holes onto a
+     * target pin's or axle's free segment (the anchor picks which hole). A pin turns freely in a round hole, so the
+     * angle ({@code rel}) turns the held piece about the axis.
+     */
+    private static void technic(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor,
+                                List<Spot> out) {
+        Mould tm = target.piece().shape();
+        List<Vector3d> seen = new ArrayList<>();
+        Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
+        List<Mould.Joint> shafts = held.shafts();
+        if (!shafts.isEmpty() && !tm.pinHoles().isEmpty()) {
+            for (Axis h : joints(target, tm.pinHoles())) {
+                if (Math.abs(h.axis.dot(faceN)) < 0.999) {
+                    continue;
+                }
+                // The shaft's x along the face's normal, turned about it; segment j at the hole's middle.
+                Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(1, 0, 0, faceN.x, faceN.y, faceN.z));
+                for (int j = 0; j < shafts.size(); j++) {
+                    if (anchor >= 0 && j != Math.floorMod(anchor, shafts.size())) {
+                        continue;
+                    }
+                    Mould.Joint sj = shafts.get(j);
+                    if (sj.cross() ? false : h.cross) {
+                        continue;                               // (a pin's segment in an axle hole)
+                    }
+                    Vector3d at = new Vector3d(h.at).sub(q.transform(new Vector3d(sj.x(), sj.y(), sj.z())));
+                    put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), faceN) + j * 0.01, h.at);
+                }
+            }
+        }
+        List<Mould.Joint> holes = held.pinHoles();
+        if (!holes.isEmpty() && !tm.shafts().isEmpty()) {
+            List<Axis> segs = joints(target, tm.shafts());
+            for (Axis s : segs) {
+                if (taken(level, target, s)) {
+                    continue;
+                }
+                Vector3d a = s.axis;
+                for (int i = 0; i < holes.size(); i++) {
+                    if (anchor >= 0 && i != Math.floorMod(anchor, holes.size())) {
+                        continue;
+                    }
+                    Mould.Joint hj = holes.get(i);
+                    if (hj.cross() && !s.cross) {
+                        continue;                               // (an axle hole on a pin)
+                    }
+                    Quaterniond q = new Quaterniond().rotateAxis(rel, a.x, a.y, a.z).mul(new Quaterniond().rotationTo(hj.ax(), hj.ay(), hj.az(), a.x, a.y, a.z));
+                    Vector3d at = new Vector3d(s.at).sub(q.transform(new Vector3d(hj.x(), hj.y(), hj.z())));
+                    put(out, seen, at, q, new Vector3d(s.at).distance(aim) + at.distance(aim) * 0.01, s.at);   // (the body toward the aim)
+                }
+            }
+        }
+    }
+
+    /** Whether a shaft segment already sits in some other piece's hole. */
+    private static boolean taken(BlockGetter level, BrickWorld.Placed shaftPiece, Axis seg) {
+        int l = shaftPiece.piece().lduPerBlock();
+        AABB area = new AABB(seg.at.x / l - 0.3, seg.at.y / l - 0.3, seg.at.z / l - 0.3, seg.at.x / l + 0.3, seg.at.y / l + 0.3, seg.at.z / l + 0.3);
+        java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (BlockPos pos : BrickWorld.cells(area)) {
+            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+                if (p.piece() == shaftPiece.piece() || !done.add(p.piece()) || p.piece().shape().pinHoles().isEmpty()) {
+                    continue;
+                }
+                for (Axis h : joints(p, p.piece().shape().pinHoles())) {
+                    if (fits(seg, h)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A Technic spot, once. */
+    private static void put(List<Spot> out, List<Vector3d> seen, Vector3d at, Quaterniond q, double rank, Vector3d pin) {
+        if (rank > REACH * 3) {
+            return;
+        }
+        for (Vector3d v : seen) {
+            if (v.distance(at) < 0.01) {
+                return;
+            }
+        }
+        seen.add(at);
+        out.add(new Spot(at.x, at.y, at.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), rank, new Vector3d(pin)));
+    }
+
     /** A placed piece's holes in the world (they point down out of its underside). */
     private static List<Point> holes(BrickWorld.Placed p) {
         Vector3d o = origin(p);
@@ -105,6 +232,7 @@ public final class Connect {
      */
     public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor) {
         List<Spot> out = new ArrayList<>();
+        technic(level, target, face, held, rel, aim, anchor, out);
         Piece t = target.piece();
         Quaterniond qt = turn(t);
         Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());

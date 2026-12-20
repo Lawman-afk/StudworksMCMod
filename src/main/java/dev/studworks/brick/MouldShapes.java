@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.studworks.brick.Mould.Joint;
 import dev.studworks.brick.Mould.Solid;
 import dev.studworks.brick.Mould.Stud;
 
@@ -19,7 +20,12 @@ import dev.studworks.brick.Mould.Stud;
  */
 public final class MouldShapes {
     /** A shape: solids, studs, holes ({x, z} pairs) and LDraw origin ({x, y, z}); null for the mould's usual. */
-    public record Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin) {}
+    public record Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
+                        @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ) {
+        public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin) {
+            this(solids, studs, holes, ldrawOrigin, null, null, false);
+        }
+    }
 
     private static final Map<String, Shape> SHAPES = Map.ofEntries(
             // Slope 45 2x2 (3039): one row of studs at the back, then down 20 over 20 to a 4 high lip.
@@ -120,9 +126,138 @@ public final class MouldShapes {
             Map.entry("bracket_2x2_2x2_up", new Shape(List.of(Solid.box(-20, 0, -20, 20, 8, 20), Solid.box(-20, 0, 20, 20, 48, 28)),
                     List.of(new Stud(-10, 8, -10, 0, 1, 0), new Stud(10, 8, -10, 0, 1, 0), new Stud(-10, 8, 10, 0, 1, 0), new Stud(10, 8, 10, 0, 1, 0),
                             new Stud(-10, 18, 28, 0, 0, 1), new Stud(10, 18, 28, 0, 0, 1), new Stud(-10, 38, 28, 0, 0, 1), new Stud(10, 38, 28, 0, 0, 1)),
-                    null, null)));
+                    null, null)),
+            // Technic (LDraw files read 2026-12-20): bricks with pin holes through their sides (holes 14 up, between the
+            // studs; the 1x2 with two holes under its studs), studless beams lying flat (holes upright), pins and axles
+            // (segments 20 long along x, from the middle), and the joiners and bush (holes along x).
+            Map.entry("technic_1x1", technic(1, 0)),
+            Map.entry("technic_1x2", technic(2, 0)),
+            Map.entry("technic_1x2_two_holes", technic(2, -10, 10)),
+            Map.entry("technic_1x4", technic(4, -20, 0, 20)),
+            Map.entry("technic_1x6", technic(6, -40, -20, 0, 20, 40)),
+            Map.entry("technic_1x8", technic(8, -60, -40, -20, 0, 20, 40, 60)),
+            Map.entry("technic_1x10", technic(10, -80, -60, -40, -20, 0, 20, 40, 60, 80)),
+            Map.entry("technic_1x12", technic(12, -100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100)),
+            Map.entry("technic_1x16", technic(16, -140, -120, -100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100, 120, 140)),
+            Map.entry("beam_1", beam(1)),
+            Map.entry("beam_3", beam(3)),
+            Map.entry("beam_5", beam(5)),
+            Map.entry("beam_7", beam(7)),
+            Map.entry("beam_9", beam(9)),
+            Map.entry("beam_11", beam(11)),
+            Map.entry("beam_13", beam(13)),
+            Map.entry("beam_15", beam(15)),
+            Map.entry("pin", shaft("PP")),
+            Map.entry("pin_long", shaft("PPP")),
+            Map.entry("axle_pin", shaft("AP")),
+            Map.entry("axle_2", shaft("AA")),
+            Map.entry("axle_3", shaft("AAA")),
+            Map.entry("axle_4", shaft("AAAA")),
+            Map.entry("axle_5", shaft("AAAAA")),
+            Map.entry("axle_6", shaft("AAAAAA")),
+            Map.entry("axle_7", shaft("AAAAAAA")),
+            Map.entry("axle_8", shaft("AAAAAAAA")),
+            Map.entry("axle_10", shaft("AAAAAAAAAA")),
+            Map.entry("axle_12", shaft("AAAAAAAAAAAA")),
+            Map.entry("bush", joiner(1, true, 6.5f, 9, true)),
+            Map.entry("axle_joiner", joiner(2, true, 8, 0, true)),
+            Map.entry("pin_joiner", joiner(2, false, 8, 0, false)));
 
     private MouldShapes() {}
+
+    /** A Technic brick {@code n} studs long (1 deep, a brick high): pin holes along z, 14 up, at these x. */
+    private static Shape technic(int n, float... xs) {
+        List<Joint> holes = new java.util.ArrayList<>();
+        for (float x : xs) {
+            holes.add(new Joint(x, 14, 0, 0, 0, 1, false));
+        }
+        return new Shape(null, null, null, null, holes, null, false);
+    }
+
+    /** A studless beam {@code n} holes long, lying flat along z: 20 high, 18 wide, round ends; holes upright. */
+    private static Shape beam(int n) {
+        float r = 9, end = (n - 1) * 10f;
+        List<Float> xz = new java.util.ArrayList<>();
+        int k = 8;
+        for (int i = 0; i <= k; i++) {                           // the front end (+z), from +x round to -x
+            double a = Math.PI * i / k;
+            xz.add((float) (r * Math.cos(a)));
+            xz.add((float) (end + r * Math.sin(a)));
+        }
+        for (int i = 0; i <= k; i++) {                           // the back end (-z), from -x round to +x
+            double a = Math.PI + Math.PI * i / k;
+            xz.add((float) (r * Math.cos(a)));
+            xz.add((float) (-end + r * Math.sin(a)));
+        }
+        float[] o = new float[xz.size()];
+        for (int i = 0; i < o.length; i++) {
+            o[i] = xz.get(i);
+        }
+        List<Joint> holes = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            holes.add(new Joint(0, 10, -end + i * 20, 0, 1, 0, false));
+        }
+        return new Shape(List.of(Solid.upright(0, 20, o)), List.of(), List.of(), new float[] {0, 10, 0}, holes, null, false);
+    }
+
+    /** A pin or axle along x from its middle: one letter per 20 long segment, P a pin's (round), A an axle's (a cross). */
+    private static Shape shaft(String segs) {
+        int n = segs.length();
+        List<Joint> joints = new java.util.ArrayList<>();
+        List<Solid> solids = new java.util.ArrayList<>();
+        float x0 = -n * 10f;
+        for (int i = 0; i < n; ) {
+            char c = segs.charAt(i);
+            int j = i;
+            while (j < n && segs.charAt(j) == c) {
+                j++;
+            }
+            float a = x0 + i * 20, b = x0 + j * 20;
+            if (c == 'P') {
+                solids.add(new Solid(a, b, circle(Mould.PIN_RADIUS, 16)));
+            } else {
+                solids.add(Solid.box(a, -2, -6, b, 2, 6));
+                solids.add(Solid.box(a, -6, -2, b, 6, 2));
+            }
+            i = j;
+        }
+        for (int i = 0; i < n; i++) {
+            joints.add(new Joint(x0 + 10 + i * 20, 0, 0, 1, 0, 0, segs.charAt(i) == 'A'));
+        }
+        return new Shape(solids, List.of(), List.of(), new float[] {0, 0, 0}, null, joints, false);
+    }
+
+    /**
+     * A round joiner along x, {@code n} holes long, its holes along its axis ({@code cross}: axle holes), radius {@code r};
+     * with flanges (radius {@code flange}) at its ends if above 0 (the bush). {@code alongZ}: LDraw has it along z.
+     */
+    private static Shape joiner(int n, boolean cross, float r, float flange, boolean alongZ) {
+        float h = n * 10f;
+        List<Solid> solids = new java.util.ArrayList<>();
+        if (flange > 0) {
+            solids.add(new Solid(-h, -h + 2, circle(flange, 16)));
+            solids.add(new Solid(-h + 2, h - 2, circle(r, 16)));
+            solids.add(new Solid(h - 2, h, circle(flange, 16)));
+        } else {
+            solids.add(new Solid(-h, h, circle(r, 16)));
+        }
+        List<Joint> holes = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            holes.add(new Joint(-h + 10 + i * 20, 0, 0, 1, 0, 0, cross));
+        }
+        return new Shape(solids, List.of(), List.of(), new float[] {0, 0, 0}, holes, null, alongZ);
+    }
+
+    /** A circle's outline ((z, y) pairs about the axis), {@code n} sides, a side flat at the bottom. */
+    private static float[] circle(float r, int n) {
+        float[] o = new float[n * 2];
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * (i + 0.5) / n;
+            o[2 * i] = (float) (r * Math.cos(a));
+            o[2 * i + 1] = (float) (r * Math.sin(a));
+        }
+        return o;
+    }
 
     public static @Nullable Shape of(String key) {
         return SHAPES.get(key);

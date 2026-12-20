@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "studworks:item/technic_1x2_two_holes",
+    "tints": [
+      {
+        "type": "studworks:piece_colour"
+      },
+      {
+        "type": "studworks:piece_colour",
+        "dark": 0.35
+      }
+    ]
+  }
+}

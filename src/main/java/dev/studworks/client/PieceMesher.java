@@ -94,6 +94,7 @@ public final class PieceMesher {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
+        c.holes = m.pinHoles().isEmpty() ? null : m.pinHoles();
         if (seams && !dev.studworks.brick.Palette.get(p.colour()).transparent()) {
             c.others = covers;
             c.self = p.bodyBoxes();
@@ -123,6 +124,11 @@ public final class PieceMesher {
                     }
                 } else {
                     c.prism(so, inset);
+                }
+            }
+            if (c.holes != null) {
+                for (Mould.Joint j : c.holes) {
+                    c.holeWall(j);
                 }
             }
             c.solids = null;
@@ -303,12 +309,197 @@ public final class PieceMesher {
                 }
                 return;
             }
+            if (holes != null) {
+                // Faces a Technic hole opens on, cut round it.
+                float[] lo = {x0, y0, z0}, hi = {x1, y1, z1};
+                for (int axis = 0; axis < 3; axis++) {
+                    int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                    float[] poly = {lo[u], lo[v], hi[u], lo[v], hi[u], hi[v], lo[u], hi[v]};
+                    for (int side = 0; side < 2; side++) {
+                        float w = side == 0 ? lo[axis] : hi[axis];
+                        if (!holedFace(poly, axis, w, side == 0 ? -1 : 1)) {
+                            float[] q = new float[12];
+                            for (int k = 0; k < 4; k++) {
+                                q[3 * k + axis] = w;
+                                q[3 * k + u] = poly[2 * k];
+                                q[3 * k + v] = poly[2 * k + 1];
+                            }
+                            float[] n = new float[3];
+                            n[axis] = side == 0 ? -1 : 1;
+                            quad(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11], n[0], n[1], n[2]);
+                        }
+                    }
+                }
+                return;
+            }
             quad(x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0);
             quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0);
             quad(x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, 0, 0, -1);
             quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1);
             quad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0);
             quad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0);
+        }
+
+        /** The piece's Technic holes (null for none). */
+        List<Mould.Joint> holes;
+
+        /**
+         * A face square to {@code axis} at {@code w} (normal {@code sign} along it), outline {@code poly} ((u, v) pairs in
+         * the next two axes' order, convex), with the Technic holes that open on it cut out: split between the holes,
+         * each part fanned from its hole's 16-sided rim out to its edge. False if no hole opens on it (nothing drawn).
+         */
+        boolean holedFace(float[] poly, int axis, float w, float sign) {
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            List<float[]> on = new ArrayList<>();
+            for (Mould.Joint j : holes) {
+                float[] c = {j.x(), j.y(), j.z()}, d = {j.ax(), j.ay(), j.az()};
+                if (Math.abs(d[axis]) < 0.5f || Math.abs(Math.abs(c[axis] - w) - Mould.JOINT_LENGTH / 2) > 0.6f) {
+                    continue;
+                }
+                if (inside(poly, c[u], c[v])) {
+                    on.add(new float[] {c[u], c[v]});
+                }
+            }
+            if (on.isEmpty()) {
+                return false;
+            }
+            // Split between neighbouring holes, along the way they are spread.
+            boolean alongU = on.size() < 2 || Math.abs(on.get(0)[0] - on.get(1)[0]) > Math.abs(on.get(0)[1] - on.get(1)[1]);
+            int k = alongU ? 0 : 1;
+            on.sort((a, b) -> Float.compare(a[k], b[k]));
+            for (int i = 0; i < on.size(); i++) {
+                float[] cell = poly;
+                if (i > 0) {
+                    cell = clip(cell, k, (on.get(i - 1)[k] + on.get(i)[k]) / 2, true);
+                }
+                if (i + 1 < on.size()) {
+                    cell = clip(cell, k, (on.get(i)[k] + on.get(i + 1)[k]) / 2, false);
+                }
+                ring(cell, on.get(i), axis, w, sign);
+            }
+            return true;
+        }
+
+        /** One part of a holed face: from the hole's rim out to the part's outline, by rays through both's corners. */
+        private void ring(float[] cell, float[] c, int axis, float w, float sign) {
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            int sides = 16;
+            float r = Mould.PIN_RADIUS;
+            float[] rim = new float[sides * 2];
+            List<Double> angles = new ArrayList<>();
+            for (int i = 0; i < sides; i++) {
+                double a = Math.PI * 2 * (i + 0.5) / sides;
+                rim[2 * i] = c[0] + (float) (r * Math.cos(a));
+                rim[2 * i + 1] = c[1] + (float) (r * Math.sin(a));
+                angles.add(a);
+            }
+            for (int i = 0; i < cell.length; i += 2) {
+                double a = Math.atan2(cell[i + 1] - c[1], cell[i] - c[0]);
+                angles.add(a < 0 ? a + Math.PI * 2 : a);
+            }
+            angles.sort(Double::compare);
+            float[] q = new float[12], n = new float[3];
+            n[axis] = sign;
+            for (int i = 0; i < angles.size(); i++) {
+                double a0 = angles.get(i), a1 = angles.get((i + 1) % angles.size()) + (i + 1 == angles.size() ? Math.PI * 2 : 0);
+                if (a1 - a0 < 1e-5) {
+                    continue;
+                }
+                float[] in0 = hit(rim, c, a0), in1 = hit(rim, c, a1), out0 = hit(cell, c, a0), out1 = hit(cell, c, a1);
+                float[][] pts = {in0, in1, out1, out0};
+                for (int t = 0; t < 4; t++) {
+                    q[3 * t + axis] = w;
+                    q[3 * t + u] = pts[t][0];
+                    q[3 * t + v] = pts[t][1];
+                }
+                quad(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11], n[0], n[1], n[2]);
+            }
+        }
+
+        /** Where a ray from c at angle a leaves a convex outline ((u, v) pairs). */
+        private static float[] hit(float[] poly, float[] c, double a) {
+            double dx = Math.cos(a), dy = Math.sin(a), best = Double.MAX_VALUE;
+            int n = poly.length / 2;
+            for (int i = 0; i < n; i++) {
+                double px = poly[2 * i], py = poly[2 * i + 1], qx = poly[(2 * i + 2) % poly.length], qy = poly[(2 * i + 3) % poly.length];
+                double ex = qx - px, ey = qy - py, den = dx * ey - dy * ex;
+                if (Math.abs(den) < 1e-9) {
+                    continue;
+                }
+                double t = ((px - c[0]) * ey - (py - c[1]) * ex) / den, s = ((px - c[0]) * dy - (py - c[1]) * dx) / den;
+                if (t > 1e-6 && s >= -1e-6 && s <= 1 + 1e-6 && t < best) {
+                    best = t;
+                }
+            }
+            if (best == Double.MAX_VALUE) {
+                best = 0;
+            }
+            return new float[] {(float) (c[0] + dx * best), (float) (c[1] + dy * best)};
+        }
+
+        /** Whether a point lies inside a convex outline ((u, v) pairs, either way round). */
+        private static boolean inside(float[] poly, float x, float y) {
+            int n = poly.length / 2;
+            float sign = 0;
+            for (int i = 0; i < n; i++) {
+                float px = poly[2 * i], py = poly[2 * i + 1], qx = poly[(2 * i + 2) % poly.length], qy = poly[(2 * i + 3) % poly.length];
+                float cr = (qx - px) * (y - py) - (qy - py) * (x - px);
+                if (Math.abs(cr) < 1e-4f) {
+                    continue;
+                }
+                if (sign == 0) {
+                    sign = Math.signum(cr);
+                } else if (Math.signum(cr) != sign) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** A convex outline cut to coordinate k (0: u, 1: v) at least ({@code above}) or at most {@code at}. */
+        private static float[] clip(float[] poly, int k, float at, boolean above) {
+            List<float[]> out = new ArrayList<>();
+            int n = poly.length / 2;
+            for (int i = 0; i < n; i++) {
+                float[] a = {poly[2 * i], poly[2 * i + 1]}, b = {poly[(2 * i + 2) % poly.length], poly[(2 * i + 3) % poly.length]};
+                boolean ina = above ? a[k] >= at - 1e-5f : a[k] <= at + 1e-5f, inb = above ? b[k] >= at - 1e-5f : b[k] <= at + 1e-5f;
+                if (ina) {
+                    out.add(a);
+                }
+                if (ina != inb) {
+                    float t = (at - a[k]) / (b[k] - a[k]);
+                    out.add(new float[] {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
+                }
+            }
+            float[] o = new float[out.size() * 2];
+            for (int i = 0; i < out.size(); i++) {
+                o[2 * i] = out.get(i)[0];
+                o[2 * i + 1] = out.get(i)[1];
+            }
+            return o;
+        }
+
+        /** A Technic hole's inside: 16 faces round its axis, facing in, from one end to the other. */
+        void holeWall(Mould.Joint j) {
+            float[] c = {j.x(), j.y(), j.z()}, d = {j.ax(), j.ay(), j.az()};
+            int axis = Math.abs(d[0]) > 0.5f ? 0 : Math.abs(d[1]) > 0.5f ? 1 : 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
+            float h = Mould.JOINT_LENGTH / 2, r = Mould.PIN_RADIUS;
+            int sides = 16;
+            float[] q = new float[12], n = new float[3];
+            for (int i = 0; i < sides; i++) {
+                double a0 = Math.PI * 2 * (i + 0.5) / sides, a1 = Math.PI * 2 * (i + 1.5) / sides, am = (a0 + a1) / 2;
+                float[][] pts = {{(float) Math.cos(a0), (float) Math.sin(a0), -h}, {(float) Math.cos(a1), (float) Math.sin(a1), -h},
+                        {(float) Math.cos(a1), (float) Math.sin(a1), h}, {(float) Math.cos(a0), (float) Math.sin(a0), h}};
+                for (int t = 0; t < 4; t++) {
+                    q[3 * t + axis] = c[axis] + pts[t][2];
+                    q[3 * t + u] = c[u] + r * pts[t][0];
+                    q[3 * t + v] = c[v] + r * pts[t][1];
+                }
+                n[axis] = 0;
+                n[u] = (float) -Math.cos(am);
+                n[v] = (float) -Math.sin(am);
+                quad(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11], n[0], n[1], n[2]);
+            }
         }
 
         /** A round body (a round plate, brick or tile): a 24-sided prism from y0 to y1, with its top and bottom. */
@@ -568,9 +759,26 @@ public final class PieceMesher {
                         v ? zs[j] : x1, v ? x1 : ys[j], v ? ys[j] : zs[j], v ? zs[j] : x0, v ? x0 : ys[j], v ? ys[j] : zs[j],
                         v ? nz / nl : 0, v ? 0 : ny / nl, v ? ny / nl : nz / nl);
             }
+            boolean[] cut = new boolean[2];
+            if (holes != null) {
+                // Caps a Technic hole opens on (a beam's top and bottom, a joiner's ends), cut round it.
+                boolean v = so.vertical();
+                float[] poly = new float[2 * n];
+                for (int i = 0; i < n; i++) {
+                    // the cap's plane: an upright prism's is y (u = z, v = x), an along-x prism's is x (u = y, v = z)
+                    poly[2 * i] = ys[i];
+                    poly[2 * i + 1] = zs[i];
+                }
+                for (int side = 0; side < 2; side++) {
+                    cut[side] = holedFace(poly, v ? 1 : 0, side == 0 ? x0 : x1, side == 0 ? -1 : 1);
+                }
+            }
             for (int i = 1; i + 1 < n; i++) {
                 for (float x : new float[] {x0, x1}) {
                     float nx = x == x0 ? -1 : 1;
+                    if (cut[x == x0 ? 0 : 1]) {
+                        continue;
+                    }
                     if (so.vertical()) {
                         quad(zs[0], x, ys[0], zs[i], x, ys[i], zs[i + 1], x, ys[i + 1], zs[i + 1], x, ys[i + 1], 0, nx, 0);
                     } else {

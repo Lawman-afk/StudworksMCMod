@@ -57,12 +57,19 @@ public class StudworksClient {
     }
 
     /** An item model's tint: the piece's colour. */
-    public record PieceColour() implements ItemTintSource {
-        public static final MapCodec<PieceColour> CODEC = MapCodec.unit(new PieceColour());
+    /** The piece's colour; {@code dark} below 1 darkens it (the insides of holes in icons). */
+    public record PieceColour(float dark) implements ItemTintSource {
+        public static final MapCodec<PieceColour> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(
+                i -> i.group(com.mojang.serialization.Codec.FLOAT.optionalFieldOf("dark", 1f).forGetter(PieceColour::dark)).apply(i, PieceColour::new));
 
         @Override
         public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
-            return 0xFF000000 | Palette.get(PieceItem.colour(stack)).rgb();
+            int rgb = Palette.get(PieceItem.colour(stack)).rgb();
+            if (dark >= 1) {
+                return 0xFF000000 | rgb;
+            }
+            int r = (int) (((rgb >> 16) & 0xFF) * dark), g = (int) (((rgb >> 8) & 0xFF) * dark), b = (int) ((rgb & 0xFF) * dark);
+            return 0xFF000000 | r << 16 | g << 8 | b;
         }
 
         @Override

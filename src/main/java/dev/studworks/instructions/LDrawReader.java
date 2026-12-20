@@ -159,7 +159,8 @@ public final class LDrawReader {
         double bx = where.x + down.x, by = where.y + down.y, bz = where.z + down.z;
         // Into the mod's frame: F = diag(1, -1, -1).
         Matrix3f f = new Matrix3f().scaling(1, -1, -1);
-        Matrix3f r = new Matrix3f(f).mul(turn).mul(f);
+        Matrix3f t = mould >= 0 && Moulds.get(mould).ldrawAlongZ() ? new Matrix3f(turn).mul(new Matrix3f().rotationY((float) (Math.PI / 2))) : turn;
+        Matrix3f r = new Matrix3f(f).mul(t).mul(f);
         Quaternionf q = r.determinant() > 0 ? new Quaternionf().setFromNormalized(r) : new Quaternionf();
         return new Planned(mould, part, colour, (float) bx, (float) -by, (float) -bz, q.x, q.y, q.z, q.w);
     }

@@ -5,6 +5,10 @@
     "tints": [
       {
         "type": "studworks:piece_colour"
+      },
+      {
+        "type": "studworks:piece_colour",
+        "dark": 0.35
       }
     ]
   }
