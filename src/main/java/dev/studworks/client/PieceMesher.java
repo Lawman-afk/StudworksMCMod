@@ -60,6 +60,13 @@ public final class PieceMesher {
     public static final boolean SEAMS = false;
 
     /**
+     * Every box edge of a piece's body is cut at 45 degrees this far in (LDU): a very slight bevel, so edges catch the
+     * light and two pieces side by side show a fine groove where they meet, as real bricks do (the user's idea,
+     * 2026-12-20). The outer size doesn't change.
+     */
+    public static final float BEVEL = 0.7f;
+
+    /**
      * Seams the way brick renders and games make them (researched 2026-12-20, after a darker shade and then a black line
      * both looked wrong to the user): not a drawn line but rounded edges. Where two pieces meet, a strip {@link #SEAM}
      * wide along each face's edge is shaded as if it turned toward the edge (lighter where it would face up, darker where
@@ -67,7 +74,7 @@ public final class PieceMesher {
      */
     public static final float SEAM = 1.2f, CORE = 0.3f;
     /** Shades a seam strip can take (shares of the colour); the cell's tint list holds each colour at each of them. */
-    public static final float[] SHADES = {0.40f, 0.55f, 0.68f, 0.78f, 0.86f, 0.93f, 1.0f, 1.07f, 1.14f};
+    public static final float[] SHADES = {0.40f, 0.55f, 0.68f, 0.78f, 0.86f, 0.93f, 1.0f, 1.07f, 1.14f, 1.22f, 1.30f};
 
     /**
      * How far a ghost is drawn in from the piece's true faces (LDU): a ghost's faces lying exactly on the surface under
@@ -94,6 +101,9 @@ public final class PieceMesher {
         Mould m = p.shape();
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
+        if (inset == 0) {
+            c.bevel = BEVEL;                                    // (the world's pieces; ghosts stay plain)
+        }
         if (seams && !dev.studworks.brick.Palette.get(p.colour()).transparent()) {
             c.others = covers;
             c.self = p.bodyBoxes();
@@ -189,7 +199,15 @@ public final class PieceMesher {
         List<AABB> others, self;
         private final Vector3f probe = new Vector3f();
 
+        /** The bevel for this piece's boxes (LDU), 0 for none. */
+        float bevel;
+
         void box(float x0, float y0, float z0, float x1, float y1, float z1) {
+            float b = bevel;
+            if (b > 0 && others == null && x1 - x0 > 3 * b && y1 - y0 > 3 * b && z1 - z0 > 3 * b) {
+                bevelled(new float[] {x0, y0, z0}, new float[] {x1, y1, z1}, b);
+                return;
+            }
             if (others != null) {
                 float[] lo = {x0, y0, z0}, hi = {x1, y1, z1};
                 for (int axis = 0; axis < 3; axis++) {
@@ -465,6 +483,84 @@ public final class PieceMesher {
                     quad(x, ys[0], zs[0], x, ys[i], zs[i], x, ys[i + 1], zs[i + 1], x, ys[i + 1], zs[i + 1], nx, 0, 0);
                 }
             }
+        }
+
+        /**
+         * A box with every edge cut at 45 degrees {@code b} in: its six faces drawn {@code b} smaller each way, a strip
+         * along each of the 12 edges, and a little triangle at each of the 8 corners. Strips and corners lean between
+         * the faces they join, so each is coloured as the game would light that lean ({@link #leaning}).
+         */
+        private void bevelled(float[] lo, float[] hi, float b) {
+            for (int axis = 0; axis < 3; axis++) {
+                int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+                for (int side = 0; side < 2; side++) {
+                    float plane = side == 0 ? lo[axis] : hi[axis];
+                    rect(axis, side == 1, plane, lo[ua] + b, hi[ua] - b, lo[va] + b, hi[va] - b, colour);
+                }
+            }
+            // Edges: along axis e, between the faces across a (side sa) and across c (side sc).
+            for (int e = 0; e < 3; e++) {
+                int a = (e + 1) % 3, c = (e + 2) % 3;
+                for (int sa = 0; sa < 2; sa++) {
+                    for (int sc = 0; sc < 2; sc++) {
+                        float pa = sa == 0 ? lo[a] : hi[a], pc = sc == 0 ? lo[c] : hi[c];
+                        float da = sa == 0 ? b : -b, dc = sc == 0 ? b : -b;     // inward
+                        float[] p0 = new float[3], p1 = new float[3], p2 = new float[3], p3 = new float[3];
+                        p0[e] = lo[e] + b; p0[a] = pa; p0[c] = pc + dc;
+                        p1[e] = hi[e] - b; p1[a] = pa; p1[c] = pc + dc;
+                        p2[e] = hi[e] - b; p2[a] = pa + da; p2[c] = pc;
+                        p3[e] = lo[e] + b; p3[a] = pa + da; p3[c] = pc;
+                        float[] n = new float[3];
+                        n[a] = sa == 0 ? -1 : 1;
+                        n[c] = sc == 0 ? -1 : 1;
+                        leaning(n, p0, p1, p2, p3);
+                    }
+                }
+            }
+            // Corners: the triangle between the three faces' cut corners.
+            for (int k = 0; k < 8; k++) {
+                float[] corner = new float[3], n = new float[3];
+                for (int i = 0; i < 3; i++) {
+                    boolean high = (k >> i & 1) == 1;
+                    corner[i] = high ? hi[i] : lo[i];
+                    n[i] = high ? 1 : -1;
+                }
+                float[][] t = new float[3][];
+                for (int i = 0; i < 3; i++) {
+                    float[] pt = corner.clone();
+                    for (int j = 0; j < 3; j++) {
+                        if (j != i) {
+                            pt[j] -= n[j] * b;
+                        }
+                    }
+                    t[i] = pt;
+                }
+                leaning(n, t[0], t[1], t[2], t[2]);
+            }
+        }
+
+        /** A quad leaning between faces (normal {@code n}, the piece's frame), coloured as the game lights that lean. */
+        private void leaning(float[] n, float[] p0, float[] p1, float[] p2, float[] p3) {
+            Vector3f w = q.transform(new Vector3f(n[0], n[1], n[2])).normalize();
+            Direction d = Direction.getApproximateNearest(w.x, w.y, w.z);
+            float face = switch (d) {
+                case UP -> 1.0f;
+                case DOWN -> 0.5f;
+                case NORTH, SOUTH -> 0.8f;
+                default -> 0.6f;
+            };
+            float want = 0.6f * w.x * w.x + 0.8f * w.z * w.z + (w.y > 0 ? 1.0f : 0.5f) * w.y * w.y;
+            float k = want / face;
+            int best = 0;
+            for (int i = 1; i < SHADES.length; i++) {
+                if (Math.abs(SHADES[i] - k) < Math.abs(SHADES[best] - k)) {
+                    best = i;
+                }
+            }
+            int keep = colourNow;
+            colourNow = Math.abs(SHADES[best] - 1f) < 1e-4f ? colour : colour + SHADE_OFFSET * (1 + best);
+            quad(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], n[0], n[1], n[2]);
+            colourNow = keep;
         }
 
         /** A round stud standing on y0, up to y1, centred at (x, z). */

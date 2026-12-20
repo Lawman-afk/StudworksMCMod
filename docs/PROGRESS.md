@@ -23,3 +23,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-20: headlight brick modelled; side studs at LDraw's height; book item texture; Lab 41 of 41.
 - 2026-12-20: seams; Lab 41 of 41. Next (agreed): slopes and brackets (non-box bodies), then catalogue growth from Rebrickable data (download needs the user's OK).
 - 2026-12-20: seams off (kept); slopes (45 2x2, 45 2x1, 33 3x2, inverted 2x2 and 2x1, cheese) and brackets (1x2-1x2 down and up, 1x2-2x2 down); Lab 46 of 46. Next: grow the catalogue from Rebrickable's part counts (needs the user's OK to download), then Technic, clips/bars, hinges.
+- 2026-12-20: bevels on every box edge (the seams); icons face the viewer with tilted slope faces; Lab 46 of 46.

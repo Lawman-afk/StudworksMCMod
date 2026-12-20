@@ -450,7 +450,16 @@ by the port tools. Every feature goes to every version.
   the cheese slope at its underside; the importer uses each mould's.
 - Nothing is placed on a sloped face (an aim below a piece's top on its up face places nothing). The test car's
   unknown part is now 4286 (slope 33 3x1), as 3039 is known.
-- Item icons: slopes as steps (`tools/piece_assets.py` SPECIAL).
+- Item icons (`tools/piece_assets.py` SPECIAL): slopes as a tilted slab over steps (item models tilt in 22.5 degree
+  steps: the 33 degree slope and the cheese slope show at 22.5); every icon mirrored front to back
+  (`facing_viewer`) so a piece's front shows in the inventory (the user: the slopes faced away, and showed as steps).
+
+## As built: bevels (2026-12-20, 26.3)
+- Every box of a piece's body has its edges cut at 45 degrees, 0.7 LDU in (`PieceMesher.BEVEL`, world meshes only, not
+  ghosts): faces 0.7 smaller each way, 12 edge strips and 8 corner triangles, each coloured as the game would light its
+  lean (tint levels `SHADES`, up to 1.30 for strips leaning down from a side face). Two pieces side by side show a fine
+  groove: the seam, from the user's idea ("Maybe give everything a very slight bevelled edge to create the seam?").
+  Sizes unchanged. Slopes' wedges and round bodies aren't bevelled yet. Frame rate in the Lab unchanged.
 - Lab: a slopes corner (x 28..36, z -8..-4), 5 checks (a plate on a bracket's flap, a plate on a slope's studs, the
   inverted slope on a 2x2 brick refused and on a 1x2 brick under its back row allowed, a file's slope centred on its brick).
 
@@ -474,6 +483,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | Seams are thin black lines, not a darker shade | "No that doesnt look right, it should be a thin black line" |
 | 2026-12-20 | Seams as rounded edges (light above, shade below, a hairline crease), after research | "That still looks bad. Can you reserach how to make it look good?" |
 | 2026-12-20 | Seams off; slopes and brackets with bodies of several solids, shapes from the LDraw files | "Nevermind just scratch that idea for now and move on" |
+| 2026-12-20 | A very slight bevel on every box edge makes the seams; icons face the viewer and show real slopes | "Maybe give everything a very slight bevelled edge to create the seam? Also the slopes should have the slop facing the player in the inventory, and the slopes appear as steps" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

@@ -30,27 +30,46 @@ def moulds():
 # Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
 # piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
 # or "z" (facing the front). Slopes are drawn as steps in the icon.
-def slope_boxes(hw, hd, run):
+def slope_boxes(hw, hd, run, angle=45.0, inverted=False):
+    """A slope for its icon: the back block, a slab tilted to the slope's face (item models tilt only in steps of 22.5
+    degrees, so a 33 degree slope shows at 22.5), and steps under the slab to fill the wedge. Each box is
+    (x0, y0, z0, x1, y1, z1) or, tilted, (x0, y0, z0, x1, y1, z1, (angle, origin))."""
     back = hd - run
-    boxes = [(-hw, 0, -hd, hw, 24, back)]
-    steps = 4
-    for k in range(steps):
-        z0 = back + run * k / steps
-        z1 = back + run * (k + 1) / steps
-        top = 24 - (24 - 4) * (k + 0.5) / steps
-        boxes.append((-hw, 0, z0, hw, top, z1))
+    t = math.radians(angle)
+    drop = run * math.tan(t)                         # how far the face falls over its run
+    slab = 3.0
+    length = run / math.cos(t)
+    if not inverted:
+        boxes = [(-hw, 0, -hd, hw, 24, back)]
+        # The slab: lying along the top line from (z=back, y=24), tilted down toward the front about its top back edge.
+        boxes.append((-hw, 24 - slab, back, hw, 24, back + length, (angle, (0, 24, back))))
+        for k in range(4):
+            z0, z1 = back + run * k / 4, back + run * (k + 1) / 4
+            top = 24 - drop * (k + 1) / 4 - 0.5
+            if top > 0:
+                boxes.append((-hw, 0, z0, hw, top, z1))
+        return boxes
+    # Inverted: the top block whole, the slab under it tilted up toward the front, steps above the slab.
+    boxes = [(-hw, 0, -hd, hw, 24, back), (-hw, 24 - 4, back, hw, 24, hd)]
+    boxes.append((-hw, 0, back, hw, slab, back + length, (-angle, (0, 0, back))))
+    for k in range(4):
+        z0, z1 = back + run * k / 4, back + run * (k + 1) / 4
+        bottom = drop * (k + 1) / 4 + 0.5
+        if bottom < 20:
+            boxes.append((-hw, bottom, z0, hw, 20, z1))
     return boxes
 
 
 SPECIAL = {
     "slope_45_2x2": ("2x2 Slope 45", slope_boxes(20, 20, 20), [(-10, 24, -10, "y"), (10, 24, -10, "y")]),
     "slope_45_2x1": ("2x1 Slope 45", slope_boxes(10, 20, 20), [(0, 24, -10, "y")]),
-    "slope_33_3x2": ("3x2 Slope 33", slope_boxes(20, 30, 40), [(-10, 24, -20, "y"), (10, 24, -20, "y")]),
-    "slope_inv_45_2x2": ("2x2 Inverted Slope 45", [(-20, 0, -20, 20, 24, 0), (-20, 5, 0, 20, 24, 10), (-20, 15, 10, 20, 24, 20)],
+    "slope_33_3x2": ("3x2 Slope 33", slope_boxes(20, 30, 40, 22.5), [(-10, 24, -20, "y"), (10, 24, -20, "y")]),
+    "slope_inv_45_2x2": ("2x2 Inverted Slope 45", slope_boxes(20, 20, 20, 45, True),
                          [(x, 24, z, "y") for x in (-10, 10) for z in (-10, 10)]),
-    "slope_inv_45_2x1": ("2x1 Inverted Slope 45", [(-10, 0, -20, 10, 24, 0), (-10, 5, 0, 10, 24, 10), (-10, 15, 10, 10, 24, 20)],
+    "slope_inv_45_2x1": ("2x1 Inverted Slope 45", slope_boxes(10, 20, 20, 45, True),
                          [(0, 24, z, "y") for z in (-10, 10)]),
-    "cheese_slope": ("1x1 Cheese Slope", [(-10, 0, -10, 10, 14, -3), (-10, 0, -3, 10, 9, 4), (-10, 0, 4, 10, 5, 10)], []),
+    "cheese_slope": ("1x1 Cheese Slope", [(-10, 0, -10, 10, 16, -8), (-10, 13.5, -8, 10, 16.5, -8 + 18 / math.cos(math.radians(22.5)), (22.5, (0, 16.5, -8))),
+                                          (-10, 0, -8, 10, 12, -2), (-10, 0, -2, 10, 9.5, 4), (-10, 0, 4, 10, 7, 10)], []),
     "bracket_1x2_1x2_down": ("1x2 - 1x2 Bracket (Down)", [(-20, 0, -10, 20, 8, 10), (-20, -32, 10, 20, 8, 14)],
                              [(-10, 8, 0, "y"), (10, 8, 0, "y"), (-10, -2, 14, "z"), (10, -2, 14, "z")]),
     "bracket_1x2_1x2_up": ("1x2 - 1x2 Bracket (Up)", [(-20, 0, -10, 20, 8, 10), (-20, 0, 10, 20, 20, 14)],
@@ -63,17 +82,22 @@ SPECIAL = {
 def special_model(m):
     """An item model from SPECIAL: its boxes and studs, scaled to fit the 16 px frame."""
     _, boxes, studs = SPECIAL[m["key"]]
-    lo = [min(b[i] for b in boxes) for i in range(3)]
-    hi = [max(b[i + 3] for b in boxes) for i in range(3)]
+    lo = [min(b[i] for b in boxes if len(b) == 6) for i in range(3)]
+    hi = [max(b[i + 3] for b in boxes if len(b) == 6) for i in range(3)]
     size = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1] + 4)
     k = 14.0 / size                                  # LDU to px
     off = [8 - (lo[0] + hi[0]) / 2 * k, (16 - (hi[1] - lo[1] + 4) * k) / 2 - lo[1] * k, 8 - (lo[2] + hi[2]) / 2 * k]
     face = {"texture": "#plastic", "tintindex": 0}
     els = []
     for b in boxes:
-        els.append({"from": [r(b[0] * k + off[0]), r(b[1] * k + off[1]), r(b[2] * k + off[2])],
-                    "to": [r(b[3] * k + off[0]), r(b[4] * k + off[1]), r(b[5] * k + off[2])],
-                    "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}})
+        el = {"from": [r(b[0] * k + off[0]), r(b[1] * k + off[1]), r(b[2] * k + off[2])],
+              "to": [r(b[3] * k + off[0]), r(b[4] * k + off[1]), r(b[5] * k + off[2])],
+              "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}
+        if len(b) > 6:
+            ang, (oxx, oy, oz) = b[6]
+            # Tilted about x (the sign checked in game, after facing_viewer mirrors it: the slab's front falls).
+            el["rotation"] = {"origin": [r(oxx * k + off[0]), r(oy * k + off[1]), r(oz * k + off[2])], "axis": "x", "angle": ang}
+        els.append(el)
     for (x, y, z, axis) in studs:
         cx, cy, cz = x * k + off[0], y * k + off[1], z * k + off[2]
         rad, h = 6 * k, 4 * k
@@ -90,6 +114,27 @@ def special_model(m):
                     els.append(e)
     return {"parent": "minecraft:block/block", "textures": {"plastic": "studworks:block/plastic", "particle": "studworks:block/plastic"},
             "elements": els}
+
+
+def facing_viewer(model):
+    """Mirrors a model front to back: a piece's front (+z, south) then shows in the inventory, which shows a model's
+    north side (after the user's look: the slopes faced away)."""
+    for e in model["elements"]:
+        z0, z1 = e["from"][2], e["to"][2]
+        e["from"][2], e["to"][2] = r(16 - z1), r(16 - z0)
+        f = e["faces"]
+        if "north" in f or "south" in f:
+            n, s_ = f.pop("north", None), f.pop("south", None)
+            if s_ is not None:
+                f["north"] = s_
+            if n is not None:
+                f["south"] = n
+        rot = e.get("rotation")
+        if rot:
+            rot["origin"][2] = r(16 - rot["origin"][2])
+            if rot["axis"] in ("x", "y"):
+                rot["angle"] = -rot["angle"]
+    return model
 
 
 def mould_name(m):
@@ -207,7 +252,7 @@ def write(path, obj):
 def main():
     ms, cs = moulds(), colours()
     for m in ms:
-        write(ASSETS / "models/item" / (m["key"] + ".json"), item_model(m))
+        write(ASSETS / "models/item" / (m["key"] + ".json"), facing_viewer(item_model(m)))
         write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:model", "model": "studworks:item/" + m["key"],
                                                                    "tints": [{"type": "studworks:piece_colour"}]}})
     write(ASSETS / "items/instruction_book.json", {"model": {"type": "minecraft:model", "model": "studworks:item/instruction_book"}})
