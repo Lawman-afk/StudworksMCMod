@@ -80,11 +80,23 @@ public final class BrickWorld {
             return "out_of_world";
         }
         AABB tight = box.deflate(PLAY);
+        boolean square = placed.piece().square();
+        Obb body = null;
+        java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : cells(box)) {
             BlockState state = level.getBlockState(pos);
             if (state.is(SWRegistry.CELL.get())) {
                 for (Placed other : piecesIn(level, pos)) {
-                    if (other.box().intersects(tight)) {
+                    if (!seen.add(other.piece()) || !other.box().intersects(tight)) {
+                        continue;
+                    }
+                    if (square && other.piece().square()) {
+                        return "piece";                         // (square boxes: the boxes are the bodies)
+                    }
+                    if (body == null) {
+                        body = Obb.of(placed);
+                    }
+                    if (body.intersects(Obb.of(other), PLAY)) {
                         return "piece";
                     }
                 }
@@ -92,7 +104,7 @@ public final class BrickWorld {
                 return "block";
             }
         }
-        return null;
+        return Connect.clash(level, placed);
     }
 
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */

@@ -18,6 +18,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickWorld;
+import dev.studworks.brick.Connect;
 import dev.studworks.brick.Mould;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
@@ -54,7 +55,8 @@ import net.neoforged.neoforge.common.NeoForge;
 /**
  * Placing pieces by hand (DESIGN §5): while a piece is held, a see-through ghost shows where it goes, snapped to the
  * studs of what is aimed at (a piece's top, underside or side; a block's face). Right-click places it, left-click on a
- * piece takes that piece, R turns the held piece a quarter turn. The server checks each ask (SWNetwork).
+ * piece takes that piece, R turns the held piece a quarter turn (with Shift, 15 degrees: DESIGN §7's angled pieces, which
+ * fit only where one stud holds them). The server checks each ask (SWNetwork).
  */
 public final class Placing {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Studworks.MODID, "studworks"));
@@ -64,8 +66,8 @@ public final class Placing {
     /** Ticks before the next piece may be taken (or a block broken) after taking one: creative's pause between blocks. */
     private static final int TAKE_PAUSE = 5;
     private static int takeDelay;
-    /** Quarter turns of the held piece. */
-    private static int turns;
+    /** The held piece's turn, in degrees (whole quarter turns, or 15 degree steps with Shift+R). */
+    private static int angle;
     /** Where the held piece would go this frame, and whether it fits. */
     private static BrickWorld.@Nullable Placed aimed;
     private static boolean fits;
@@ -94,7 +96,7 @@ public final class Placing {
             }
             if (pieceHand(Minecraft.getInstance()) != null) {
                 while (TURN.consumeClick()) {
-                    turns = (turns + 1) & 3;
+                    angle = Math.floorMod(angle + (Minecraft.getInstance().hasShiftDown() ? 15 : 90), 360);
                 }
             }
         });
@@ -184,16 +186,48 @@ public final class Placing {
             return snapped;                                     // its place in the book's step
         }
         Mould m = Moulds.get(item.mould());
+        int colour = PieceItem.colour(held);
         int scale = Piece.DEFAULT_SCALE, l = Mould.STUD * scale;
-        boolean across = (turns & 1) == 1;
-        double hx = (across ? m.depth() : m.width()) * Mould.STUD / 2.0, hz = (across ? m.width() : m.depth()) * Mould.STUD / 2.0;
-        double h = m.height();
+        double rel = Math.toRadians(angle);
         Vec3 eye = mc.player.getEyePosition();
         Vec3 to = eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange()));
         PieceRay.Hit ph = mc.level.getBlockState(hr.getBlockPos()).is(SWRegistry.CELL.get()) ? PieceRay.find(mc.level, hr.getBlockPos(), eye, to) : null;
+        if (ph != null && (ph.face() == Direction.UP || ph.face() == Direction.DOWN) && ph.piece().upright()) {
+            // On a piece's top or under it: a stud of one in a hole of the other, the nearest place that fits.
+            Vec3 p = ph.point().scale(l);
+            List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face() == Direction.UP, m, rel, p.x, p.z);
+            BrickWorld.Placed first = null;
+            int tried = 0;
+            for (Connect.Spot spot : spots) {
+                BrickWorld.Placed placed = at(item.mould(), colour, spot.x(), spot.y(), spot.z(), spot.yaw(), scale);
+                if (first == null) {
+                    first = placed;
+                }
+                if (BrickWorld.blocked(mc.level, placed.owned()) == null) {
+                    fits = true;
+                    return placed;
+                }
+                if (++tried >= 16) {
+                    break;
+                }
+            }
+            if (first != null) {
+                return first;                                   // (shown red: nowhere near fits)
+            }
+        }
+        if (ph != null && !ph.piece().square()) {
+            return null;                                        // (the sides of a turned piece: side studs come later)
+        }
+        double yaw = Math.toRadians(angle) + (ph != null ? ph.piece().yaw() : 0);
+        boolean across = Math.floorMod(Math.round(Math.toDegrees(yaw) / 90.0), 2) == 1;
+        double hx = (across ? m.depth() : m.width()) * Mould.STUD / 2.0, hz = (across ? m.width() : m.depth()) * Mould.STUD / 2.0;
+        double h = m.height();
         double x, y, z;
         boolean side;
         if (ph != null) {
+            if (!Connect.quarter(Math.toRadians(angle))) {
+                return null;                                    // (against a side only square: an angled piece needs one stud)
+            }
             side = ph.face().getAxis().isHorizontal();
             AABB t = ph.box();
             Vec3 p = ph.point().scale(l);
@@ -215,7 +249,10 @@ public final class Placing {
             double bottom = hr.getBlockPos().getY() * (double) l;
             Direction face = hr.getDirection();
             side = face.getAxis().isHorizontal();
-            // On a block the studs line up with the block's edges.
+            if (side && !Connect.quarter(yaw)) {
+                return null;
+            }
+            // On a block the studs line up with the block's edges (turned to an angle, it just stands there, as on a table).
             x = snap(p.x, hx);
             z = snap(p.z, hz);
             y = p.y;
@@ -228,13 +265,13 @@ public final class Placing {
                 case NORTH -> { z = p.z - hz; y = snapY(p.y, bottom, h); }
             }
         }
-        BrickWorld.Placed placed = at(item.mould(), PieceItem.colour(held), x, y, z, scale);
+        BrickWorld.Placed placed = at(item.mould(), colour, x, y, z, yaw, scale);
         fits = BrickWorld.blocked(mc.level, placed.owned()) == null;
         if (!fits && side) {
             // Against a side, the nearest plate height that fits (aiming low on a bottom brick would sink it into the ground).
             for (int k = 1; k <= 6 && !fits; k++) {
                 for (int sign : new int[] {1, -1}) {
-                    BrickWorld.Placed tryAt = at(item.mould(), PieceItem.colour(held), x, y + sign * k * Mould.PLATE, z, scale);
+                    BrickWorld.Placed tryAt = at(item.mould(), colour, x, y + sign * k * Mould.PLATE, z, yaw, scale);
                     if (BrickWorld.blocked(mc.level, tryAt.owned()) == null) {
                         placed = tryAt;
                         fits = true;
@@ -246,12 +283,17 @@ public final class Placing {
         return placed;
     }
 
-    /** The held piece with its underside's middle at (x, y, z) LDU from the world's origin. */
-    private static BrickWorld.Placed at(int mould, int colour, double x, double y, double z, int scale) {
+    /** The held piece with its underside's middle at (x, y, z) LDU from the world's origin, turned {@code yaw} radians. */
+    private static BrickWorld.Placed at(int mould, int colour, double x, double y, double z, double yaw, int scale) {
         int l = Mould.STUD * scale;
         BlockPos cell = BlockPos.containing(x / l, y / l, z / l);
-        return new BrickWorld.Placed(cell, Piece.of(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
-                (float) (z - cell.getZ() * (double) l), turns, scale));
+        return new BrickWorld.Placed(cell, Piece.ofYaw(mould, colour, (float) (x - cell.getX() * (double) l), (float) (y - cell.getY() * (double) l),
+                (float) (z - cell.getZ() * (double) l), yaw, scale));
+    }
+
+    /** Dev check (devworld.Lab): sets the held piece's turn, in degrees. */
+    public static void setAngle(int degrees) {
+        angle = Math.floorMod(degrees, 360);
     }
 
     /** Dev check (devworld.Lab): places the held piece where the aim puts it now, as a right-click does; returns it. */
@@ -360,38 +402,33 @@ public final class Placing {
     private static void outline(PoseStack.Pose pose, VertexConsumer buffer) {
         for (BookClient.Ghost g : book) {
             if (g.outline() != 0) {
-                box(pose, buffer, g.at().piece().fullBox().move(g.at().cell().getX(), g.at().cell().getY(), g.at().cell().getZ()), g.outline());
+                frame(pose, buffer, g.at().cell(), g.at().piece(), g.outline());
             }
         }
-        AABB box = null;
-        int colour = 0xC0FFFFFF;
         if (aimed != null) {
-            box = aimed.piece().fullBox().move(aimed.cell().getX(), aimed.cell().getY(), aimed.cell().getZ());
-            colour = fits ? 0xC0FFFFFF : 0xE0FF3030;
+            frame(pose, buffer, aimed.cell(), aimed.piece(), fits ? 0xC0FFFFFF : 0xE0FF3030);
         } else if (looked != null) {
-            box = looked.piece().fullBox().move(looked.owner().getX(), looked.owner().getY(), looked.owner().getZ());
-            colour = 0x90000000;
-        }
-        if (box != null) {
-            box(pose, buffer, box, colour);
+            frame(pose, buffer, looked.owner(), looked.piece(), 0x90000000);
         }
     }
 
-    private static void box(PoseStack.Pose pose, VertexConsumer buffer, AABB box, int colour) {
-        box = box.move(-cam.x, -cam.y, -cam.z).inflate(0.002);
-        float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ, x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;
-        line(buffer, pose, x0, y0, z0, x1, y0, z0, colour);
-        line(buffer, pose, x1, y0, z0, x1, y0, z1, colour);
-        line(buffer, pose, x1, y0, z1, x0, y0, z1, colour);
-        line(buffer, pose, x0, y0, z1, x0, y0, z0, colour);
-        line(buffer, pose, x0, y1, z0, x1, y1, z0, colour);
-        line(buffer, pose, x1, y1, z0, x1, y1, z1, colour);
-        line(buffer, pose, x1, y1, z1, x0, y1, z1, colour);
-        line(buffer, pose, x0, y1, z1, x0, y1, z0, colour);
-        line(buffer, pose, x0, y0, z0, x0, y1, z0, colour);
-        line(buffer, pose, x1, y0, z0, x1, y1, z0, colour);
-        line(buffer, pose, x1, y0, z1, x1, y1, z1, colour);
-        line(buffer, pose, x0, y0, z1, x0, y1, z1, colour);
+    /** The edges of a piece's box (studs included), turned as the piece is, a hair outside it. */
+    private static void frame(PoseStack.Pose pose, VertexConsumer buffer, BlockPos cell, Piece piece, int colour) {
+        Mould m = piece.shape();
+        float e = 0.15f, hw = m.width() * Mould.STUD / 2f + e, hd = m.depth() * Mould.STUD / 2f + e;
+        float y1 = m.height() + (m.studs() ? Mould.STUD_HEIGHT : 0) + e;
+        float s = 1f / piece.lduPerBlock();
+        float[][] c = new float[8][];
+        org.joml.Vector3f v = new org.joml.Vector3f();
+        for (int k = 0; k < 8; k++) {
+            piece.toCell((k & 1) == 0 ? -hw : hw, (k & 2) == 0 ? -e : y1, (k & 4) == 0 ? -hd : hd, v).mul(s);
+            c[k] = new float[] {(float) (v.x + cell.getX() - cam.x), (float) (v.y + cell.getY() - cam.y), (float) (v.z + cell.getZ() - cam.z)};
+        }
+        int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (int[] ed : edges) {
+            float[] a = c[ed[0]], b = c[ed[1]];
+            line(buffer, pose, a[0], a[1], a[2], b[0], b[1], b[2], colour);
+        }
     }
 
     private static void line(VertexConsumer b, PoseStack.Pose p, float x0, float y0, float z0, float x1, float y1, float z1, int c) {

@@ -42,6 +42,21 @@ public final class PieceRay {
         double bestDist = Double.MAX_VALUE;
         List<BrickWorld.Placed> pieces = BrickWorld.piecesIn(level, pos);
         for (BrickWorld.Placed placed : pieces) {
+            if (!placed.piece().square()) {
+                // Turned to an angle: the ray against its true body.
+                Obb.Hit hit = Obb.of(placed).clip(from, to);
+                if (hit != null) {
+                    double d = hit.point().distanceToSqr(from);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        int index = indexOf(level, placed);
+                        if (index >= 0) {
+                            best = new Hit(placed.cell(), index, placed.piece(), hit.face(), hit.point());
+                        }
+                    }
+                }
+                continue;
+            }
             AABB box = placed.box();
             // The face the ray crossed (on a joint, the nearest-face guess would pick the neighbour's end).
             BlockHitResult crossed = AABB.clip(List.of(box), from, to, BlockPos.ZERO);

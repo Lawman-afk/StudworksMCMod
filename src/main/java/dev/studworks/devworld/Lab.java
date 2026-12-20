@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickCellBlockEntity;
 import dev.studworks.brick.BrickWorld;
+import dev.studworks.brick.Connect;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import dev.studworks.brick.Piece;
@@ -76,6 +77,8 @@ public final class Lab {
     private static int pieceCount;
     /** The piece the "placed" view put down by aiming, as a right-click does. */
     private static BrickWorld.Placed handPlaced;
+    /** The 1x4 plate the "offgrid_hand" view put on a round plate by aiming, turned 30 degrees with Shift+R. */
+    private static BrickWorld.Placed handAngled;
     private static boolean sideFits;
     /** The Instruction Book's walk-through: the test set as read, the base, the piece snapped into step 1. */
     private static dev.studworks.instructions.Instructions parsed;
@@ -173,6 +176,9 @@ public final class Lab {
         check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
+        check(handAngled != null && !handAngled.piece().square() && Math.abs(Math.toDegrees(handAngled.piece().yaw()) - 30) < 0.5
+                        && BrickWorld.blocked(level, handAngled.owned()) != null,
+                "aiming at a round plate with a 1x4 plate turned 30 degrees put it there at that angle (" + handAngled + ")");
         for (String f : fps) {
             Studworks.LOGGER.info("Lab frame rate: {}", f);
         }
@@ -197,6 +203,104 @@ public final class Lab {
                 p.openMenu(menu, pos);
             }
         });
+    }
+
+    /** Off the grid (x 18..26, z -9..-5): jumpers, round plates, angled plates, the stud rule and the angle rule. */
+    private static void offGrid(ServerLevel level, double gy) {
+        double ox = 18 * L, oz = -8 * L;
+        sign(level, 17, ground, -9, "Off the grid:", "jumpers and round", "plates; Shift+R", "turns 15 degrees");
+        // A jumper on a 2x4 plate, and a 2x2 plate on the jumper's stud: half a stud off the plate's grid.
+        put(level, "3020", 1, ox + 40, gy, oz + 20, 0);
+        put(level, "3794b", 4, ox + 20, gy + 8, oz + 10, 0);           // its stud at x = ox + 20: between two of the plate's
+        BrickWorld.Placed jumper = placedAt(level, ox + 20, gy + 8, oz + 10);
+        List<Connect.Spot> spots = jumper == null ? List.of()
+                : Connect.onto(level, jumper, true, Moulds.get(Moulds.byPart("3022")), 0, ox + 20, oz + 10);
+        Connect.Spot onJumper = null;
+        for (Connect.Spot sp : spots) {
+            if (putSpot(level, "3022", 14, sp)) {
+                onJumper = sp;
+                break;
+            }
+        }
+        // (centred on the jumper's stud: its own studs at z = oz + 0 and oz + 20, between the plate's at oz + 10 and oz + 30)
+        check(onJumper != null && Math.abs(onJumper.x() - (ox + 20)) < 0.01 && Math.abs(onJumper.z() - (oz + 10)) < 0.01,
+                "a 2x2 plate on a jumper's stud sits half a stud off the plate's grid (" + onJumper + ")");
+        // The stud rule: a 2x2 plate half a stud over on a 2x4 brick would sit on studs that miss its holes.
+        put(level, "3001", 2, ox + 40, gy, oz + 120, 0);
+        check(!put(level, "3022", 0, ox + 30, gy + 24, oz + 120, 0), "a 2x2 plate can't sit half a stud over on a plain brick");
+        // Turning on one stud: a 1x4 plate at 30 degrees on a round 1x1 plate.
+        put(level, "4073", 11, ox + 170, gy, oz + 10, 0);
+        BrickWorld.Placed round = placedAt(level, ox + 170, gy, oz + 10);
+        Connect.Spot angled = null;
+        if (round != null) {
+            for (Connect.Spot sp : Connect.onto(level, round, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), ox + 170 + 26, oz + 10 - 15)) {
+                if (putSpot(level, "3710", 22, sp)) {
+                    angled = sp;
+                    break;
+                }
+            }
+        }
+        check(angled != null && Math.abs(Math.toDegrees(angled.yaw()) - 30) < 0.01, "a 1x4 plate turns 30 degrees on a round plate's one stud (" + angled + ")");
+        // ... but not on a brick, whose other studs would miss its holes.
+        BrickWorld.Placed brick = placedAt(level, ox + 40, gy, oz + 120);
+        boolean any = false;
+        if (brick != null) {
+            for (Connect.Spot sp : Connect.onto(level, brick, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30), ox + 40, oz + 120)) {
+                BrickWorld.Placed at = spotPlaced("3710", 0, sp);
+                any |= BrickWorld.blocked(level, at.owned()) == null;
+            }
+        }
+        check(!any, "a 1x4 plate can't sit at 30 degrees on a 2x4 brick");
+        // The angle rule: two round plates 60 LDU apart at 37 degrees; a 1x4 plate turned 30 degrees on the first clicks
+        // onto the second, at 37.
+        double a = Math.toRadians(37), r1x = ox + 330, r1z = oz + 10, r2x = r1x + 60 * Math.cos(a), r2z = r1z - 60 * Math.sin(a);
+        put(level, "4073", 4, r1x, gy, r1z, 0);
+        put(level, "4073", 4, r2x, gy, r2z, 0);
+        BrickWorld.Placed r1 = placedAt(level, r1x, gy, r1z);
+        Connect.Spot clicked = null;
+        if (r1 != null) {
+            List<Connect.Spot> near = Connect.onto(level, r1, true, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30),
+                    r1x + 30 * Math.cos(a), r1z - 30 * Math.sin(a));
+            if (!near.isEmpty() && putSpot(level, "3710", 1, near.getFirst())) {
+                clicked = near.getFirst();
+            }
+        }
+        check(clicked != null && Math.abs(Math.toDegrees(clicked.yaw()) - 37) < 0.01,
+                "a 1x4 plate turned 30 degrees on one round plate clicks onto a second at 37 degrees (" + clicked + ")");
+        // A round 1x1 plate to aim at by hand (the "offgrid_hand" view), and a row of every new piece.
+        put(level, "4073", 2, 22 * L + 10, gy, -6 * L + 10, 0);
+        double rx = ox + 20;
+        for (String part : List.of("3794b", "87580", "4073", "4032", "3062b", "3941", "98138", "14769")) {
+            var m = Moulds.get(Moulds.byPart(part));
+            put(level, part, (int) (rx / 7) % 40, rx + m.width() * 10.0, gy, oz - 60 + m.depth() * 10.0, 0);
+            rx += m.width() * 20.0 + 20;
+        }
+    }
+
+    /** The piece whose underside's middle is at (x, y, z) LDU, or null. */
+    private static BrickWorld.Placed placedAt(ServerLevel level, double x, double y, double z) {
+        for (BrickWorld.Placed p : BrickWorld.piecesIn(level, BlockPos.containing(x / L, (y + 1) / L, z / L))) {
+            double px = p.cell().getX() * (double) L + p.piece().x(), py = p.cell().getY() * (double) L + p.piece().y(),
+                    pz = p.cell().getZ() * (double) L + p.piece().z();
+            if (Math.abs(px - x) < 0.01 && Math.abs(py - y) < 0.01 && Math.abs(pz - z) < 0.01) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private static BrickWorld.Placed spotPlaced(String part, int colour, Connect.Spot sp) {
+        BlockPos cell = BlockPos.containing(sp.x() / L, sp.y() / L, sp.z() / L);
+        return new BrickWorld.Placed(cell, Piece.ofYaw(Moulds.byPart(part), colour, (float) (sp.x() - cell.getX() * (double) L),
+                (float) (sp.y() - cell.getY() * (double) L), (float) (sp.z() - cell.getZ() * (double) L), sp.yaw(), Piece.DEFAULT_SCALE));
+    }
+
+    private static boolean putSpot(ServerLevel level, String part, int colour, Connect.Spot sp) {
+        boolean done = BrickWorld.place(level, spotPlaced(part, colour, sp));
+        if (done) {
+            pieceCount++;
+        }
+        return done;
     }
 
     /** Places a piece with its underside's middle at (x, y, z) in LDU from the world origin. */
@@ -309,6 +413,8 @@ public final class Lab {
         }
         check(field == 5000, "the field holds 5,000 pieces (" + field + ")");
 
+        offGrid(level, gy);
+
         sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns it");
         // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
         bookBase = new BlockPos(-10, ground, 6);
@@ -359,6 +465,16 @@ public final class Lab {
                 new View("makers", new Vec3(-17, ground + 1.8, 3.4), 0f, 25f, mc -> mc.getSingleplayerServer().execute(() ->
                         mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().closeContainer())),
                 new View("book_clear", new Vec3(-10.5, ground + 1.2, 5.4), 0f, 45f, mc -> hold(mc, -1)),
+                new View("offgrid", new Vec3(21, ground + 2.2, -9.6), 0f, 40f, mc -> hold(mc, -1)),
+                new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
+                new View("offgrid_aim", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
+                    holdPiece(mc, Moulds.byPart("3710"), 22);
+                    Placing.setAngle(30);
+                }),
+                new View("offgrid_hand", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
+                    handAngled = Placing.placeNow(mc);
+                    Placing.setAngle(0);
+                }),
                 // The book in the main hand, a clear 1x2 tile in the off hand: a right-click places the book, never the tile.
                 new View("book_offhand", new Vec3(-5.5, eyeY, 1.5), 0f, 50f, mc -> {
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0));

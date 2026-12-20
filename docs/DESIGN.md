@@ -388,6 +388,25 @@ by the port tools. Every feature goes to every version.
 - Recipes: the Press (iron, a piston, plastic, a furnace), the Bin (plastic round a chest), the Instruction Book
   (a book and plastic). Textures first pass (tools/blocks_art.py), GUI textures (tools/gui.py).
 
+## As built: §13 step 4, first part (2026-12-20, 26.3)
+- **New moulds** (appended): jumper plates 1x2 (3794b) and 2x2 (87580), round plates 1x1 (4073) and 2x2 (4032), round
+  bricks 1x1 (3062b) and 2x2 (3941), round tiles 1x1 (98138) and 2x2 (14769). `Mould` gained `Top` (GRID, CENTRE,
+  NONE) and `Body` (BOX, ROUND); round bodies are 24-sided prisms; item models are octagons.
+- **Connectors** (`Mould.studPoints()`, `holePoints()`): studs on top; holes under every grid stud, plus between four
+  of them on pieces two or more studs both ways (the tubes).
+- **Snapping** (`brick/Connect.onto`): on a piece's top or under it, every place where one of the held piece's holes
+  (or studs, underneath) meets one of the target's studs (or holes), turned from the target by the held angle; the
+  nearest the aim that fits wins (up to 16 tried). Sides and blocks keep the old lattice snapping.
+- **Turning:** R a quarter turn, Shift+R 15 degrees. An angle off the quarter turns only fits where one stud holds the
+  piece. **The angle rule:** if another hole comes within 8 degrees of another stud at that level, it clicks there.
+- **The stud rule** (`Connect.clash`, part of `BrickWorld.blocked`): every stud under a piece's underside sits in one of
+  its holes, and its own studs in the holes of what sits on them (1 LDU play); so no half-stud offsets on plain bricks.
+- **Turned pieces' bodies:** exact turned boxes (`brick/Obb`) for overlap and aiming; thin slices (`Piece.bodyBoxes()`)
+  for walking and for hiding covered studs; outlines follow the piece.
+- Lab: an off-grid corner (x 18..26, z -9..-5) with 6 checks (jumper offset, stud rule, 30 degrees on a round plate and
+  not on a brick, the angle rule clicking 30 to 37 degrees, and placing an angled plate by aiming).
+- Still to come in step 4: side studs (brackets, headlight bricks), Technic holes and pins, clips and bars, hinges.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -400,6 +419,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | The Press: one input slot; Plastic and dye meters (256 each); no cost line (in the button's tooltip); draggable scroll bars | "redsign the UI to only have 1 input slot, and then make the dye counts show as \"bars/meters\" ... Also you cant manually scroll the scroll bar." |
 | 2026-12-20 | Dye mixes are hand-made recipes of sensible dyes, not the nearest average colour (which gave dark grey lime + grey + purple) | "Why does dark grey require greens and stuff, and not just grey and black?" then "Yes, fix the mixes" |
 | 2026-12-20 | A right-click uses the main hand first, as vanilla: with the book in the main hand an off-hand piece is never placed (it had been, and the book wasn't) | "the brick was a real mineable object" (a clear 1x2 tile appearing when the book was placed) |
+| 2026-12-20 | Step 4, first part: jumpers, round pieces, any-angle turning on one stud (Shift+R, 15 degrees), the angle rule and the stud rule | "Alright lets continue development then." |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

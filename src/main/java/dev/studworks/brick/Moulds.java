@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import dev.studworks.brick.Mould.Body;
 import dev.studworks.brick.Mould.Kind;
+import dev.studworks.brick.Mould.Top;
 
 /**
  * The catalogue of moulds. The first set (DESIGN §13 step 1): bricks, plates and tiles in their common sizes, by the
@@ -48,7 +50,17 @@ public final class Moulds {
             new Mould("3069b", "tile_1x2", Kind.TILE, 2, 1, 1, "3069"),
             new Mould("2431", "tile_1x4", Kind.TILE, 4, 1, 1),
             new Mould("3068b", "tile_2x2", Kind.TILE, 2, 2, 1, "3068"),
-            new Mould("87079", "tile_2x4", Kind.TILE, 4, 2, 1));
+            new Mould("87079", "tile_2x4", Kind.TILE, 4, 2, 1),
+            // Off the grid (DESIGN §13 step 4): jumpers (one stud in the middle, half a stud off the grid) and round pieces
+            // (one stud to turn on)
+            new Mould("3794b", "jumper_1x2", Kind.PLATE, 2, 1, 1, Top.CENTRE, Body.BOX, "3794a", "3794", "15573"),
+            new Mould("87580", "jumper_2x2", Kind.PLATE, 2, 2, 1, Top.CENTRE, Body.BOX),
+            new Mould("4073", "round_plate_1x1", Kind.PLATE, 1, 1, 1, Top.GRID, Body.ROUND, "6141", "30057"),
+            new Mould("4032", "round_plate_2x2", Kind.PLATE, 2, 2, 1, Top.GRID, Body.ROUND, "4032a", "4032b"),
+            new Mould("3062b", "round_brick_1x1", Kind.BRICK, 1, 1, 3, Top.GRID, Body.ROUND, "3062a", "3062"),
+            new Mould("3941", "round_brick_2x2", Kind.BRICK, 2, 2, 3, Top.GRID, Body.ROUND, "6143"),
+            new Mould("98138", "round_tile_1x1", Kind.TILE, 1, 1, 1, Top.NONE, Body.ROUND),
+            new Mould("14769", "round_tile_2x2", Kind.TILE, 2, 2, 1, Top.NONE, Body.ROUND));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

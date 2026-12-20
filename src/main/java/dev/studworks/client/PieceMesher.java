@@ -18,6 +18,8 @@ import org.joml.Vector3f;
 public final class PieceMesher {
     /** Sides of a stud: round at any distance a stud can be seen at (a stud is 4 pixels across at 4 studs a block). */
     static final int SIDES = 12;
+    /** Sides of a round body: rounder than a stud, as it is bigger. */
+    static final int ROUND_SIDES = 24;
     private static final float[] COS = new float[SIDES + 1], SIN = new float[SIDES + 1];
 
     static {
@@ -41,7 +43,7 @@ public final class PieceMesher {
         bodies.addAll(covers);
         for (Piece p : pieces) {
             if (!dev.studworks.brick.Palette.get(p.colour()).transparent()) {
-                bodies.add(p.bodyBox());                        // (studs show through a transparent piece)
+                bodies.addAll(p.bodyBoxes());                   // (studs show through a transparent piece)
             }
         }
         for (Piece p : pieces) {
@@ -66,22 +68,24 @@ public final class PieceMesher {
         float hw = m.width() * Mould.STUD / 2f, hd = m.depth() * Mould.STUD / 2f, h = m.height();
         Ctx c = new Ctx(p, sink);
         // The body, at its full size: neighbours touch, no gap (after the user's look, 2026-12-20).
-        c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
+        if (m.round()) {
+            c.round(0, inset, h - inset, 0, hw - inset);
+        } else {
+            c.box(-hw + inset, inset, -hd + inset, hw - inset, h - inset, hd - inset);
+        }
         if (!m.studs()) {
             return;
         }
         float r = Mould.STUD_DIAMETER / 2f - inset, top = h + Mould.STUD_HEIGHT - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
-        for (int i = 0; i < m.width(); i++) {
-            for (int j = 0; j < m.depth(); j++) {
-                float sx = -hw + Mould.STUD / 2f + i * Mould.STUD, sz = -hd + Mould.STUD / 2f + j * Mould.STUD;
-                p.toCell(sx, h + Mould.STUD_HEIGHT / 2f, sz, probe);
-                if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
-                    continue;
-                }
-                c.stud(sx, h - inset, top, sz, r);
+        for (float[] stud : m.studPoints()) {
+            float sx = stud[0], sz = stud[1];
+            p.toCell(sx, h + Mould.STUD_HEIGHT / 2f, sz, probe);
+            if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
+                continue;
             }
+            c.stud(sx, h - inset, top, sz, r);
         }
     }
 
@@ -146,6 +150,25 @@ public final class PieceMesher {
             quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1);
             quad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0);
             quad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0);
+        }
+
+        /** A round body (a round plate, brick or tile): a 24-sided prism from y0 to y1, with its top and bottom. */
+        void round(float x, float y0, float y1, float z, float r) {
+            int n = ROUND_SIDES;
+            for (int k = 0; k < n; k++) {
+                double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, am = (a0 + a1) / 2;
+                float ax = x + (float) Math.cos(a0) * r, az = z + (float) Math.sin(a0) * r;
+                float bx = x + (float) Math.cos(a1) * r, bz = z + (float) Math.sin(a1) * r;
+                quad(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az, (float) Math.cos(am), 0, (float) Math.sin(am));
+            }
+            for (int k = 0; k < n; k += 2) {
+                double a0 = Math.PI * 2 * k / n, a1 = Math.PI * 2 * (k + 1) / n, a2 = Math.PI * 2 * (k + 2) / n;
+                for (int side = 0; side < 2; side++) {
+                    float y = side == 0 ? y1 : y0;
+                    quad(x, y, z, x + (float) Math.cos(a0) * r, y, z + (float) Math.sin(a0) * r, x + (float) Math.cos(a1) * r, y,
+                            z + (float) Math.sin(a1) * r, x + (float) Math.cos(a2) * r, y, z + (float) Math.sin(a2) * r, 0, side == 0 ? 1 : -1, 0);
+                }
+            }
         }
 
         /** A round stud standing on y0, up to y1, centred at (x, z). */

@@ -182,5 +182,21 @@
   "mould.studworks.tile_2x2": "2x2 Tile",
   "item.studworks.tile_2x2": "2x2 Tile",
   "mould.studworks.tile_2x4": "2x4 Tile",
-  "item.studworks.tile_2x4": "2x4 Tile"
+  "item.studworks.tile_2x4": "2x4 Tile",
+  "mould.studworks.jumper_1x2": "1x2 Jumper Plate",
+  "item.studworks.jumper_1x2": "1x2 Jumper Plate",
+  "mould.studworks.jumper_2x2": "2x2 Jumper Plate",
+  "item.studworks.jumper_2x2": "2x2 Jumper Plate",
+  "mould.studworks.round_plate_1x1": "1x1 Round Plate",
+  "item.studworks.round_plate_1x1": "1x1 Round Plate",
+  "mould.studworks.round_plate_2x2": "2x2 Round Plate",
+  "item.studworks.round_plate_2x2": "2x2 Round Plate",
+  "mould.studworks.round_brick_1x1": "1x1 Round Brick",
+  "item.studworks.round_brick_1x1": "1x1 Round Brick",
+  "mould.studworks.round_brick_2x2": "2x2 Round Brick",
+  "item.studworks.round_brick_2x2": "2x2 Round Brick",
+  "mould.studworks.round_tile_1x1": "1x1 Round Tile",
+  "item.studworks.round_tile_1x1": "1x1 Round Tile",
+  "mould.studworks.round_tile_2x2": "2x2 Round Tile",
+  "item.studworks.round_tile_2x2": "2x2 Round Tile"
 }

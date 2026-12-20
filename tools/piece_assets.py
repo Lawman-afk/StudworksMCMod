@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 JAVA = ROOT / "src/main/java/dev/studworks/brick"
 ASSETS = ROOT / "src/main/resources/assets/studworks"
 
-MOULD = re.compile(r'new Mould\("([^"]+)", "([^"]+)", Kind\.(\w+), (\d+), (\d+), (\d+)')
+MOULD = re.compile(r'new Mould\("([^"]+)", "([^"]+)", Kind\.(\w+), (\d+), (\d+), (\d+)(?:, Top\.(\w+), Body\.(\w+))?')
 COLOUR = re.compile(r'new Colour\("([^"]+)", (\d+), 0x([0-9A-Fa-f]{6})(?:, (true|false))?\)')
 
 KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
@@ -22,7 +22,18 @@ KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
 
 def moulds():
     text = (JAVA / "Moulds.java").read_text(encoding="utf-8")
-    return [dict(part=m[0], key=m[1], kind=m[2], w=int(m[3]), d=int(m[4]), plates=int(m[5])) for m in MOULD.findall(text)]
+    return [dict(part=m[0], key=m[1], kind=m[2], w=int(m[3]), d=int(m[4]), plates=int(m[5]),
+                 top=m[6] or ("NONE" if m[2] == "TILE" else "GRID"), body=m[7] or "BOX") for m in MOULD.findall(text)]
+
+
+def mould_name(m):
+    """The mould's English name: "2x4 Plate", "1x2 Jumper Plate", "1x1 Round Brick"."""
+    kind = KIND_NAMES[m["kind"]]
+    if m["top"] == "CENTRE":
+        kind = "Jumper " + kind
+    if m["body"] == "ROUND":
+        kind = "Round " + kind
+    return "%dx%d %s" % (m["d"], m["w"], kind)
 
 
 def colours():
@@ -32,6 +43,20 @@ def colours():
 
 def r(v):
     return round(v, 4)
+
+
+def octagon(cx, cz, rad, y0, y1, sides, face):
+    """An upright octagon (inner radius rad) as four boxes: two crossed, and the same two turned 45 degrees."""
+    side = rad * 2 * math.tan(math.pi / 8)
+    out = []
+    for turned in (False, True):
+        for a, b in ((rad, side / 2), (side / 2, rad)):
+            e = {"from": [r(cx - a), r(y0), r(cz - b)], "to": [r(cx + a), r(y1), r(cz + b)],
+                 "faces": {f: dict(face) for f in sides}}
+            if turned:
+                e["rotation"] = {"origin": [r(cx), r(y0), r(cz)], "axis": "y", "angle": 45}
+            out.append(e)
+    return out
 
 
 def item_model(m):
@@ -44,13 +69,19 @@ def item_model(m):
     y0 = max(0.0, (16 - (h + stud_h)) / 2) if max(w, d) > 2 else 0.0
     face = {"texture": "#plastic", "tintindex": 0}
     faces = {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}
-    elements = [{"from": [r(x0), r(y0), r(z0)], "to": [r(x0 + w * pitch), r(y0 + h), r(z0 + d * pitch)], "faces": faces}]
+    if m["body"] == "ROUND":
+        # A round body: an octagon of four boxes, as the studs are.
+        elements = octagon(8, 8, w * pitch / 2, y0, y0 + h, ("north", "south", "east", "west", "up", "down"), face)
+    else:
+        elements = [{"from": [r(x0), r(y0), r(z0)], "to": [r(x0 + w * pitch), r(y0 + h), r(z0 + d * pitch)], "faces": faces}]
     if stud_h > 0:
         rad = 0.3 * pitch                           # a stud is 12 LDU across
         side = rad * 2 * math.tan(math.pi / 8)      # an octagon's side from its inner radius
-        for i in range(w):
-            for j in range(d):
-                cx, cz = x0 + (i + 0.5) * pitch, z0 + (j + 0.5) * pitch
+        spots = [(x0 + (i + 0.5) * pitch, z0 + (j + 0.5) * pitch) for i in range(w) for j in range(d)]
+        if m["top"] == "CENTRE":
+            spots = [(8.0, 8.0)]                    # a jumper: one stud in the middle
+        for cx, cz in spots:
+            if True:
                 for turned in (False, True):
                     el = {"from": [r(cx - rad), r(y0 + h), r(cz - side / 2)], "to": [r(cx + rad), r(y0 + h + stud_h), r(cz + side / 2)],
                           "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up")}}
@@ -153,8 +184,8 @@ def main():
         name = c["key"].replace("trans_", "trans ").replace("_classic", " (classic)").replace("_", " ").title()
         lang["colour.studworks." + c["key"]] = name.replace("Trans ", "Trans-")
     for m in ms:
-        lang["mould.studworks." + m["key"]] = "%dx%d %s" % (m["d"], m["w"], KIND_NAMES[m["kind"]])
-        lang["item.studworks." + m["key"]] = "%dx%d %s" % (m["d"], m["w"], KIND_NAMES[m["kind"]])
+        lang["mould.studworks." + m["key"]] = mould_name(m)
+        lang["item.studworks." + m["key"]] = mould_name(m)
     write(ASSETS / "lang/en_us.json", lang)
     print("%d moulds, %d colours" % (len(ms), len(cs)))
 

@@ -110,11 +110,13 @@ public class BrickCellBlockEntity extends BlockEntity {
                 List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
                         : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
                 for (Piece p : list) {
-                    AABB box = p.bodyBox().move(o.getX(), o.getY(), o.getZ());
-                    if (box.intersects(cell)) {
-                        AABB in = box.intersect(cell);
-                        if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6) {
-                            parts.add(Shapes.create(in));
+                    for (AABB b : p.bodyBoxes()) {
+                        AABB box = b.move(o.getX(), o.getY(), o.getZ());
+                        if (box.intersects(cell)) {
+                            AABB in = box.intersect(cell);
+                            if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6) {
+                                parts.add(Shapes.create(in));
+                            }
                         }
                     }
                 }
@@ -148,7 +150,10 @@ public class BrickCellBlockEntity extends BlockEntity {
             for (BlockPos pos : BrickWorld.cells(studs)) {
                 for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
                     if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && seen.add(other.piece())) {
-                        out.add(other.box().move(-worldPosition.getX(), -worldPosition.getY(), -worldPosition.getZ()));
+                        for (AABB b : other.piece().bodyBoxes()) {
+                            out.add(b.move(other.cell().getX() - worldPosition.getX(), other.cell().getY() - worldPosition.getY(),
+                                    other.cell().getZ() - worldPosition.getZ()));
+                        }
                     }
                 }
             }

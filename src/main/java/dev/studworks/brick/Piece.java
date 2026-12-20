@@ -56,6 +56,71 @@ public record Piece(int mould, int colour, float x, float y, float z, float qx, 
         return new Piece(mould, colour, x, y, z, q.x, q.y, q.z, q.w, scale);
     }
 
+    /** A piece turned {@code yaw} radians about the vertical (any angle: DESIGN §7's turning on one stud). */
+    public static Piece ofYaw(int mould, int colour, float x, float y, float z, double yaw, int scale) {
+        Quaternionf q = new Quaternionf().rotationY((float) yaw);
+        return new Piece(mould, colour, x, y, z, q.x, q.y, q.z, q.w, scale);
+    }
+
+    /** Whether it stands the right way up (turned about the vertical only). */
+    public boolean upright() {
+        return rotation().transform(new Vector3f(0, 1, 0)).y > 0.999f;
+    }
+
+    /** Its turn about the vertical, in radians (the angle its own x axis makes, as {@code rotationY} counts it). */
+    public double yaw() {
+        Vector3f ax = rotation().transform(new Vector3f(1, 0, 0));
+        return Math.atan2(-ax.z, ax.x);
+    }
+
+    /** Whether its sides line up with the world's (any number of quarter turns, any way): its boxes are then exact. */
+    public boolean square() {
+        Quaternionfc q = rotation();
+        Vector3f v = new Vector3f();
+        for (int a = 0; a < 3; a++) {
+            v.set(a == 0 ? 1 : 0, a == 1 ? 1 : 0, a == 2 ? 1 : 0);
+            q.transform(v);
+            float m = Math.max(Math.abs(v.x), Math.max(Math.abs(v.y), Math.abs(v.z)));
+            if (m < 0.9999f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Its body as boxes in blocks from its cell's lowest corner: the one exact box when it is square to the world;
+     * when turned to an angle, thin slices that follow its outline (for walking, aiming at cells and stud covers).
+     */
+    public java.util.List<AABB> bodyBoxes() {
+        if (square()) {
+            return java.util.List.of(bodyBox());
+        }
+        Mould m = shape();
+        float w = m.width() * Mould.STUD, d = m.depth() * Mould.STUD, h = m.height();
+        int nx = Math.max(1, Math.round(w / 5f)), nz = Math.max(1, Math.round(d / 5f));
+        while (nx * nz > 256) {                                 // (a big plate at an angle: coarser slices)
+            nx = Math.max(1, nx / 2);
+            nz = Math.max(1, nz / 2);
+        }
+        java.util.List<AABB> out = new java.util.ArrayList<>(nx * nz);
+        for (int i = 0; i < nx; i++) {
+            for (int j = 0; j < nz; j++) {
+                float x0 = -w / 2 + w * i / nx, x1 = -w / 2 + w * (i + 1) / nx, z0 = -d / 2 + d * j / nz, z1 = -d / 2 + d * (j + 1) / nz;
+                if (m.round() && !insideCircle(x0, x1, z0, z1, w / 2)) {
+                    continue;
+                }
+                out.add(box(x0, 0, z0, x1, h, z1));
+            }
+        }
+        return out;
+    }
+
+    private static boolean insideCircle(float x0, float x1, float z0, float z1, float r) {
+        float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        return cx * cx + cz * cz <= r * r;
+    }
+
     public Mould shape() {
         return Moulds.get(mould);
     }
