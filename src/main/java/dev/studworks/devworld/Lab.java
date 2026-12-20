@@ -447,6 +447,16 @@ public final class Lab {
         check(!put(level, "3660", 2, ox + 420, gy + 24, oz + 40, 0), "a 2x2 inverted slope can't sit on a 2x2 brick");
         put(level, "3004", 0, ox + 420, gy, oz + 110, 0);
         check(put(level, "3660", 2, ox + 420, gy + 24, oz + 120, 0), "a 2x2 inverted slope sits on a 1x2 brick under its back row");
+        // The newest pieces in a row (z about -11), to look at.
+        double rx = ox + 20;
+        for (String part : List.of("3038", "3037", "4286", "60481", "3678b", "4460b", "3747b", "85984", "2420", "2357", "14719", "33909",
+                "41740", "34103", "18674", "99207", "36840", "73825", "47905", "4733", "52107", "32952", "22885", "14716", "3245c", "2412b",
+                "63864", "26603")) {
+            var m = Moulds.get(Moulds.byPart(part));
+            float[] b = m.bounds();
+            put(level, part, (int) (rx / 11) % 40, rx - b[0], gy, oz - 230 + 30, 0);
+            rx += (b[3] - b[0]) + 20;
+        }
         // A building file's slope lands on the brick under it: a 2x4 brick, and a 2x2 slope at its middle (LDraw puts a
         // slope's origin at its stud row, 10 behind its middle).
         try {
@@ -668,6 +678,8 @@ public final class Lab {
                 new View("offgrid_close", new Vec3(22.6, ground + 1.3, -9.2), 0f, 40f, mc -> {}),
                 new View("sideways", new Vec3(19.4, ground + 1.75, -4.0), 180f, 30f, mc -> {}),
                 new View("slopes", new Vec3(33.4, ground + 1.7, -5.6), 125f, 28f, mc -> hotbar(mc, List.of("3039", "3298", "3660", "54200", "99781", "99780", "44728"))),
+                new View("newest", new Vec3(31.5, ground + 2.2, -8.6), 200f, 30f, mc -> {}),
+                new View("newest_far", new Vec3(36.0, ground + 2.6, -8.4), 160f, 28f, mc -> {}),
                 new View("brackets", new Vec3(31.6, ground + 2.6, -4.3), 140f, 22f, mc -> hotbar(mc, List.of())),
                 new View("headlight", new Vec3(20.25, ground + 1.65, -4.35), 160f, 55f, mc -> {}),
                 new View("offgrid_aim", new Vec3(22.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
@@ -747,7 +759,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("4286", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("3700", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,

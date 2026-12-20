@@ -458,6 +458,22 @@ by the port tools. Every feature goes to every version.
 - A 0.7 LDU 45 degree bevel on every box edge (the user's idea for seams) was built, looked at and removed at the
   user's word ("remove the bevelled edges"). Neither seams nor bevels are drawn now; the seam code stays, off.
 
+## Catalogue (2026-12-20)
+- Chosen by Rebrickable's free downloads (parts, inventories, inventory_parts, sets, part_categories; downloaded at the
+  user's word to `docs/research/rebrickable/`, local; `rank.py` ranks parts by the number of sets since 2000 using
+  them, minifigure and other non-brick categories left out; `cover.py` measures coverage). 24,169 sets.
+- **Coverage** (share of all pieces in those sets the catalogue has): 41.3 % before this batch, **50.7 %** after (median
+  set 45.7 % covered; 6.1 % of sets 90 %+). The long tail is Technic, clips and bars, hinges, curved pieces, wedge
+  plates, cones and printed parts.
+- **This batch (45 moulds, 99 in all)**: plates 1x5, 1x10, 1x12, 2x10, 2x12, 2x16, 3x3, 4x10, 4x12, 6x8, 6x10; bricks
+  1x10, 1x12, 1x1x3, 1x2x2; tiles 1x3, 1x6, 1x8, 2x3, 2x6, the 1x2 grille tile; slopes 45 2x3 and 2x4, 33 3x1, 65
+  2x1x2 and 2x2x2, 75 2x1x3, inverted 33 3x2, 30 1x2; corner plate, brick and tile; the 2x2 plate with 2 studs, the
+  1x4 plate with 2 studs, the 1x3 jumper, the round 2x2 jumper; brackets 1x2-2x2 up, 1x1-1x1 down and up, 1x1-2x1 up;
+  bricks with studs on 2 and 4 sides, 1x2 with studs on 2 sides, and the 1 2/3 tall 1x1 and 1x2 with side studs. Shapes
+  from their LDraw files (a web-fetch agent read 26 files); the round 1x1 plate takes 85861 as another number.
+- Next for coverage: shapes along other axes (wedge plates, quarter tiles), curved slopes (outlines with arcs), cones,
+  then the rest of step 4 (Technic holes and pins, clips and bars, hinges). The test car's unknown part is now 3700.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -481,6 +497,7 @@ by the port tools. Every feature goes to every version.
 | 2026-12-20 | A very slight bevel on every box edge makes the seams; icons face the viewer and show real slopes | "Maybe give everything a very slight bevelled edge to create the seam? Also the slopes should have the slop facing the player in the inventory, and the slopes appear as steps" |
 | 2026-12-20 | Placing the book's base starts at step 1; the Brick Bin reaches 8 blocks (was 16); bevels removed | "The instruction book starts the step on the last step of the instructions, rather than the first. Also whats the range of the brick bin because it seems kind of far. And remove the bevelled edges" |
 | 2026-12-20 | A Brick Bin reaches the 3x3 chunks around its own | "You can set it to a 3x3 chunk radius actually, with the chunk the bin is placed in acting as the centre." |
+| 2026-12-20 | Rebrickable data downloaded; catalogue grown by 45 moulds to 99 (coverage 41 % to 51 % of set pieces) | "Yes, download the Rebrickable data please" |
 | 2026-12-20 | §13 step 3 first pass: Plastic, the Press, the Bin | "Continue development please" |
 | 2026-12-20 | The book's panel and ghosts go when the model is finished; a stand-in is done once any piece fills it | "The instructions should remove the GUI after the build is finished correctly. And the stand in still has the red outline when the 1x1 brick is placed on it" |
 | 2026-12-20 | Ghosts drawn a hair in from true faces (no flicker); stand-ins as grey 1x1 bricks on the nearest stud, brick-high; taking a piece pauses 5 ticks like creative breaking | "Theres some flickering with the held pieces ghost form ... It should match up to the speed at which creative breaks 2 normal blocks in front of each other" |

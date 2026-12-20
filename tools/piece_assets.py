@@ -30,13 +30,20 @@ def moulds():
 # Moulds whose bodies are not one box (as MouldShapes.java): their names, and their item models' boxes in LDU (the
 # piece's frame: x across, y up, z toward the front) with their studs as (x, y, z, axis) where axis is "y" (on top)
 # or "z" (facing the front). Slopes are drawn as steps in the icon.
-def slope_boxes(hw, hd, run, angle=45.0, inverted=False):
+def slope_boxes(hw, hd, run, angle=45.0, inverted=False, top=24.0, lip=4.0):
     """A slope for its icon: the back block, a slab tilted to the slope's face (item models tilt only in steps of 22.5
     degrees, so a 33 degree slope shows at 22.5), and steps under the slab to fill the wedge. Each box is
     (x0, y0, z0, x1, y1, z1) or, tilted, (x0, y0, z0, x1, y1, z1, (angle, origin))."""
     back = hd - run
     t = math.radians(angle)
     drop = run * math.tan(t)                         # how far the face falls over its run
+    if not inverted and top != 24:
+        # A tall slope (65, 75 degrees): the back block, then steps falling to the lip (too steep for a tilted slab).
+        boxes = [(-hw, 0, -hd, hw, top, back)]
+        for k in range(6):
+            z0, z1 = back + run * k / 6, back + run * (k + 1) / 6
+            boxes.append((-hw, 0, z0, hw, top - (top - lip) * (k + 0.5) / 6, z1))
+        return boxes
     slab = 3.0
     length = run / math.cos(t)
     if not inverted:
@@ -60,7 +67,48 @@ def slope_boxes(hw, hd, run, angle=45.0, inverted=False):
     return boxes
 
 
+def corner_boxes(h):
+    return [(-20, 0, 0, 20, h, 20), (-20, 0, -20, 0, h, 0)]
+
+
+def plate_box(w, d, h=8):
+    return [(-w * 10, 0, -d * 10, w * 10, h, d * 10)]
+
+
 SPECIAL = {
+    "slope_45_2x3": ("2x3 Slope 45", slope_boxes(30, 20, 20), [(x, 24, -10, "y") for x in (-20, 0, 20)]),
+    "slope_45_2x4": ("2x4 Slope 45", slope_boxes(40, 20, 20), [(x, 24, -10, "y") for x in (-30, -10, 10, 30)]),
+    "slope_33_3x1": ("3x1 Slope 33", slope_boxes(10, 30, 40, 22.5), [(0, 24, -20, "y")]),
+    "slope_65_2x1x2": ("2x1x2 Slope 65", slope_boxes(10, 20, 20, top=48), [(0, 48, -10, "y")]),
+    "slope_65_2x2x2": ("2x2x2 Slope 65", slope_boxes(20, 20, 20, top=48), [(-10, 48, -10, "y"), (10, 48, -10, "y")]),
+    "slope_75_2x1x3": ("2x1x3 Slope 75", slope_boxes(10, 20, 20, top=72, lip=0), [(0, 72, -10, "y")]),
+    "slope_inv_33_3x2": ("3x2 Inverted Slope 33", [(-20, 0, -30, 20, 24, -10), (-20, 8, -10, 20, 24, 10), (-20, 16, 10, 20, 24, 30)],
+                         [(x, 24, z, "y") for x in (-10, 10) for z in (-20, 0, 20)]),
+    "slope_30_1x2": ("1x2 Slope 30", [(-20, 0, -10, 20, 16, -8), (-20, 13.5, -8, 20, 16.5, -8 + 18 / math.cos(math.radians(22.5)), (22.5, (0, 16.5, -8))),
+                                     (-20, 0, -8, 20, 12, -2), (-20, 0, -2, 20, 9.5, 4), (-20, 0, 4, 20, 7, 10)], []),
+    "plate_2x2_corner": ("2x2 Corner Plate", corner_boxes(8), [(-10, 8, 10, "y"), (10, 8, 10, "y"), (-10, 8, -10, "y")]),
+    "brick_2x2_corner": ("2x2 Corner Brick", corner_boxes(24), [(-10, 24, 10, "y"), (10, 24, 10, "y"), (-10, 24, -10, "y")]),
+    "tile_2x2_corner": ("2x2 Corner Tile", corner_boxes(8), []),
+    "plate_2x2_two_studs": ("2x2 Plate with 2 Studs", plate_box(2, 2), [(-10, 8, -10, "y"), (10, 8, -10, "y")]),
+    "plate_1x4_two_studs": ("1x4 Plate with 2 Studs", plate_box(4, 1), [(-30, 8, 0, "y"), (30, 8, 0, "y")]),
+    "jumper_1x3": ("1x3 Jumper Plate", plate_box(3, 1), [(-10, 8, 0, "y"), (10, 8, 0, "y")]),
+    "grille_tile_1x2": ("1x2 Grille Tile", plate_box(2, 1), []),
+    "brick_1x1x3": ("1x1x3 Brick", plate_box(1, 1, 72), [(0, 72, 0, "y")]),
+    "brick_1x2x2": ("1x2x2 Brick", plate_box(2, 1, 48), [(-10, 48, 0, "y"), (10, 48, 0, "y")]),
+    "bracket_1x2_2x2_up": ("1x2 - 2x2 Bracket (Up)", [(-20, 0, -10, 20, 8, 10), (-20, 0, 10, 20, 40, 14)],
+                           [(-10, 8, 0, "y"), (10, 8, 0, "y")] + [(x, y, 14, "z") for x in (-10, 10) for y in (10, 30)]),
+    "bracket_1x1_1x1_down": ("1x1 - 1x1 Bracket (Down)", [(-10, 0, -10, 10, 8, 10), (-10, -12, 10, 10, 8, 14)], [(0, 8, 0, "y"), (0, -2, 14, "z")]),
+    "bracket_1x1_1x1_up": ("1x1 - 1x1 Bracket (Up)", [(-10, 0, -10, 10, 8, 10), (-10, 0, 10, 10, 20, 14)], [(0, 8, 0, "y"), (0, 10, 14, "z")]),
+    "bracket_1x1_2x1_up": ("1x1 - 2x1 Bracket (Up)", [(-10, 0, -10, 10, 8, 10), (-10, 0, 10, 10, 40, 14)],
+                           [(0, 8, 0, "y"), (0, 10, 14, "z"), (0, 30, 14, "z")]),
+    "brick_1x1_studs_2_sides": ("1x1 Brick with Studs on 2 Sides", plate_box(1, 1, 24), [(0, 24, 0, "y"), (0, 14, 10, "z"), (0, 14, -10, "-z")]),
+    "brick_1x1_studs_4_sides": ("1x1 Brick with Studs on 4 Sides", plate_box(1, 1, 24),
+                                [(0, 24, 0, "y"), (0, 14, 10, "z"), (0, 14, -10, "-z"), (10, 14, 0, "x"), (-10, 14, 0, "-x")]),
+    "brick_1x2_studs_2_sides": ("1x2 Brick with Studs on 2 Sides", plate_box(2, 1, 24),
+                                [(-10, 24, 0, "y"), (10, 24, 0, "y")] + [(x, 14, z, d) for x in (-10, 10) for z, d in ((10, "z"), (-10, "-z"))]),
+    "brick_1x1x5_side_studs": ("1x1x1 2/3 Brick with Side Studs", plate_box(1, 1, 40), [(0, 40, 0, "y"), (0, 30, 10, "z"), (0, 10, 10, "z")]),
+    "brick_1x2x5_side_studs": ("1x2x1 2/3 Brick with 4 Side Studs", plate_box(2, 1, 40),
+                               [(-10, 40, 0, "y"), (10, 40, 0, "y")] + [(x, y, 10, "z") for x in (-10, 10) for y in (10, 30)]),
     "slope_45_2x2": ("2x2 Slope 45", slope_boxes(20, 20, 20), [(-10, 24, -10, "y"), (10, 24, -10, "y")]),
     "slope_45_2x1": ("2x1 Slope 45", slope_boxes(10, 20, 20), [(0, 24, -10, "y")]),
     "slope_33_3x2": ("3x2 Slope 33", slope_boxes(20, 30, 40, 22.5), [(-10, 24, -20, "y"), (10, 24, -20, "y")]),
@@ -103,6 +151,21 @@ def special_model(m):
         rad, h = 6 * k, 4 * k
         if axis == "y":
             els += octagon(cx, cz, rad, cy, cy + h, ("north", "south", "east", "west", "up"), face)
+        elif axis in ("-z", "x", "-x"):
+            sd = rad * 2 * math.tan(math.pi / 8)
+            for turned in (False, True):
+                for a, bb in ((rad, sd / 2), (sd / 2, rad)):
+                    if axis == "-z":
+                        e = {"from": [r(cx - a), r(cy - bb), r(cz - h)], "to": [r(cx + a), r(cy + bb), r(cz)]}
+                        rot_axis = "z"
+                    else:
+                        x0, x1 = (cx, cx + h) if axis == "x" else (cx - h, cx)
+                        e = {"from": [r(x0), r(cy - bb), r(cz - a)], "to": [r(x1), r(cy + bb), r(cz + a)]}
+                        rot_axis = "x"
+                    e["faces"] = {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}
+                    if turned:
+                        e["rotation"] = {"origin": [r(cx), r(cy), r(cz)], "axis": rot_axis, "angle": 45}
+                    els.append(e)
         else:
             sd = rad * 2 * math.tan(math.pi / 8)
             for turned in (False, True):
