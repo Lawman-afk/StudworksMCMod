@@ -3,8 +3,8 @@
 For each part: every triangle of the part and the files it uses (the LDraw library, cached), less its studs (the mod
 draws studs itself, as on every piece), turned into the mod's frame (x the same, y up from the part's lowest point, z
 toward the front: LDraw's -z), written as a small binary the mod reads on both sides:
-  "SWM2", int triangles seen from one side (wound counter-clockwise from outside), 9 floats each (LDU); int
-  triangles seen from both sides (from files without LDraw's back-face marks), 9 floats each;
+  "SWM3", int faces seen from one side (wound counter-clockwise from outside), 12 floats each (four corners; a
+  triangle's third corner twice; LDU); int faces seen from both sides (files without LDraw's back-face marks);
   int boxes, then 6 floats a box (x0 y0 z0 x1 y1 z1): the body for walking, aiming and overlap, as layers 4 LDU high,
   each the bounds of the part within it (layers alike are merged).
 It also prints, for each part, its bounds and the connector primitives it uses (studs, clips, bars, holes), with their
@@ -72,7 +72,9 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
             invert_next = False
             if base in STUDS:
                 continue
-            if SKIP_TUBES and tris is not HIDDEN and (base.startswith("stud4") or base.startswith("stud3")):
+            upright = abs(mm[1][1]) > 0.9 * math.sqrt(mm[0][1] ** 2 + mm[1][1] ** 2 + mm[2][1] ** 2)
+            if SKIP_TUBES and tris is not HIDDEN and upright and (base.startswith("stud4") or base.startswith("stud3")):
+                # (upright only: a stud3 lying down is a peg, as a horn's)
                 # the underside's tubes: kept apart, not drawn (most of a big plate's faces), but counted for the part's
                 # bottom, its stud holes and its true solid
                 walk(cache, sub, mm, tt, HIDDEN, [], depth + 1, inv, cert)
@@ -83,11 +85,9 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
             n = int(f[0])
             v = [lp.apply(m, t, tuple(map(float, f[2 + 3 * k:5 + 3 * k]))) for k in range(n)]
             flip = (not ccw) ^ invert
-            polys = [v[:3]] if n == 3 else [[v[0], v[1], v[2]], [v[0], v[2], v[3]]]
-            for tri in polys:
-                if flip:
-                    tri = [tri[0], tri[2], tri[1]]
-                tris.append((tri, not cert))
+            # a four-sided face kept whole (drawn as one: its middle, by which see-through faces are sorted, true)
+            poly = [v[0]] + v[1:][::-1] if flip else v
+            tris.append((poly, not cert))
 
 
 def layers(tris, step=4.0):
@@ -350,19 +350,27 @@ def main():
         # LDraw (x, y down, z) to the mod's frame: x, bottom - y, -z
         # (LDraw's y points down: turning it up and z about is a turn, so the winding holds; which way "counter-
         # clockwise from outside" faces in this frame is found once, by the sign of the volume the faces enclose)
+        def split(p):
+            return [p] if len(p) == 3 else [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]
+
+        def rev(p):
+            return [p[0]] + p[1:][::-1]
+
         conv = [([(p[0], ybot - p[1], -p[2]) for p in t], two) for t, two in tris]
         vol = 0.0
-        for t, two in conv:
+        for poly, two in conv:
             if not two:
-                a, b, c = t
-                vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+                for a, b, c in split(poly):
+                    vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
         if vol < 0:
-            conv = [([t[0], t[2], t[1]], two) for t, two in conv]
-        hid = [[(p[0], ybot - p[1], -p[2]) for p in t] for t, two in hidden_raw if not two]
+            conv = [(rev(t), two) for t, two in conv]
+        hid = [t for poly, two in hidden_raw if not two for t in split([(p[0], ybot - p[1], -p[2]) for p in poly])]
         if vol < 0:
             hid = [[t[0], t[2], t[1]] for t in hid]
-        one = [t for t, two in conv if not two]
-        both = [t for t, two in conv if two]
+        one_polys = [t for t, two in conv if not two]
+        both_polys = [t for t, two in conv if two]
+        one = [t for p in one_polys for t in split(p)]
+        both = [t for p in both_polys for t in split(p)]
         flat = one + both
         boxes = layers(one + [t for tri in both for t in (tri, [tri[0], tri[2], tri[1]])])
         lo = [min(p[i] for t in flat for p in t) for i in range(3)]
@@ -383,11 +391,12 @@ def main():
         low = [p for t in flat + hid for p in t if p[1] < (lo[1] + hi[1]) / 2]
         studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom, low)
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
-            f.write(b"SWM2")
-            for group in (one, both):
+            f.write(b"SWM3")
+            for group in (one_polys, both_polys):           # (faces of four corners: a triangle's third twice)
                 f.write(struct.pack(">i", len(group)))
                 for t in group:
-                    f.write(struct.pack(">9f", *(c for p in t for c in p)))
+                    q = t if len(t) == 4 else t + [t[2]]
+                    f.write(struct.pack(">12f", *(c for p in q for c in p)))
             f.write(struct.pack(">i", len(boxes)))
             for b in boxes:
                 f.write(struct.pack(">6f", *b))
@@ -403,8 +412,8 @@ def main():
             for t in hid:
                 f.write(struct.pack(">9f", *(c for p in t for c in p)))
         title = lp.fetch(cache, part + ".dat").splitlines()[0][2:].strip()
-        print("== %s %s -> %s: %d one-sided + %d two-sided triangles (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
-              % (part, title, key, len(one), len(both), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))
+        print("== %s %s -> %s: %d one-sided + %d two-sided faces (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
+              % (part, title, key, len(one_polys), len(both_polys), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))
         print("   joints: %d studs, holes %s, technic %s, clips %s" % (len(studs_), [tuple(round(c, 1) for c in h) for h in holes_],
               [tuple(round(c, 1) for c in t) for t in tech_], [tuple(round(c, 1) for c in c_) for c_ in clips_]))
         seen = set()

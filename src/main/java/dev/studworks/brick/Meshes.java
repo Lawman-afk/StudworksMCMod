@@ -22,7 +22,7 @@ public final class Meshes {
      * Triangles (9 floats each: three corners) seen from one side, wound counter-clockwise from outside; triangles seen
      * from both sides (from files without LDraw's back-face marks); boxes {x0, y0, z0, x1, y1, z1}. LDU, the piece's frame.
      */
-    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes, @Nullable Joints joints, float[] hidden) {}
+    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes, @Nullable Joints joints, float[] hidden, float[] faces, float[] twoSidedFaces) {}
 
     /**
      * The joints the tool read from the part's LDraw primitives (piece frame, LDU): its LDraw origin's height; studs
@@ -51,10 +51,12 @@ public final class Meshes {
             return Optional.empty();
         }
         ByteBuffer d = ByteBuffer.wrap(bytes);
-        if (d.getInt() != 0x53574D32) {                         // "SWM2"
+        if (d.getInt() != 0x53574D33) {                         // "SWM3"
             return Optional.empty();
         }
-        float[] one = floats(d, d.getInt() * 9), two = floats(d, d.getInt() * 9);
+        // faces of four corners (a triangle's third twice), and the same as triangles (for the true solid)
+        float[] oneF = floats(d, d.getInt() * 12), twoF = floats(d, d.getInt() * 12);
+        float[] one = triangles(oneF), two = triangles(twoF);
         int n = d.getInt();
         List<float[]> boxes = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -69,7 +71,24 @@ public final class Meshes {
         if (d.remaining() >= 4) {
             hidden = floats(d, d.getInt() * 9);               // (the underside's tubes: not drawn, part of its true solid)
         }
-        return Optional.of(new Mesh(one, two, List.copyOf(boxes), joints, hidden));
+        return Optional.of(new Mesh(one, two, List.copyOf(boxes), joints, hidden, oneF, twoF));
+    }
+
+    /** Faces of four corners as triangles (two each, or one where the third corner is twice). */
+    private static float[] triangles(float[] q) {
+        java.util.List<float[]> out = new ArrayList<>();
+        for (int i = 0; i + 11 < q.length; i += 12) {
+            out.add(new float[] {q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4], q[i + 5], q[i + 6], q[i + 7], q[i + 8]});
+            boolean tri = q[i + 9] == q[i + 6] && q[i + 10] == q[i + 7] && q[i + 11] == q[i + 8];
+            if (!tri) {
+                out.add(new float[] {q[i], q[i + 1], q[i + 2], q[i + 6], q[i + 7], q[i + 8], q[i + 9], q[i + 10], q[i + 11]});
+            }
+        }
+        float[] f = new float[out.size() * 9];
+        for (int k = 0; k < out.size(); k++) {
+            System.arraycopy(out.get(k), 0, f, k * 9, 9);
+        }
+        return f;
     }
 
     private static List<float[]> list(ByteBuffer d, int each) {

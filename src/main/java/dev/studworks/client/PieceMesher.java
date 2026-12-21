@@ -139,8 +139,9 @@ public final class PieceMesher {
             }
             dev.studworks.brick.Meshes.Mesh mesh = dev.studworks.brick.Meshes.of(m.key());
             if (mesh != null) {
-                c.mesh(mesh.tris(), false);
-                c.mesh(mesh.twoSided(), true);
+                boolean clear = dev.studworks.brick.Palette.get(p.colour()).transparent();
+                c.mesh(mesh.faces(), false, clear);
+                c.mesh(mesh.twoSidedFaces(), true, clear);
             }
             if (c.holes != null && mesh == null) {                 // (a mesh has its holes' walls of its own)
                 for (float[] j : c.holes) {
@@ -342,22 +343,39 @@ public final class PieceMesher {
          * A piece's LDraw triangles, lit by their own facing: wound counter-clockwise from outside (drawn once), or
          * {@code both} ways (from files that don't say which side is out).
          */
-        void mesh(float[] t, boolean both) {
-            for (int i = 0; i + 8 < t.length; i += 9) {
-                float ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2];
-                float vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2];
-                float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-                float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-                if (len < 1e-4f) {
-                    continue;
+        void mesh(float[] q, boolean both, boolean clear) {
+            for (int i = 0; i + 11 < q.length; i += 12) {
+                boolean tri = q[i + 9] == q[i + 6] && q[i + 10] == q[i + 7] && q[i + 11] == q[i + 8];
+                if (tri && clear) {
+                    // See-through: a triangle as three faces of four true corners (a corner twice puts a face's middle,
+                    // by which see-through faces are sorted, off its true middle; they swapped as one moved: after the
+                    // user's look, 2026-12-22)
+                    float gx = (q[i] + q[i + 3] + q[i + 6]) / 3, gy = (q[i + 1] + q[i + 4] + q[i + 7]) / 3, gz = (q[i + 2] + q[i + 5] + q[i + 8]) / 3;
+                    for (int k = 0; k < 3; k++) {
+                        int a = i + 3 * k, b = i + 3 * ((k + 1) % 3), c = i + 3 * ((k + 2) % 3);
+                        face(q[a], q[a + 1], q[a + 2], (q[a] + q[b]) / 2, (q[a + 1] + q[b + 1]) / 2, (q[a + 2] + q[b + 2]) / 2, gx, gy, gz,
+                                (q[a] + q[c]) / 2, (q[a + 1] + q[c + 1]) / 2, (q[a + 2] + q[c + 2]) / 2, both);
+                    }
+                } else {
+                    face(q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4], q[i + 5], q[i + 6], q[i + 7], q[i + 8], q[i + 9], q[i + 10], q[i + 11], both);
                 }
-                nx /= len;
-                ny /= len;
-                nz /= len;
-                quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], nx, ny, nz);
-                if (both) {
-                    quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], -nx, -ny, -nz);
-                }
+            }
+        }
+
+        /** One face of four corners, lit by its own facing (from its first three corners), drawn both ways if asked. */
+        private void face(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, boolean both) {
+            float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, vx = x2 - x0, vy = y2 - y0, vz = z2 - z0;
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-4f) {
+                return;
+            }
+            nx /= len;
+            ny /= len;
+            nz /= len;
+            quad(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, nx, ny, nz);
+            if (both) {
+                quad(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, -nx, -ny, -nz);
             }
         }
 

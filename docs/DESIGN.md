@@ -722,6 +722,14 @@ by the port tools. Every feature goes to every version.
 - See-through pieces drawn from LDraw files no longer draw their faces from inside too (their own inner walls and
   hollows are layers enough; doubled, the blend shifted as faces were re-sorted while one moved).
 
+## As built: faces of four corners (2026-12-22, 26.3)
+- Mesh files (SWM3) keep LDraw's four-sided faces whole (twelve floats a face; a triangle's third corner twice);
+  Meshes also gives them as triangles for the true solid. See-through pieces draw a triangle as three four-cornered
+  faces (corner, two edge middles, the middle): a corner twice set a face's middle, by which Minecraft sorts
+  see-through faces, off its true middle, and they swapped as one moved (trans-yellow showed it most). Drawing every
+  piece once: 393,000 quads before, 281,000 after.
+- Only upright tubes and posts under a part are left undrawn (a stud3 lying down is a peg, as the small horn's).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -788,3 +796,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | LDraw-drawn pieces' collision boxes snapped in the cell shape | "Im noticing a bit of lag when im flying around the bricks" |
 | 2026-12-22 | Wave two (289 pieces); true shapes where boxes of LDraw-drawn pieces meet; tubes undrawn | "lets do the 330 more plain stud pieces ... flat curve pieces ... prevented placement of another on the inner side of their arc" |
 | 2026-12-22 | Pieces out of creative search and recipe viewers; the tab has a search bar; no doubled faces on see-through meshes | "make it so that the lego pieces dont show up in the creative search ... not have the lego pieces show up in JEI ... the trans colour is looking a little strange on the more complex pieces" |
+| 2026-12-22 | Four-sided faces kept; see-through triangles as three true faces | "with the trans colours they were mostly fixed however when looking at a trans yellow piece the problem was heavily reduced, but still partially there" |
