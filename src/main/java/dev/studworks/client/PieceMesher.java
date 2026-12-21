@@ -193,6 +193,7 @@ public final class PieceMesher {
         /** The colour index the next quad gets (the piece's, or its seam shade). */
         private int colourNow;
         private final Vector3f a = new Vector3f(), b = new Vector3f(), c = new Vector3f(), d = new Vector3f(), n = new Vector3f();
+        private final Vector3f ia = new Vector3f(), ib = new Vector3f(), ic = new Vector3f(), id = new Vector3f();
 
         Ctx(Piece p, Sink sink) {
             this.p = p;
@@ -320,9 +321,15 @@ public final class PieceMesher {
             sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
             if (seeThrough) {
                 // See-through plastic shows its far walls, tubes and studs from inside, tinted again: the depth real
-                // trans pieces have (after the user's look: they looked like a thin film).
+                // trans pieces have (after the user's look: they looked like a thin film). Set a hair in from the
+                // outside (0.5 LDU): on the face, it lay on the face of a piece touching it and flickered.
+                float in = -0.5f * s;
+                ia.set(a).fma(in, n);
+                ib.set(b).fma(in, n);
+                ic.set(c).fma(in, n);
+                id.set(d).fma(in, n);
                 n.negate();
-                sink.quad(a, d, c, b, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+                sink.quad(ia, id, ic, ib, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
             }
         }
 

@@ -49,3 +49,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: flag clips together (V which way up, R round the bar), pegs face four ways (V), axles flush in thin holes (barrel), flower stem peg 8, faces drawn once (BFC), warm-up at load; Lab 111 of 111.
 - 2026-12-21: pegs (flame, horns, stems) go into clips either way round; Lab 112 of 112.
 - 2026-12-21: see-through colours: per-colour opacity in the tint's alpha, inside faces drawn; Lab view trans, trans_wide; Lab 112 of 112.
+- 2026-12-21: see-through inside faces set 0.5 LDU in (flicker against touching pieces); Lab 112 of 112.

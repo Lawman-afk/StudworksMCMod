@@ -638,7 +638,8 @@ by the port tools. Every feature goes to every version.
   light blue 115, yellow and bright green 140, orange 160, red and green 175, dark blue and smoke 190), carried as
   the alpha of its tint (Minecraft multiplies a tint's alpha into the face's); the trans texture is opaque white.
 - See-through pieces draw their faces from inside too, so their far walls, tubes and the studs under them show
-  through, tinted again: the depth real trans pieces have. Icons use the same opacity.
+  through, tinted again: the depth real trans pieces have. Icons use the same opacity. The inside faces sit 0.5 LDU
+  in from the outside (on the face, they lay on a touching piece's face and flickered: after the user's look).
 
 ## Decision log
 
@@ -698,3 +699,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Flags: both clips on the bar, V which way up; pegs: V four facings; flush in thin holes; faces drawn once; load-time warm-up | "The flags v and r options only allow for one postion in the upright version..." |
 | 2026-12-21 | Pegs go into clips either way round | "being able to place something like the fire in a handle clip in either direction, instead of locked to one" |
 | 2026-12-21 | See-through colours: each its own opacity, inside faces drawn | "Is there a way to make the trans colours look more like the real lego colours?" |
+| 2026-12-21 | Inside faces of see-through pieces set 0.5 LDU in | "They are now flickering like crazy" |
