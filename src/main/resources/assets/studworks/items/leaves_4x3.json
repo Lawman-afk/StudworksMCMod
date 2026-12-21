@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/leaves_4x3",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "leaves_4x3"
+    }
+  }
+}

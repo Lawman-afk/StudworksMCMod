@@ -264,7 +264,37 @@ public final class Moulds {
             new Mould("11458", "plate_1x2_pin_hole_top", Kind.PLATE, 2, 1, 1),
             new Mould("3659", "arch_1x4", Kind.BRICK, 1, 4, 3),
             new Mould("49668", "plate_1x1_tooth", Kind.PLATE, 1, 1, 1),
-            new Mould("41677", "beam_2_thin", Kind.TILE, 1, 2, 1));
+            new Mould("41677", "beam_2_thin", Kind.TILE, 1, 2, 1),
+            // Decorative (2026-12-21), drawn from their LDraw geometry
+            new Mould("32607", "plant_leaves_1x1", Kind.PLATE, 1, 1, 1),
+            new Mould("33291", "flower_4_petals", Kind.PLATE, 1, 1, 1),
+            new Mould("2423", "leaves_4x3", Kind.PLATE, 1, 1, 1),
+            new Mould("2417", "leaves_6x5", Kind.PLATE, 1, 1, 1),
+            new Mould("30176", "bamboo_leaves", Kind.BRICK, 1, 1, 3),
+            new Mould("4495b", "flag_4x1_wavy", Kind.BRICK, 1, 1, 3, "4495a", "4495"),
+            new Mould("30153", "gem_1x1", Kind.TILE, 1, 1, 2),
+            new Mould("30385", "crystal", Kind.TILE, 1, 1, 5),
+            new Mould("33320", "frog", Kind.TILE, 1, 1, 3),
+            new Mould("33051", "apple", Kind.TILE, 1, 1, 5),
+            new Mould("95343", "bucket", Kind.TILE, 1, 1, 3),
+            new Mould("2489", "barrel_2x2x2", Kind.TILE, 2, 2, 5),
+            new Mould("3829c01", "steering_stand", Kind.TILE, 2, 1, 1, "3829c01a"),
+            new Mould("3957b", "antenna_1x4", Kind.TILE, 1, 1, 12, "3957a", "3957"),
+            new Mould("53451", "claw_small", Kind.TILE, 1, 1, 1),
+            new Mould("87747", "claw_medium", Kind.TILE, 1, 1, 6),
+            new Mould("6126b", "flame", Kind.TILE, 1, 1, 1),
+            new Mould("37775", "flame_small_pin", Kind.TILE, 1, 1, 4),
+            new Mould("33183", "carrot_top", Kind.TILE, 1, 1, 5),
+            new Mould("33172", "carrot", Kind.TILE, 1, 1, 6),
+            new Mould("22667", "cherries", Kind.TILE, 1, 1, 1),
+            new Mould("37695", "stem_3_leaves", Kind.TILE, 1, 1, 4),
+            new Mould("24855", "flower_stem", Kind.TILE, 1, 1, 6),
+            new Mould("93160", "dog_bone", Kind.TILE, 1, 1, 5),
+            new Mould("89522", "unicorn_horn", Kind.TILE, 1, 1, 1),
+            new Mould("33085", "banana", Kind.TILE, 1, 1, 2),
+            new Mould("64648", "fish", Kind.TILE, 1, 1, 3),
+            new Mould("11055", "flag_2x2", Kind.TILE, 1, 1, 5),
+            new Mould("44676", "flag_2x2_trapezoid", Kind.TILE, 1, 1, 5, "44676a"));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

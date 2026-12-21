@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/dog_bone",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "dog_bone"
+    }
+  }
+}

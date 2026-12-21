@@ -277,7 +277,10 @@ public final class Connect {
                 Mould.Grip g = hg.get(i);
                 for (int e : new int[] {1, -1}) {
                     Vector3d end = new Vector3d(g.ax(), g.ay(), g.az()).mul(e * g.len() / 2).add(g.x(), g.y(), g.z());
-                    boolean real = Math.abs(end.y - bb[1]) < 0.5 || Math.abs(end.y - bb[4]) < 0.5;     // (bars stand along y)
+                    // (an end of the piece along the bar's own axis: a bar standing along y, a horn's along z)
+                    int k = Math.abs(g.ax()) > 0.5f ? 0 : Math.abs(g.az()) > 0.5f ? 2 : 1;
+                    double v = k == 0 ? end.x : k == 1 ? end.y : end.z;
+                    boolean real = Math.abs(v - bb[k]) < 0.5 || Math.abs(v - bb[k + 3]) < 0.5;
                     if (real) {
                         ends.add(new double[] {i, e});
                     }

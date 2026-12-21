@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/flag_4x1_wavy",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "flag_4x1_wavy"
+    }
+  }
+}

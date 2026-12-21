@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/flag_2x2",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "flag_2x2"
+    }
+  }
+}

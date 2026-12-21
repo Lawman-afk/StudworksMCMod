@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/crystal",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "crystal"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/flower_stem",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "flower_stem"
+    }
+  }
+}

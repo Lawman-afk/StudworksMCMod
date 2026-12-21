@@ -437,6 +437,45 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                     }
                 }
             }
+            Meshes.Mesh mesh = Meshes.of(m.key);
+            if (mesh != null) {
+                // A piece drawn from its LDraw geometry: its own boxes, cut where a clip or bar hole is (6 LDU round its
+                // axis), so the part round a bar is a box of its own (BrickWorld lets it share room with the bar).
+                List<float[]> mb = new ArrayList<>(mesh.boxes());
+                for (Grip g : sh != null && sh.grips() != null ? sh.grips() : List.<Grip>of()) {
+                    float[] at = {g.x(), g.y(), g.z()};
+                    int ax = Math.abs(g.ax()) > 0.5f ? 0 : Math.abs(g.az()) > 0.5f ? 2 : 1;
+                    float dir = ax == 0 ? g.ax() : ax == 1 ? g.ay() : g.az();
+                    for (int k = 0; k < 3; k++) {
+                        float[] cuts;
+                        if (k != ax) {
+                            cuts = new float[] {at[k] - 6, at[k] + 6};
+                        } else if (g.kind() == GripKind.HOLE || g.kind() == GripKind.THROUGH) {
+                            cuts = new float[] {at[k], at[k] - dir * g.len()};          // (the hole's mouth and floor)
+                        } else if (g.kind() == GripKind.CLIP) {
+                            cuts = new float[] {at[k] - CLIP_WIDTH / 2, at[k] + CLIP_WIDTH / 2};
+                        } else {
+                            continue;
+                        }
+                        for (float cut : cuts) {
+                            List<float[]> next = new ArrayList<>();
+                            for (float[] bx : mb) {
+                                if (bx[k] < cut - 0.5f && bx[k + 3] > cut + 0.5f) {
+                                    float[] lo = bx.clone(), hi = bx.clone();
+                                    lo[k + 3] = cut;
+                                    hi[k] = cut;
+                                    next.add(lo);
+                                    next.add(hi);
+                                } else {
+                                    next.add(bx);
+                                }
+                            }
+                            mb = next;
+                        }
+                    }
+                }
+                boxes.addAll(mb);
+            }
             float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
             for (float[] bx : boxes) {
                 for (int i = 0; i < 3; i++) {

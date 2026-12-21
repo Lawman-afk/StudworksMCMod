@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/claw_medium",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "claw_medium"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/flame_small_pin",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "flame_small_pin"
+    }
+  }
+}

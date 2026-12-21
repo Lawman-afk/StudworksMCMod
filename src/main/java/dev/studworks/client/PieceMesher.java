@@ -137,6 +137,10 @@ public final class PieceMesher {
                     c.prism(so, inset);
                 }
             }
+            dev.studworks.brick.Meshes.Mesh mesh = dev.studworks.brick.Meshes.of(m.key());
+            if (mesh != null) {
+                c.mesh(mesh.tris());
+            }
             if (c.holes != null) {
                 for (float[] j : c.holes) {
                     c.holeWall(j);
@@ -310,6 +314,27 @@ public final class PieceMesher {
             n.set(nx, ny, nz);
             q.transform(n).normalize();
             sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+        }
+
+        /**
+         * A piece's LDraw triangles, each drawn both ways (LDraw files wind their faces either way, and a flag or a leaf
+         * is seen from both sides), lit by its own facing.
+         */
+        void mesh(float[] t) {
+            for (int i = 0; i + 8 < t.length; i += 9) {
+                float ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2];
+                float vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2];
+                float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                if (len < 1e-4f) {
+                    continue;
+                }
+                nx /= len;
+                ny /= len;
+                nz /= len;
+                quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], nx, ny, nz);
+                quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], -nx, -ny, -nz);
+            }
         }
 
         /** With seams: the bodies around (blocks, cell frame) and this piece's own; null for none. */

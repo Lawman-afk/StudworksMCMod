@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/gem_1x1",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "gem_1x1"
+    }
+  }
+}

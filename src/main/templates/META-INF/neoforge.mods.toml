@@ -5,6 +5,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
+credits="Part shapes from the LDraw parts library (ldraw.org), CC BY 4.0"
 # logoFile and iconFile come with the branding (later).
 description='''
 ${mod_description}

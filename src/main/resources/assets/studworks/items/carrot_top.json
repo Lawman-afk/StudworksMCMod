@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/carrot_top",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "carrot_top"
+    }
+  }
+}

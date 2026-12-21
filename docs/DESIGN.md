@@ -606,6 +606,19 @@ by the port tools. Every feature goes to every version.
 - Coverage of real sets since 2000: 73.8 % of pieces (from 68.7 %); 10.0 % of sets wholly buildable (from 5.6 %),
   13.0 % at 95 %+, 42.4 % at 75 %+, 81.2 % at half or more; a typical set 71.4 %.
 
+## As built: decorative parts from their own geometry (2026-12-21, 26.3)
+- 29 decorative parts (265 moulds): plant leaves (1x1 with 3 leaves, 4x3, 6x5), the 4-petal flower, bamboo leaves,
+  the flower stem and the stem with 3 leaves, carrot and carrot top, apple, banana, cherries, frog, fish, bone, the
+  small horn, the curved claw, the spiral horn, the flame and the small flame, the gem and the 5-point crystal, the
+  bucket, the 2x2 barrel, the steering wheel and stand, the antenna, the wavy 4x1 flag and the 2x2 flags.
+- Drawn from their LDraw files, not built from solids: `tools/ldraw_mesh.py` flattens each part to triangles less its
+  studs (the mod draws those) into `studworks/meshes/<key>.bin`, with boxes from the surface on a 4 LDU grid.
+  `Meshes` reads them on both sides; `PieceMesher` draws each triangle both ways; `Mould` cuts the boxes round each
+  clip and bar hole so they can share room with a bar. Joints are set by hand in `MouldShapes` (`mesh(...)`). Bar ends
+  now count along any axis (a horn's, a flame's). The LDraw library is CC BY 4.0: credited in the mod's metadata and
+  `meshes/CREDITS.txt`.
+- Coverage: 75.1 % of pieces, 11.0 % of sets wholly buildable, 14.3 % at 95 %+, 48.2 % at 75 %+, a typical set 74.0 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -660,3 +673,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Hinges stop a turn early; quiet when nothing turns; turn by a piece built on a hinge; studs of turned pieces take pieces | "the 1x2 hinges need to be restricted by 1 less turn ... drop the popup ... the hinge brick top doesnt let you place pieces on it when its rotated" |
 | 2026-12-21 | The next 25 most used parts | "Let's continue development then please. Using the next round of most common pieces" |
 | 2026-12-21 | The hinge brick swings its full way again (only click hinges stop a turn early); pins a hair thinner than holes, collars outside the face | "When I said the 1x2 hinge piece needed to be restricted 1 angle I wasnt talking about the one with a top and bottom" |
+| 2026-12-21 | Decorative parts drawn from their own LDraw geometry (meshes), credited | "the most common cosmetic pieces, the kinds that don't serve to build structures" |

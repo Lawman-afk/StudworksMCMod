@@ -1,0 +1,2 @@
+These meshes are made from the LDraw parts library (https://www.ldraw.org), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: flattened to triangles, studs removed, turned into the mod's frame.

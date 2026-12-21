@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/flame",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "flame"
+    }
+  }
+}

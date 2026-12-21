@@ -916,6 +916,39 @@ public final class Lab {
             Connect.Spot stem = fl == null ? null : fit(level, fl, Direction.UP, "87994", 10, 0, new Vector3d(bx + 220, by + 12, bz));
             check(stem != null, "a bar goes into the flower plate's open stud" + (stem == null ? why(level, fl, Direction.UP, "87994", 0, new Vector3d(bx + 220, by + 12, bz)) : ""));
         }
+        // Decorative parts (2026-12-21): laid out to look at, and a few joints: leaves on a stud, a gem's peg in an open
+        // stud, a flag's clips on an antenna, a carrot top in a carrot.
+        {
+            double dx = 66 * L, dz = -13 * L, dDeep = 0;
+            for (String part : List.of("32607", "33291", "2423", "2417", "30176", "4495b", "30153", "30385", "33320", "33051", "95343", "2489", "3829c01", "3957b", "53451", "87747", "6126b", "37775", "33183", "33172", "22667", "37695", "24855", "93160", "89522", "33085", "64648", "11055", "44676")) {
+                float[] b = Moulds.get(Moulds.byPart(part)).bounds();
+                if (dx + (b[3] - b[0]) > 72 * L) {
+                    dx = 66 * L;
+                    dz -= dDeep + 20;
+                    dDeep = 0;
+                }
+                put(level, part, 1 + (int) (dx / 37) % 30, dx - b[0], gy - b[1], dz - b[5], 0);
+                dx += (b[3] - b[0]) + 16;
+                dDeep = Math.max(dDeep, b[5] - b[2]);
+            }
+            double ex = 66 * L, ez = -11 * L, ey = gy;
+            put(level, "3024", 2, ex + 10, ey, ez, 0);
+            BrickWorld.Placed lp = placedAt(level, ex + 10, ey, ez, "3024");
+            check(lp != null && fit(level, lp, Direction.UP, "2423", 10, 0, new Vector3d(ex + 10, ey + 8, ez)) != null,
+                    "plant leaves go on a stud" + (lp == null ? "" : why(level, lp, Direction.UP, "2423", 0, new Vector3d(ex + 10, ey + 8, ez))));
+            put(level, "24866", 13, ex + 130, ey, ez, 0);
+            BrickWorld.Placed flw = placedAt(level, ex + 130, ey, ez, "24866");
+            check(flw != null && fit(level, flw, Direction.UP, "30153", 41, 0, new Vector3d(ex + 130, ey + 12, ez)) != null,
+                    "a gem's peg goes into an open stud" + (flw == null ? "" : why(level, flw, Direction.UP, "30153", 0, new Vector3d(ex + 130, ey + 12, ez))));
+            put(level, "3957b", 0, ex + 210, ey, ez, 0);
+            BrickWorld.Placed mast = placedAt(level, ex + 210, ey, ez, "3957b");
+            Connect.Spot flg = mast == null ? null : fit(level, mast, Direction.SOUTH, "11055", 4, 0, new Vector3d(ex + 210, ey + 60, ez + 6));
+            check(flg != null, "a flg's clips go onto an antenna" + (flg == null ? why(level, mast, Direction.SOUTH, "11055", 0, new Vector3d(ex + 210, ey + 60, ez + 6)) : ""));
+            put(level, "33172", 25, ex + 300, ey, ez, 0);
+            BrickWorld.Placed crt = placedAt(level, ex + 300, ey, ez, "33172");
+            check(crt != null && fit(level, crt, Direction.UP, "33183", 2, 0, new Vector3d(ex + 300, ey + 48, ez)) != null,
+                    "a carrot top goes into a carrot" + (crt == null ? " (no carrot)" : why(level, crt, Direction.UP, "33183", 0, new Vector3d(ex + 300, ey + 48, ez))));
+        }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
             // take_copy view's aim.
@@ -1239,6 +1272,8 @@ public final class Lab {
                 new View("hinges", new Vec3(57.6, ground + 1.62, -10.1), 150f, 40f, mc -> hotbar(mc, List.of("44301b", "44302a", "44567a", "60471", "30383", "3937", "3679"))),
                 new View("batch3", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("2654a", "4740", "30136", "2432", "24866", "3659", "27925"))),
                 new View("batch3b", new Vec3(63.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4274", "32028", "15672", "2877", "3176", "28192", "41677"))),
+                new View("deco", new Vec3(69.0, ground + 2.4, -9.4), 180f, 32f, mc -> hotbar(mc, List.of("2423", "30153", "11055", "64648", "33320", "6126b", "2489"))),
+                new View("deco2", new Vec3(69.0, ground + 1.8, -11.6), 180f, 30f, mc -> hotbar(mc, List.of("33051", "33085", "89522", "87747", "30176", "2417", "3829c01"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

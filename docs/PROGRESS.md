@@ -45,3 +45,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: hinges stop a turn early; no message without a joint; turning by a built-on piece; studs of turned pieces take pieces (true face direction); Lab 99 of 99.
 - 2026-12-21: next 25 most used parts (236); 73.8 % of set pieces, 10.0 % of sets wholly buildable; Lab 103 of 103.
 - 2026-12-21: half pin flicker fixed (collar outside the face, pins 0.2 thinner than holes, axle collars and stops outside); the hinge brick swings its full way again; Lab 103 of 103.
+- 2026-12-21: 29 decorative parts drawn from their LDraw meshes (265); 75.1 % of set pieces, 11.0 % of sets wholly buildable; Lab 107 of 107.
