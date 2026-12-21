@@ -254,6 +254,9 @@ public final class MouldShapes {
 
     private MouldShapes() {}
 
+    /** A pin's radius: a hair under a Technic hole's, so its side never lies exactly on the hole's wall (flicker). */
+    private static final float PIN_IN_HOLE = Mould.PIN_RADIUS - 0.2f;
+
     /** A circle's outline seen from above ((x, z) pairs) about (cx, cz). */
     private static float[] disc(float cx, float cz, float r, int n) {
         float[] o = new float[n * 2];
@@ -267,8 +270,10 @@ public final class MouldShapes {
 
     /** The Technic half pin (4274): one pin segment, a flange, and a stud on its end (it takes a plate). */
     private static Shape pinHalf() {
-        List<Solid> solids = List.of(new Solid(-20, -1.5f, circle(Mould.PIN_RADIUS, 16)), new Solid(-1.5f, 0, circle(8, 16)));
-        return new Shape(solids, List.of(new Stud(0, 0, 0, 1, 0, 0)), List.of(), new float[] {0, 0, 0}, null,
+        // The collar just outside the hole's face and the pin a hair thinner than the hole: faces exactly on the brick's
+        // flickered (after the user's look).
+        List<Solid> solids = List.of(new Solid(-20, 0.2f, circle(PIN_IN_HOLE, 16)), new Solid(0.2f, 0.9f, circle(8, 16)));
+        return new Shape(solids, List.of(new Stud(0.9f, 0, 0, 1, 0, 0)), List.of(), new float[] {0, 0, 0}, null,
                 List.of(new Joint(-10, 0, 0, 1, 0, 0, false)), false);
     }
 
@@ -337,10 +342,10 @@ public final class MouldShapes {
         List<Solid> solids = new java.util.ArrayList<>(a.solids());
         List<Stud> studs = List.of();
         if (stud) {
-            solids.add(new Solid(end - 1.5f, end, circle(8, 16)));
-            studs = List.of(new Stud(end, 0, 0, 1, 0, 0));
+            solids.add(new Solid(end + 0.2f, end + 0.9f, circle(8, 16)));          // (outside the hole's face: no flicker)
+            studs = List.of(new Stud(end + 0.9f, 0, 0, 1, 0, 0));
         } else {
-            solids.add(new Solid(end - 3, end, circle(8, 16)));
+            solids.add(new Solid(end + 0.2f, end + 2.2f, circle(8, 16)));          // (the stop outside the hole's face)
         }
         return new Shape(solids, studs, List.of(), new float[] {0, 0, 0}, null, a.shafts(), false);
     }
@@ -774,7 +779,7 @@ public final class MouldShapes {
             }
             float a = x0 + i * 20, b = x0 + j * 20;
             if (c == 'P') {
-                solids.add(new Solid(a, b, circle(Mould.PIN_RADIUS, 16)));
+                solids.add(new Solid(a, b, circle(PIN_IN_HOLE, 16)));
             } else {
                 solids.add(Solid.box(a, -2, -6, b, 2, 6));
                 solids.add(Solid.box(a, -6, -2, b, 6, 2));

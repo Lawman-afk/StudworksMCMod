@@ -587,7 +587,7 @@ by the port tools. Every feature goes to every version.
   axle in a Technic hole. Everything built on its side turns with it. The side resting on the ground or a block
   stays; with both or neither resting, the clicked side turns unless it is the bigger. It doesn't turn if that side is
   held to the other some other way too, or if anything would be in the way (a message says which). Studs don't turn.
-- After the user's look: a hinge stops one turn short of where its halves would meet (the last turn showed them deep
+- After the user's look: a click hinge (the finger plates; not the hinge brick, after the user's word) stops one turn short of where its halves would meet (the last turn showed them deep
   in one another); a piece with no joint, nor joined to one, does nothing and says nothing; clicking a piece built on
   a hinge's flap turns that hinge (if the clicked piece is on the side that moves). Pieces go on a turned piece's
   studs: the aim uses the face's true direction, not the nearest of the world's six.
@@ -659,3 +659,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | An empty hand turns jointed pieces 15 degrees, with what is built on them; flicker fixed | "lets make it so that right clicking these kinds of parts with an empty hand ... will adjust its rotation by the same 15 degree incraments" |
 | 2026-12-21 | Hinges stop a turn early; quiet when nothing turns; turn by a piece built on a hinge; studs of turned pieces take pieces | "the 1x2 hinges need to be restricted by 1 less turn ... drop the popup ... the hinge brick top doesnt let you place pieces on it when its rotated" |
 | 2026-12-21 | The next 25 most used parts | "Let's continue development then please. Using the next round of most common pieces" |
+| 2026-12-21 | The hinge brick swings its full way again (only click hinges stop a turn early); pins a hair thinner than holes, collars outside the face | "When I said the 1x2 hinge piece needed to be restricted 1 angle I wasnt talking about the one with a top and bottom" |

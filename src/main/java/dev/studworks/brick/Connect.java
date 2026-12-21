@@ -903,7 +903,7 @@ public final class Connect {
                 for (PivotAt pa : pivots(p)) {
                     for (PivotAt pb : pivots(q)) {
                         if (pa.kind.equals(pb.mate) && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
-                            return new TurnJoint(pa.at, pa.axis, q, !pa.kind.startsWith("table"));
+                            return new TurnJoint(pa.at, pa.axis, q, pa.kind.startsWith("f"));   // (the click hinges stop a turn early; the hinge brick swings on, after the user's word)
                         }
                     }
                 }
