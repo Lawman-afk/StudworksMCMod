@@ -17,6 +17,8 @@
   "studworks.lifter.place": "Right-click to set it down (R turns it, V picks which piece joins); Shift+right-click in the air puts the pieces in your inventory",
   "studworks.lifter.part": "Joining piece %s of %s: it goes where you aim, the build follows. V for the next.",
   "studworks.anchor.way": "Way %s of %s: where along the bar, and which way round (marked yellow). V for the next.",
+  "studworks.anchor.up": "Way %s of %s: which way up (R turns it about the bar). V for the next.",
+  "studworks.anchor.face": "Way %s of %s: which way it faces (R turns it further). V for the next.",
   "studworks.anchor.end": "Way %s of %s: this end goes into the hole you aim at, the rest standing out (marked yellow). V for the next.",
   "key.category.studworks.studworks": "Studworks",
   "key.studworks.next_step": "Next step",

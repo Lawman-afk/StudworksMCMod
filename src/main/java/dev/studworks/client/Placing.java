@@ -225,7 +225,7 @@ public final class Placing {
         // -1, 0, 1, ... count - 1, then back to -1.
         anchor = Math.floorMod(anchor + 1 + (mc.hasShiftDown() ? -1 : 1), count + 1) - 1;
         mc.player.sendOverlayMessage(anchor < 0 ? net.minecraft.network.chat.Component.translatable("studworks.anchor.none")
-                : net.minecraft.network.chat.Component.translatable(!hm.shafts().isEmpty() ? "studworks.anchor.end" : !hm.grips().isEmpty() ? "studworks.anchor.way" : "studworks.anchor.hole", anchor + 1, count));
+                : net.minecraft.network.chat.Component.translatable(!hm.shafts().isEmpty() ? "studworks.anchor.end" : !hm.grips().isEmpty() ? "studworks.anchor." + Connect.wayKind(hm) : "studworks.anchor.hole", anchor + 1, count));
     }
 
     /** The main hand's Build Lifter, or null. */

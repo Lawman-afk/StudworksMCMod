@@ -944,6 +944,51 @@ public final class Lab {
             BrickWorld.Placed mast = placedAt(level, ex + 210, ey, ez, "3957b");
             Connect.Spot flg = mast == null ? null : fit(level, mast, Direction.SOUTH, "11055", 4, 0, new Vector3d(ex + 210, ey + 60, ez + 6));
             check(flg != null, "a flg's clips go onto an antenna" + (flg == null ? why(level, mast, Direction.SOUTH, "11055", 0, new Vector3d(ex + 210, ey + 60, ez + 6)) : ""));
+            // After the user's look: a flag turns about its bar (R) and goes either way up (V), its clips' middle where
+            // aimed; a flame faces four ways (V); an axle stands in the barrel's floor hole; a flower stem's peg sinks no
+            // collar into an open stud.
+            put(level, "3957b", 0, ex + 400, ey, ez, 0);
+            BrickWorld.Placed mast2 = placedAt(level, ex + 400, ey, ez, "3957b");
+            int flagWays = 0;
+            boolean flagMid = true;
+            if (mast2 != null) {
+                for (int deg : new int[] {0, 90, 180, 270}) {
+                    for (int an = 0; an < 2; an++) {
+                        for (Connect.Spot sp : Connect.onto(level, mast2, Direction.SOUTH, Moulds.get(Moulds.byPart("11055")), Math.toRadians(deg), new Vector3d(ex + 400, ey + 50, ez + 6), an)) {
+                            if (BrickWorld.blocked(level, spotPlaced("11055", 0, sp).owned()) == null) {
+                                flagWays++;
+                                flagMid &= Math.abs(sp.y() - ey - (an == 0 ? 30 : 70)) < 0.6;   // (its clips' middle, 20 up it, at 50)
+                            }
+                        }
+                    }
+                }
+            }
+            check(Connect.anchorCount(Moulds.get(Moulds.byPart("11055"))) == 2 && flagWays == 8 && flagMid && "up".equals(Connect.wayKind(Moulds.get(Moulds.byPart("11055")))),
+                    "a flag on a bar: four ways round, either way up, its clips' middle where aimed (" + flagWays + " of 8" + (flagMid ? "" : ", off the aim") + ")");
+            put(level, "24866", 13, ex + 480, ey, ez, 0);
+            BrickWorld.Placed fl2 = placedAt(level, ex + 480, ey, ez, "24866");
+            java.util.Set<String> faces = new java.util.HashSet<>();
+            if (fl2 != null) {
+                for (int an = 0; an < 4; an++) {
+                    for (Connect.Spot sp : Connect.onto(level, fl2, Direction.UP, Moulds.get(Moulds.byPart("6126b")), 0, new Vector3d(ex + 480, ey + 12, ez), an)) {
+                        if (BrickWorld.blocked(level, spotPlaced("6126b", 0, sp).owned()) == null) {
+                            org.joml.Vector3f f = sp.turn().transform(new org.joml.Vector3f(1, 0, 0));
+                            faces.add(Math.round(f.x) + "," + Math.round(f.y) + "," + Math.round(f.z));
+                        }
+                    }
+                }
+            }
+            check(faces.size() == 4 && Connect.anchorCount(Moulds.get(Moulds.byPart("6126b"))) == 4 && "face".equals(Connect.wayKind(Moulds.get(Moulds.byPart("6126b")))),
+                    "a flame in an open stud faces four ways with V (" + faces + ")");
+            put(level, "2489", 7, ex + 560, ey, ez, 0);
+            BrickWorld.Placed brl = placedAt(level, ex + 560, ey, ez, "2489");
+            Connect.Spot ax = brl == null ? null : fit(level, brl, Direction.UP, "3705", 0, 0, new Vector3d(ex + 560, ey + 8, ez));
+            check(ax != null, "an axle stands in the barrel's floor hole" + (ax == null && brl != null ? why(level, brl, Direction.UP, "3705", 0, new Vector3d(ex + 560, ey + 8, ez)) : ""));
+            put(level, "4495b", 9, ex + 640, ey, ez, 0);
+            BrickWorld.Placed wf = placedAt(level, ex + 640, ey, ez, "4495b");
+            Connect.Spot stem2 = wf == null ? null : fit(level, wf, Direction.UP, "24855", 10, 0, new Vector3d(ex + 640, ey + 28, ez));
+            check(stem2 != null && Math.abs(stem2.y() - ey - (24 + 4 - 8)) < 0.6, "a flower stem's peg goes into an open stud to its collar"
+                    + (stem2 == null ? (wf == null ? "" : why(level, wf, Direction.UP, "24855", 0, new Vector3d(ex + 640, ey + 28, ez))) : " (at " + (stem2.y() - ey) + ")"));
             put(level, "33172", 25, ex + 300, ey, ez, 0);
             BrickWorld.Placed crt = placedAt(level, ex + 300, ey, ez, "33172");
             check(crt != null && fit(level, crt, Direction.UP, "33183", 2, 0, new Vector3d(ex + 300, ey + 48, ez)) != null,

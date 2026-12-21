@@ -72,7 +72,7 @@ public final class Connect {
     }
 
     /** A Technic joint in the world: its middle (LDU), its axis (unit) and whether it is an axle's (cross). */
-    record Axis(Vector3d at, Vector3d axis, boolean cross) {}
+    record Axis(Vector3d at, Vector3d axis, boolean cross, double len) {}
 
     /** A placed piece's Technic joints (its pin holes, or its shaft segments) in the world. */
     static List<Axis> joints(BrickWorld.Placed p, List<Mould.Joint> js) {
@@ -80,14 +80,21 @@ public final class Connect {
         Quaterniond q = turn(p.piece());
         List<Axis> out = new ArrayList<>(js.size());
         for (Mould.Joint j : js) {
-            out.add(new Axis(q.transform(new Vector3d(j.x(), j.y(), j.z())).add(o), q.transform(new Vector3d(j.ax(), j.ay(), j.az())), j.cross()));
+            out.add(new Axis(q.transform(new Vector3d(j.x(), j.y(), j.z())).add(o), q.transform(new Vector3d(j.ax(), j.ay(), j.az())), j.cross(), j.len()));
         }
         return out;
     }
 
     /** Whether a shaft segment fits a hole: on its axis, at its middle; a pin's needs a round hole. */
     static boolean fits(Axis shaft, Axis hole) {
-        return Math.abs(shaft.axis.dot(hole.axis)) > 0.999 && shaft.at.distance(hole.at) < TOL && (shaft.cross || !hole.cross);
+        if (Math.abs(shaft.axis.dot(hole.axis)) < 0.999 || !(shaft.cross || !hole.cross)) {
+            return false;
+        }
+        // On the hole's axis, and (a hole thinner than a segment, as a barrel's floor) anywhere the segment still
+        // fills it: from centred to flush with either face.
+        Vector3d rel = new Vector3d(shaft.at).sub(hole.at);
+        double along = Math.abs(rel.dot(hole.axis)), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+        return off < TOL && along < Math.max(0, (shaft.len - hole.len) / 2) + TOL;
     }
 
     /**
@@ -141,6 +148,11 @@ public final class Connect {
                     Vector3d way = new Vector3d(faceN).mul(dir);
                     Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(1, 0, 0, way.x, way.y, way.z));
                     Vector3d at = new Vector3d(h.at).sub(q.transform(new Vector3d(sj.x(), sj.y(), sj.z())));
+                    if (h.len < sj.len() - 0.5) {
+                        // A thin hole (a barrel's floor): the segment flush with its far face, standing out of this one
+                        // (centred, it stuck out behind; after the user's look).
+                        at.add(new Vector3d(faceN).mul((sj.len() - h.len) / 2));
+                    }
                     put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), faceN) + w * 0.01, h.at);
                 }
             }
@@ -224,30 +236,33 @@ public final class Connect {
         List<Vector3d> seen = new ArrayList<>();
         Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
         double clip = Mould.CLIP_WIDTH;
-        // (1) A clip onto a bar.
-        List<int[]> clipWays = new ArrayList<>();
-        for (int i = 0; i < hg.size(); i++) {
-            if (hg.get(i).kind() == Mould.GripKind.CLIP) {
-                clipWays.add(new int[] {i, 1});
-                clipWays.add(new int[] {i, -1});
-            }
-        }
+        // (1) A clip onto a bar. Clips on one line (a flag's two) go on together, the middle of them where the aim falls
+        // along the bar, upright or upside down (the anchor); the angle turns the piece about the bar (after the user's
+        // look: the anchor once chose which clip went to the aim, and the flag jumped).
+        List<double[]> groups = clipGroups(held);
         for (GripAt b : tg) {
-            if (b.kind != Mould.GripKind.BAR || clipWays.isEmpty()) {
+            if (b.kind != Mould.GripKind.BAR || groups.isEmpty()) {
                 continue;
             }
-            double room = Math.max(0, b.len / 2 - clip / 2);
-            double t = Math.max(-room, Math.min(room, new Vector3d(aim).sub(b.at).dot(b.axis)));
-            t = Math.round(t);
-            Vector3d at0 = new Vector3d(b.axis).mul(t).add(b.at);
-            for (int w = 0; w < clipWays.size(); w++) {
-                if (anchor >= 0 && w != Math.floorMod(anchor, clipWays.size())) {
-                    continue;
+            for (int gi = 0; gi < groups.size(); gi++) {
+                double[] g = groups.get(gi);
+                double room = b.len / 2 - clip / 2 - g[6] / 2;
+                if (room < -0.5) {
+                    continue;                                   // (the bar too short to take them all)
                 }
-                Mould.Grip c = hg.get(clipWays.get(w)[0]);
-                Quaterniond q = onto(new Vector3d(c.ax(), c.ay(), c.az()), new Vector3d(b.axis).mul(clipWays.get(w)[1]), rel);
-                Vector3d at = new Vector3d(at0).sub(q.transform(new Vector3d(c.x(), c.y(), c.z())));
-                put(out, seen, at, q, at0.distance(aim) + w * 0.01, at0);
+                room = Math.max(0, room);
+                double t = Math.max(-room, Math.min(room, new Vector3d(aim).sub(b.at).dot(b.axis)));
+                t = Math.round(t);
+                Vector3d at0 = new Vector3d(b.axis).mul(t).add(b.at);
+                for (int sgn : new int[] {1, -1}) {
+                    int w = gi * 2 + (sgn > 0 ? 0 : 1);
+                    if (anchor >= 0 && w != Math.floorMod(anchor, groups.size() * 2)) {
+                        continue;
+                    }
+                    Quaterniond q = onto(new Vector3d(g[3], g[4], g[5]), new Vector3d(b.axis).mul(sgn), rel);
+                    Vector3d at = new Vector3d(at0).sub(q.transform(new Vector3d(g[0], g[1], g[2])));
+                    put(out, seen, at, q, at0.distance(aim) + w * 0.01, at0);
+                }
             }
         }
         // (2) A bar (or handle) into a clip: along the bar in steps of 10 from its middle, either way round if it differs.
@@ -271,21 +286,7 @@ public final class Connect {
         }
         // (3) A bar's end into a bar hole on the aimed face.
         if (barPiece(held)) {
-            List<double[]> ends = new ArrayList<>();
-            float[] bb = held.bounds();
-            for (int i = 0; i < hg.size(); i++) {
-                Mould.Grip g = hg.get(i);
-                for (int e : new int[] {1, -1}) {
-                    Vector3d end = new Vector3d(g.ax(), g.ay(), g.az()).mul(e * g.len() / 2).add(g.x(), g.y(), g.z());
-                    // (an end of the piece along the bar's own axis: a bar standing along y, a horn's along z)
-                    int k = Math.abs(g.ax()) > 0.5f ? 0 : Math.abs(g.az()) > 0.5f ? 2 : 1;
-                    double v = k == 0 ? end.x : k == 1 ? end.y : end.z;
-                    boolean real = Math.abs(v - bb[k]) < 0.5 || Math.abs(v - bb[k + 3]) < 0.5;
-                    if (real) {
-                        ends.add(new double[] {i, e});
-                    }
-                }
-            }
+            List<double[]> ends = realEnds(held);
             List<double[]> ways = new ArrayList<>();
             for (GripAt h : tg) {
                 boolean hole = h.kind == Mould.GripKind.HOLE || h.kind == Mould.GripKind.THROUGH;
@@ -303,9 +304,12 @@ public final class Connect {
                 }
                 // How deep: to the floor; through a hole, flush with its far end first, then less or further (out the far side).
                 ways.clear();
+                boolean peg = ends.size() == 1;                 // (one end goes in, as a flame's or a horn's: the anchor turns it)
                 for (double[] en : useEnds) {
                     for (double d : depths(h, hg.get((int) en[0]).len())) {
-                        ways.add(new double[] {en[0], en[1], d});
+                        for (int k = 0; k < (peg ? 4 : 1); k++) {
+                            ways.add(new double[] {en[0], en[1], d, k});
+                        }
                     }
                 }
                 for (int w = 0; w < ways.size(); w++) {
@@ -316,7 +320,7 @@ public final class Connect {
                     double e = ways.get(w)[1];
                     Vector3d deep = new Vector3d(h.axis).mul(-ways.get(w)[2]).add(h.at);
                     Vector3d ax = new Vector3d(g.ax(), g.ay(), g.az()).mul(e);
-                    Quaterniond q = onto(ax, new Vector3d(h.axis).negate(), rel);
+                    Quaterniond q = onto(ax, new Vector3d(h.axis).negate(), rel + ways.get(w)[3] * Math.PI / 2);
                     Vector3d end = new Vector3d(ax).mul(g.len() / 2).add(g.x(), g.y(), g.z());
                     Vector3d at = new Vector3d(deep).sub(q.transform(end));
                     put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), h.axis) + w * 0.01, h.at);
@@ -375,6 +379,77 @@ public final class Connect {
         }
     }
 
+    /**
+     * A bar piece's ends that are ends of the piece (along the bar's own axis: a bar standing along y, a horn's along
+     * z), as {grip, which end (1 or -1)}.
+     */
+    private static List<double[]> realEnds(Mould held) {
+        List<double[]> ends = new ArrayList<>();
+        float[] bb = held.bounds();
+        List<Mould.Grip> hg = held.grips();
+        for (int i = 0; i < hg.size(); i++) {
+            Mould.Grip g = hg.get(i);
+            for (int e : new int[] {1, -1}) {
+                Vector3d end = new Vector3d(g.ax(), g.ay(), g.az()).mul(e * g.len() / 2).add(g.x(), g.y(), g.z());
+                int k = Math.abs(g.ax()) > 0.5f ? 0 : Math.abs(g.az()) > 0.5f ? 2 : 1;
+                double v = k == 0 ? end.x : k == 1 ? end.y : end.z;
+                if (Math.abs(v - bb[k]) < 0.5 || Math.abs(v - bb[k + 3]) < 0.5) {
+                    ends.add(new double[] {i, e});
+                }
+            }
+        }
+        return ends;
+    }
+
+    /** Whether a piece holds on by one peg (a bar's end: a flame, a horn, a plant's stem), not a bar with two free ends. */
+    public static boolean peg(Mould m) {
+        return barPiece(m) && realEnds(m).size() == 1;
+    }
+
+    /**
+     * What the anchor key chooses for a held piece with bar joints: "face" (a peg: which way it faces), "up" (clips: which
+     * way up), "way" (a bar: where along it, and which way round).
+     */
+    public static String wayKind(Mould m) {
+        if (peg(m)) {
+            return "face";
+        }
+        boolean clips = m.grips().stream().anyMatch(g -> g.kind() == Mould.GripKind.CLIP);
+        boolean bars = m.grips().stream().anyMatch(g -> g.kind() == Mould.GripKind.BAR);
+        return clips && !bars ? "up" : "way";
+    }
+
+    /**
+     * A held piece's clips, those on one line together: {middle x, y, z, axis x, y, z, span (between the outer clips'
+     * middles)}.
+     */
+    static List<double[]> clipGroups(Mould held) {
+        List<double[]> groups = new ArrayList<>();
+        List<Mould.Grip> clips = held.grips().stream().filter(g -> g.kind() == Mould.GripKind.CLIP).toList();
+        boolean[] used = new boolean[clips.size()];
+        for (int i = 0; i < clips.size(); i++) {
+            if (used[i]) {
+                continue;
+            }
+            Mould.Grip a = clips.get(i);
+            Vector3d ax = new Vector3d(a.ax(), a.ay(), a.az()), p = new Vector3d(a.x(), a.y(), a.z());
+            double lo = 0, hi = 0;
+            for (int j = i; j < clips.size(); j++) {
+                Mould.Grip b = clips.get(j);
+                Vector3d rel = new Vector3d(b.x(), b.y(), b.z()).sub(p);
+                double along = rel.dot(ax), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+                if (Math.abs(ax.dot(new Vector3d(b.ax(), b.ay(), b.az()))) > 0.999 && off < 0.5) {
+                    used[j] = true;
+                    lo = Math.min(lo, along);
+                    hi = Math.max(hi, along);
+                }
+            }
+            Vector3d mid = new Vector3d(ax).mul((lo + hi) / 2).add(p);
+            groups.add(new double[] {mid.x, mid.y, mid.z, ax.x, ax.y, ax.z, hi - lo});
+        }
+        return groups;
+    }
+
     /** A held bar's ways into a clip: {grip, offset along it, way round}, its middle first. */
     private static List<double[]> barWays(Mould held) {
         List<Mould.Grip> hg = held.grips();
@@ -422,9 +497,9 @@ public final class Connect {
 
     /** How many choices the anchor key steps through for a held mould (the most any kind of joint offers). */
     public static int anchorCount(Mould m) {
-        int clips = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.CLIP).count() * 2;
+        int clips = clipGroups(m).size() * 2;
         int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE || g.kind() == Mould.GripKind.THROUGH).count() * 4;
-        int ends = barPiece(m) ? m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2 : 0;
+        int ends = !barPiece(m) ? 0 : peg(m) ? 4 : m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2;
         return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
                 Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
     }

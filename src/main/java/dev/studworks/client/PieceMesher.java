@@ -139,9 +139,10 @@ public final class PieceMesher {
             }
             dev.studworks.brick.Meshes.Mesh mesh = dev.studworks.brick.Meshes.of(m.key());
             if (mesh != null) {
-                c.mesh(mesh.tris());
+                c.mesh(mesh.tris(), false);
+                c.mesh(mesh.twoSided(), true);
             }
-            if (c.holes != null) {
+            if (c.holes != null && mesh == null) {                 // (a mesh has its holes' walls of its own)
                 for (float[] j : c.holes) {
                     c.holeWall(j);
                 }
@@ -317,10 +318,10 @@ public final class PieceMesher {
         }
 
         /**
-         * A piece's LDraw triangles, each drawn both ways (LDraw files wind their faces either way, and a flag or a leaf
-         * is seen from both sides), lit by its own facing.
+         * A piece's LDraw triangles, lit by their own facing: wound counter-clockwise from outside (drawn once), or
+         * {@code both} ways (from files that don't say which side is out).
          */
-        void mesh(float[] t) {
+        void mesh(float[] t, boolean both) {
             for (int i = 0; i + 8 < t.length; i += 9) {
                 float ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2];
                 float vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2];
@@ -333,7 +334,9 @@ public final class PieceMesher {
                 ny /= len;
                 nz /= len;
                 quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], nx, ny, nz);
-                quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], -nx, -ny, -nz);
+                if (both) {
+                    quad(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], t[i + 6], t[i + 7], t[i + 8], -nx, -ny, -nz);
+                }
             }
         }
 

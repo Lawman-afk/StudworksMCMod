@@ -251,7 +251,8 @@ public final class MouldShapes {
             Map.entry("plate_1x1_tooth", new Shape(List.of(Solid.box(-10, 0, -10, 10, 8, 10),
                     Solid.upright(0, 5, new float[] {-10, 10, 10, 10, 6, 22, 0, 30, -6, 22})), null, null, null)),
             Map.entry("beam_2_thin", thinBeam()),
-            // Decorative parts (2026-12-21), drawn from their own LDraw geometry (Meshes): only their joints here.
+            // Decorative parts (2026-12-21), drawn from their own LDraw geometry (Meshes): only their joints here. Pegs
+            // (a bar's end, r 4) as long as the file has them thin (a longer one sank its collar into an open stud).
             Map.entry("plant_leaves_1x1", mesh(List.of(new Stud(0f, 8f, 0f, 0, 1, 0)), List.of(new float[] {0, 0}), new float[] {0f, 8f, 0f}, null, null)),
             Map.entry("flower_4_petals", mesh(List.of(new Stud(0f, 8f, 0f, 0, 1, 0)), List.of(new float[] {0, 0}), new float[] {0f, 8f, 0f}, null, null)),
             Map.entry("leaves_4x3", mesh(List.of(new Stud(0f, 8f, 0f, 0, 1, 0), new Stud(-20f, 8f, 20f, 0, 1, 0), new Stud(20f, 8f, 20f, 0, 1, 0), new Stud(-20f, 8f, 40f, 0, 1, 0), new Stud(20f, 8f, 40f, 0, 1, 0), new Stud(0f, 8f, 60f, 0, 1, 0)), List.of(new float[] {0, 0}), new float[] {0f, 8f, 0f}, null, null)),
@@ -268,13 +269,13 @@ public final class MouldShapes {
             Map.entry("antenna_1x4", mesh(List.of(), List.of(new float[] {0, 0}), new float[] {0f, 8f, 0f}, List.of(new Grip(0f, 52f, 0f, 0, 1, 0, GripKind.BAR, 80f, false)), null)),
             Map.entry("claw_small", mesh(List.of(), List.of(), new float[] {0f, 5f, 0f}, List.of(new Grip(0f, 5f, 4f, 0, 0, 1, GripKind.BAR, 8f, false)), null)),
             Map.entry("claw_medium", mesh(List.of(), List.of(), new float[] {0f, 10f, 0f}, List.of(new Grip(0f, 5f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
-            Map.entry("flame", mesh(List.of(), List.of(), new float[] {0f, 6f, 0f}, List.of(new Grip(0f, 6f, 4.5f, 0, 0, 1, GripKind.BAR, 7f, false)), null)),
-            Map.entry("flame_small_pin", mesh(List.of(), List.of(), new float[] {0f, 5f, 0f}, List.of(new Grip(0f, 2.5f, 0f, 0, 1, 0, GripKind.BAR, 5f, false)), null)),
-            Map.entry("carrot_top", mesh(List.of(), List.of(), new float[] {0f, 0f, 0f}, List.of(new Grip(0f, 10f, 0f, 0, 1, 0, GripKind.BAR, 20f, false)), null)),
+            Map.entry("flame", mesh(List.of(), List.of(), new float[] {0f, 6f, 0f}, List.of(new Grip(0f, 6f, 5f, 0, 0, 1, GripKind.BAR, 6f, false)), null)),
+            Map.entry("flame_small_pin", mesh(List.of(), List.of(), new float[] {0f, 5f, 0f}, List.of(new Grip(0f, 5f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
+            Map.entry("carrot_top", mesh(List.of(), List.of(), new float[] {0f, 0f, 0f}, List.of(new Grip(0f, 12.5f, 0f, 0, 1, 0, GripKind.BAR, 25f, false)), null)),
             Map.entry("carrot", mesh(List.of(), List.of(), new float[] {0f, 48f, 0f}, List.of(new Grip(0f, 6f, 0f, 0, 1, 0, GripKind.BAR, 12f, false), new Grip(0f, 48f, 0f, 0, 1, 0, GripKind.HOLE, 6f, false)), null)),
             Map.entry("cherries", mesh(List.of(), List.of(), new float[] {0f, 11f, 0f}, List.of(new Grip(0f, 6f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
             Map.entry("stem_3_leaves", mesh(List.of(), List.of(), new float[] {0f, 0f, 0f}, List.of(new Grip(0f, 11f, 0f, 0, 1, 0, GripKind.BAR, 22f, false)), null)),
-            Map.entry("flower_stem", mesh(List.of(), List.of(), new float[] {0f, 20f, 0f}, List.of(new Grip(0f, 5f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
+            Map.entry("flower_stem", mesh(List.of(), List.of(), new float[] {0f, 20f, 0f}, List.of(new Grip(0f, 4f, 0f, 0, 1, 0, GripKind.BAR, 8f, false)), null)),
             Map.entry("dog_bone", mesh(List.of(), List.of(), new float[] {0f, 19.3f, 0f}, List.of(new Grip(0f, 19.3f, 0f, 0, 1, 0, GripKind.BAR, 16f, false)), null)),
             Map.entry("unicorn_horn", mesh(List.of(), List.of(), new float[] {0f, 5.5f, 0f}, List.of(new Grip(4f, 5.5f, 0f, 1, 0, 0, GripKind.BAR, 8f, false)), null)),
             Map.entry("banana", mesh(List.of(), List.of(), new float[] {0f, 6.7f, 0f}, List.of(new Grip(-4f, 6.7f, 0f, 1, 0, 0, GripKind.BAR, 8f, false)), null)),

@@ -619,6 +619,18 @@ by the port tools. Every feature goes to every version.
   `meshes/CREDITS.txt`.
 - Coverage: 75.1 % of pieces, 11.0 % of sets wholly buildable, 14.3 % at 95 %+, 48.2 % at 75 %+, a typical set 74.0 %.
 
+## As built: decorative parts, after the user's look (2026-12-21, 26.3)
+- Clips on one line (a flag's two) go on a bar together, their middle where the aim falls; V: upright or upside down;
+  R turns the piece about the bar. Message "which way up".
+- A peg (a bar piece with one free end: flame, horn, stem) in a bar hole: V turns it four ways about the hole
+  ("which way it faces"); R turns it further. "Where along the bar" stays for real bars.
+- Pin and axle segments sit flush in a hole thinner than a segment (the barrel's floor), not centred through it
+  (`Connect.fits` takes the hole's length).
+- Pegs as long as their files have them thin (the flower stem's is 8: its collar sank into an open stud).
+- Meshes: LDraw's back-face marks read (all 29 certified), each face drawn once; boxes keep hollows open (inside a
+  barrel) and put each face in the cell on its solid side. Pieces are read and meshed once while the game loads,
+  off the main thread (the first banana or frog put down stalled).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -674,3 +686,5 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | The next 25 most used parts | "Let's continue development then please. Using the next round of most common pieces" |
 | 2026-12-21 | The hinge brick swings its full way again (only click hinges stop a turn early); pins a hair thinner than holes, collars outside the face | "When I said the 1x2 hinge piece needed to be restricted 1 angle I wasnt talking about the one with a top and bottom" |
 | 2026-12-21 | Decorative parts drawn from their own LDraw geometry (meshes), credited | "the most common cosmetic pieces, the kinds that don't serve to build structures" |
+
+| 2026-12-21 | Flags: both clips on the bar, V which way up; pegs: V four facings; flush in thin holes; faces drawn once; load-time warm-up | "The flags v and r options only allow for one postion in the upright version..." |

@@ -52,6 +52,14 @@ public class StudworksClient {
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent e) ->
                 e.register(Identifier.fromNamespaceAndPath(Studworks.MODID, "piece"), PieceItemRenderer.Unbaked.MAP_CODEC));
         Placing.register(modBus);
+        // Each piece drawn from its LDraw geometry is read, boxed and meshed once while the game loads, off the main
+        // thread, so the first one put down doesn't stall the game (after the user's look: a banana, a frog).
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
+            Thread t = new Thread(StudworksClient::warmUp, "Studworks mesh warm-up");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            t.start();
+        });
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) -> {
             e.register(SWRegistry.PRESS_MENU.get(), BrickPressScreen::new);
             e.register(SWRegistry.BIN_MENU.get(), BrickBinScreen::new);
@@ -60,6 +68,26 @@ public class StudworksClient {
     }
 
     /** An item model's tint: the piece's colour. */
+    private static void warmUp() {
+        try {
+            for (int m = 0; m < dev.studworks.brick.Moulds.ALL.size(); m++) {
+                dev.studworks.brick.Mould mould = dev.studworks.brick.Moulds.get(m);
+                mould.boxes();
+                if (dev.studworks.brick.Meshes.of(mould.key()) == null) {
+                    continue;
+                }
+                dev.studworks.brick.Piece p = dev.studworks.brick.Piece.of(m, 0, 0, 0, 0, 0, dev.studworks.brick.Piece.DEFAULT_SCALE);
+                for (int i = 0; i < 3; i++) {
+                    PieceMesher.piece(p, java.util.List.of(), (a, b, c, d, n, facing, colour) -> {});
+                    PieceMesher.piece(p, java.util.List.of(), PieceMesher.GHOST_INSET, (a, b, c, d, n, facing, colour) -> {});
+                }
+                PieceItemRenderer.mesh(m);
+            }
+        } catch (RuntimeException e) {
+            Studworks.LOGGER.warn("Studworks: piece warm-up stopped", e);
+        }
+    }
+
     /** The piece's colour; {@code dark} below 1 darkens it (the insides of holes in icons). */
     public record PieceColour(float dark) implements ItemTintSource {
         public static final MapCodec<PieceColour> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(
