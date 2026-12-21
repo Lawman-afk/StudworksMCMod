@@ -594,6 +594,18 @@ by the port tools. Every feature goes to every version.
 - The hinge brick top's pins and arms, and the turntable top's pin, sit a hair inside the base (faces exactly on one
   another flickered).
 
+## As built: the next most used (2026-12-21, 26.3)
+- 25 moulds (236 in all) and an alias, from the ranking: the 2x2 round plate with a rounded bottom, the Technic half
+  pin (a stud on its end), the 2x2 inverted dish, the 1x2 plate with a door rail, the half bush, the 1x2 log brick,
+  the 1x2 tile with a handle (a clip takes it), the 1x2 Technic brick with an axle hole, the flower plate, the 18
+  degree grille slope, the 2x1 plate with a 45 degree slope, the 1x2x1 panel, the 1x2 grille brick, the 2x2 round
+  tile with a hole, the ingot tile, the 3x2 plate with a round end and hole, axles 3 with a stud and 4 with a stop, the
+  2x2 round corner tile, the 3x4 plate with centre studs, the 2x1 45 slope with a cutout, the 1x2 plate with a pin
+  hole on top, the 1x4 arch, the 1x1 plate with a tooth, the thin 1x2 beam; the split top clip plate as the top clip.
+  Holes may be shorter than a brick (Joint.len). Open studs re-scanned (53 parts).
+- Coverage of real sets since 2000: 73.8 % of pieces (from 68.7 %); 10.0 % of sets wholly buildable (from 5.6 %),
+  13.0 % at 95 %+, 42.4 % at 75 %+, 81.2 % at half or more; a typical set 71.4 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -646,3 +658,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Hinge brick and turntable redrawn as the real parts (separate parts; pins in sockets; a round top in a round recess) | "The hinge clips into itself a lot ... isnt the turnable piece supposed to be a circle" |
 | 2026-12-21 | An empty hand turns jointed pieces 15 degrees, with what is built on them; flicker fixed | "lets make it so that right clicking these kinds of parts with an empty hand ... will adjust its rotation by the same 15 degree incraments" |
 | 2026-12-21 | Hinges stop a turn early; quiet when nothing turns; turn by a piece built on a hinge; studs of turned pieces take pieces | "the 1x2 hinges need to be restricted by 1 less turn ... drop the popup ... the hinge brick top doesnt let you place pieces on it when its rotated" |
+| 2026-12-21 | The next 25 most used parts | "Let's continue development then please. Using the next round of most common pieces" |

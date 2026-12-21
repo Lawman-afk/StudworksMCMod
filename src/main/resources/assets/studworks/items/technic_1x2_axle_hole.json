@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/technic_1x2_axle_hole",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "technic_1x2_axle_hole"
+    }
+  }
+}

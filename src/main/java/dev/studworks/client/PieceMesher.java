@@ -97,7 +97,7 @@ public final class PieceMesher {
         // Holes cut through the body: Technic pin holes, and open studs' holes on into it (a bar's way in).
         List<float[]> cuts = new ArrayList<>();
         for (Mould.Joint j : m.pinHoles()) {
-            cuts.add(new float[] {j.x(), j.y(), j.z(), j.ax(), j.ay(), j.az(), Mould.PIN_RADIUS, Mould.JOINT_LENGTH / 2});
+            cuts.add(new float[] {j.x(), j.y(), j.z(), j.ax(), j.ay(), j.az(), Mould.PIN_RADIUS, j.len() / 2});
         }
         for (float[] sh : m.studHoles()) {
             if (sh[6] > 0.5f) {

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_1x1_tooth",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_1x1_tooth"
+    }
+  }
+}

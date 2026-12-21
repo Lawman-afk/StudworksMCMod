@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/slope_45_2x1_cutout",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "slope_45_2x1_cutout"
+    }
+  }
+}

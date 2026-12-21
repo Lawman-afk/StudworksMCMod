@@ -59,7 +59,12 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
      * pin or axle (a shaft segment), by its middle and its axis (a unit vector). {@code cross}: an axle hole, or an
      * axle's segment (a pin's is round). Round holes take pins and axles (turning freely); cross holes only axles.
      */
-    public record Joint(float x, float y, float z, float ax, float ay, float az, boolean cross) {}
+    public record Joint(float x, float y, float z, float ax, float ay, float az, boolean cross, float len) {
+        /** A joint the usual length (a Technic hole through a brick, a shaft's segment). */
+        public Joint(float x, float y, float z, float ax, float ay, float az, boolean cross) {
+            this(x, y, z, ax, ay, az, cross, JOINT_LENGTH);
+        }
+    }
 
     /**
      * A bar joint, in the piece's own frame (LDU): a stretch of bar (a bar piece or a handle), a clip that grips a bar

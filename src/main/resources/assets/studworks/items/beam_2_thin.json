@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/beam_2_thin",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "beam_2_thin"
+    }
+  }
+}

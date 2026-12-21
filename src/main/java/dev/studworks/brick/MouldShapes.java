@@ -214,9 +214,170 @@ public final class MouldShapes {
             Map.entry("hinge_brick_top", hingeBrickTop(false)),
             Map.entry("hinge_brick_top_2x2", hingeBrickTop(true)),
             Map.entry("turntable_base", turntableBase()),
-            Map.entry("turntable_top", turntableTop()));
+            Map.entry("turntable_top", turntableTop()),
+            // Next most used (LDraw files read 2026-12-21; shapes from their drawings).
+            Map.entry("plate_round_2x2_boat", new Shape(List.of(Solid.cone(0, 6, 10, 20), Solid.cone(6, 8, 20, 20)), null,
+                    List.of(new float[] {0, 0}), null)),
+            Map.entry("pin_half", pinHalf()),
+            Map.entry("dish_2x2_inverted", new Shape(List.of(Solid.cone(0, 1.5f, 20, 20), Solid.cone(1.5f, 8, 20, 8.5f)),
+                    List.of(new Stud(0, 8, 0, 0, 1, 0)), null, null)),
+            Map.entry("plate_1x2_door_rail", new Shape(List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(-20, 2, 10, 20, 5, 16),
+                    Solid.box(-20, 0, 16, 20, 8, 19)), null, null, null)),
+            Map.entry("bush_half", bushHalf()),
+            Map.entry("brick_1x2_log", logBrick()),
+            Map.entry("tile_1x2_handle", tileHandle()),
+            Map.entry("technic_1x2_axle_hole", new Shape(null, null, null, null, List.of(new Joint(0, 14, 0, 0, 0, 1, true)), null, false)),
+            Map.entry("plate_round_1x1_flower", flower()),
+            Map.entry("slope_18_2x1_grille", new Shape(List.of(new Solid(-10, 10, new float[] {-20, 0, 20, 0, 20, 1.5f, -20, 15.5f})), List.of(),
+                    null, new float[] {0, 0, 0})),
+            Map.entry("slope_plate_45_2x1", new Shape(List.of(Solid.box(-10, 0, -20, 10, 8, 20), new Solid(-10, 10, new float[] {0, 8, 20, 8, 20, 24})),
+                    List.of(new Stud(0, 8, -10, 0, 1, 0)), null, null)),
+            Map.entry("panel_1x2x1", new Shape(List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(-20, 8, -10, 20, 24, -8)), List.of(), null, null)),
+            Map.entry("brick_1x2_grille", grilleBrick()),
+            Map.entry("tile_round_2x2_hole", new Shape(List.of(Solid.cone(0, 8, 20, 20)), List.of(), null, null,
+                    List.of(new Joint(0, 4, 0, 0, 1, 0, false, 8)), null, false,
+                    List.of(new Grip(0, 8, 0, 0, 1, 0, GripKind.THROUGH, 8, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.THROUGH, 8, false)))),
+            Map.entry("tile_1x2_ingot", new Shape(List.of(new Solid(-20, 20, new float[] {-10, 0, 10, 0, 7, 8, -7, 8})), List.of(), null, null)),
+            Map.entry("plate_3x2_round_end", roundEndPlate()),
+            Map.entry("axle_3_stud", axleWith("AAA", true)),
+            Map.entry("axle_4_stop", axleWith("AAAA", false)),
+            Map.entry("tile_2x2_round_corner", wedge(2, 2, join(new float[] {-10, 10, 30, 10}, arc(-10, 10, 40, 0, -90, 12)), 10, -10, false)),
+            Map.entry("plate_3x4_centre_studs", studsOnly(List.of(new float[] {-30, 0}, new float[] {-10, 0}, new float[] {10, 0}, new float[] {30, 0}), 8)),
+            Map.entry("slope_45_2x1_cutout", new Shape(List.of(Solid.box(-10, 16, -20, 10, 24, 0), new Solid(-10, 10, new float[] {0, 0, 20, 0, 20, 4, 0, 24})),
+                    List.of(), List.of(new float[] {0, 10}), new float[] {0, 24, -10})),
+            Map.entry("plate_1x2_pin_hole_top", new Shape(List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(2, 8, -10, 18, 23.5f, 10)),
+                    List.of(new Stud(-10, 8, 0, 0, 1, 0)), null, null, List.of(new Joint(10, 15.5f, 0, 0, 0, 1, false)), null, false)),
+            Map.entry("arch_1x4", arch()),
+            Map.entry("plate_1x1_tooth", new Shape(List.of(Solid.box(-10, 0, -10, 10, 8, 10),
+                    Solid.upright(0, 5, new float[] {-10, 10, 10, 10, 6, 22, 0, 30, -6, 22})), null, null, null)),
+            Map.entry("beam_2_thin", thinBeam()));
 
     private MouldShapes() {}
+
+    /** A circle's outline seen from above ((x, z) pairs) about (cx, cz). */
+    private static float[] disc(float cx, float cz, float r, int n) {
+        float[] o = new float[n * 2];
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * (i + 0.5) / n;
+            o[2 * i] = cx + (float) (r * Math.cos(a));
+            o[2 * i + 1] = cz + (float) (r * Math.sin(a));
+        }
+        return o;
+    }
+
+    /** The Technic half pin (4274): one pin segment, a flange, and a stud on its end (it takes a plate). */
+    private static Shape pinHalf() {
+        List<Solid> solids = List.of(new Solid(-20, -1.5f, circle(Mould.PIN_RADIUS, 16)), new Solid(-1.5f, 0, circle(8, 16)));
+        return new Shape(solids, List.of(new Stud(0, 0, 0, 1, 0, 0)), List.of(), new float[] {0, 0, 0}, null,
+                List.of(new Joint(-10, 0, 0, 1, 0, 0, false)), false);
+    }
+
+    /** The half bush (32123): 10 long round its axle hole, rims at its ends; LDraw has it along z. */
+    private static Shape bushHalf() {
+        List<Solid> solids = List.of(new Solid(-5, -3.5f, circle(9, 16)), new Solid(-3.5f, 3.5f, circle(7.5f, 16)), new Solid(3.5f, 5, circle(9, 16)));
+        return new Shape(solids, List.of(), List.of(), new float[] {0, 0, 0}, List.of(new Joint(0, 0, 0, 1, 0, 0, true, 10)), null, true);
+    }
+
+    /** The 1x2 log brick (30136): a core and five upright half logs down each face. */
+    private static Shape logBrick() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, -6, 20, 24, 6)));
+        for (float x = -16; x <= 16; x += 8) {
+            solids.add(Solid.upright(0, 24, disc(x, -6, 3.9f, 12)));
+            solids.add(Solid.upright(0, 24, disc(x, 6, 3.9f, 12)));
+        }
+        return new Shape(solids, null, null, null);
+    }
+
+    /** The 1x2 tile with a handle (2432): the tile, two posts, a bar along x over it (a clip takes it). */
+    private static Shape tileHandle() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(-20, 8, -3, -16, 30, 3), Solid.box(16, 8, -3, 20, 30, 3)));
+        solids.addAll(barX(-16, 16, 27, 0));
+        return new Shape(solids, List.of(), null, new float[] {0, 32, 0}, null, null, false,
+                List.of(new Grip(0, 27, 0, 1, 0, 0, GripKind.BAR, 32, false)));
+    }
+
+    /** The flower plate (24866): a round middle and five petals round it, thinner. */
+    private static Shape flower() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.upright(0, 8, disc(0, 0, 6, 16))));
+        for (int i = 0; i < 5; i++) {
+            double a = Math.PI * 2 * i / 5 - Math.PI / 2;
+            solids.add(Solid.upright(1.5f, 6, disc((float) (5.6 * Math.cos(a)), (float) (5.6 * Math.sin(a)), 4.4f, 12)));
+        }
+        return new Shape(solids, null, null, null);
+    }
+
+    /** The 1x2 brick with a grille (2877): the brick and six ridges across its front. */
+    private static Shape grilleBrick() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, -10, 20, 24, 10)));
+        for (float y = 2; y < 24; y += 4) {
+            solids.add(Solid.box(-18, y, 10, 18, y + 2, 11.5f));
+        }
+        return new Shape(solids, null, null, null);
+    }
+
+    /** The 3x2 plate with a round end and a hole (3176): four studs, the round end, a hole through it. */
+    private static Shape roundEndPlate() {
+        float[] outline = join(new float[] {-20, -30, 20, -30, 20, 10}, arc(0, 10, 20, 0, 180, 12), new float[] {-20, 10});
+        List<Stud> studs = new java.util.ArrayList<>();
+        List<float[]> holes = new java.util.ArrayList<>();
+        for (float x : new float[] {-10, 10}) {
+            for (float z : new float[] {-20, 0}) {
+                studs.add(new Stud(x, 8, z, 0, 1, 0));
+                holes.add(new float[] {x, z});
+            }
+        }
+        return new Shape(List.of(Solid.upright(0, 8, outline)), studs, holes, new float[] {0, 8, -10},
+                List.of(new Joint(0, 4, 20, 0, 1, 0, false, 8)), null, false);
+    }
+
+    /** An axle with a stud on its end (6587: a flange and a stud) or a stop (87083: a disc at its end). */
+    private static Shape axleWith(String segs, boolean stud) {
+        Shape a = shaft(segs);
+        float end = segs.length() * 10f;
+        List<Solid> solids = new java.util.ArrayList<>(a.solids());
+        List<Stud> studs = List.of();
+        if (stud) {
+            solids.add(new Solid(end - 1.5f, end, circle(8, 16)));
+            studs = List.of(new Stud(end, 0, 0, 1, 0, 0));
+        } else {
+            solids.add(new Solid(end - 3, end, circle(8, 16)));
+        }
+        return new Shape(solids, studs, List.of(), new float[] {0, 0, 0}, null, a.shafts(), false);
+    }
+
+    /** The 1x4 arch (3659), along z (LDraw has it along x): two legs, and over the span the arch in slices. */
+    private static Shape arch() {
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-10, 0, -40, 10, 24, -20), Solid.box(-10, 0, 20, 10, 24, 40)));
+        int n = 8;
+        for (int i = 0; i < n; i++) {
+            float za = -20 + 40f * i / n, zb = -20 + 40f * (i + 1) / n;
+            float ya = (float) (12 * Math.sqrt(Math.max(0, 1 - za * za / 400.0))), yb = (float) (12 * Math.sqrt(Math.max(0, 1 - zb * zb / 400.0)));
+            solids.add(new Solid(-10, 10, new float[] {za, ya, zb, yb, zb, 24, za, 24}));
+        }
+        return new Shape(solids, null, List.of(new float[] {0, -30}, new float[] {0, 30}), null, null, null, true);
+    }
+
+    /** The thin 1x2 beam (41677): half as thick (10), round ends, two axle holes upright. */
+    private static Shape thinBeam() {
+        float r = 9;
+        List<Float> xz = new java.util.ArrayList<>();
+        for (int i = 0; i <= 8; i++) {
+            double a = Math.PI * i / 8;
+            xz.add((float) (r * Math.cos(a)));
+            xz.add((float) (10 + r * Math.sin(a)));
+        }
+        for (int i = 0; i <= 8; i++) {
+            double a = Math.PI + Math.PI * i / 8;
+            xz.add((float) (r * Math.cos(a)));
+            xz.add((float) (-10 + r * Math.sin(a)));
+        }
+        float[] o = new float[xz.size()];
+        for (int i = 0; i < o.length; i++) {
+            o[i] = xz.get(i);
+        }
+        return new Shape(List.of(Solid.upright(0, 10, o)), List.of(), List.of(), new float[] {0, 5, 10},
+                List.of(new Joint(0, 5, -10, 0, 1, 0, true, 10), new Joint(0, 5, 10, 0, 1, 0, true, 10)), null, false);
+    }
 
     /** A round knuckle along x from x0 to x1 about (y, z), radius r. */
     private static Solid knuckle(float x0, float x1, float y, float z, float r) {

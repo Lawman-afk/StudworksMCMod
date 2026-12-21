@@ -494,7 +494,9 @@ public final class Lab {
                 "40490", "32525", "41239", "32278", "2780", "6558", "43093", "3704", "4519", "3705", "32073", "3706", "44294", "3707", "3737",
                 "3708", "3713", "59443", "62462", "87994", "30374", "63965", "61252", "60470b", "11476", "60897", "63868", "44861", "15712",
                 "4081b", "48336", "2540", "26047", "60478", "32828", "88072", "35480", "86996", "60475b", "20482", "44301b", "44302a", "44567a",
-                "60471", "30383", "3937", "3938", "6134", "3680", "3679")) {
+                "60471", "30383", "3937", "3938", "6134", "3680", "3679", "2654a", "4274", "4740", "32028", "32123b", "30136", "2432",
+                "32064a", "24866", "61409", "15672", "4865b", "2877", "15535", "99563", "3176", "6587", "87083", "27925", "88646", "28192",
+                "11458", "3659", "49668", "41677")) {
             int mi = Moulds.byPart(part);
             if (mi < 0) {
                 check(false, "a Technic part is in the catalogue: " + part);
@@ -886,6 +888,34 @@ public final class Lab {
             check(turnTop != null && Math.abs(turnTop.y() - (gy + 4)) < 0.01, "a turntable top goes on its base, turned 30 degrees" + (turnTop == null
                     ? why(level, turnBase, Direction.UP, "3679", Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz)) : " " + turnTop));
         }
+        // The next batch (2026-12-21): a half pin in a Technic hole with a plate on its stud end; an arch over two bricks;
+        // a bar in the flower plate's open stud.
+        {
+            double bx = 62 * L, bz = cz + 75, by = gy + 3 * L;
+            put(level, "3700", 1, bx, by, bz, 0);
+            BrickWorld.Placed tbk = placedAt(level, bx, by, bz, "3700");
+            Connect.Spot half = tbk == null ? null : fit(level, tbk, Direction.SOUTH, "4274", 4, 0, new Vector3d(bx, by + 14, bz + 11));
+            check(half != null, "a half pin goes into a Technic brick's hole" + (half == null ? why(level, tbk, Direction.SOUTH, "4274", 0, new Vector3d(bx, by + 14, bz + 11)) : ""));
+            BrickWorld.Placed halfP = half == null ? null : placedAt(level, half.x(), half.y(), half.z(), "4274");
+            Connect.Spot onEnd = null;
+            if (halfP != null) {
+                for (Direction d : Direction.values()) {
+                    for (Connect.Spot sp : Connect.onto(level, halfP, d, Moulds.get(Moulds.byPart("3024")), 0, new Vector3d(bx, by + 14, bz + 30))) {
+                        if (onEnd == null && putSpot(level, "3024", 14, sp)) {
+                            onEnd = sp;
+                        }
+                    }
+                }
+            }
+            check(onEnd != null, "a 1x1 plate goes on the half pin's stud end");
+            put(level, "3005", 2, bx + 100, by, bz, 0);
+            put(level, "3005", 2, bx + 160, by, bz, 0);
+            check(put(level, "3659", 4, bx + 130, by + 24, bz, 1), "a 1x4 arch goes over two 1x1 bricks, its legs on their studs");
+            put(level, "24866", 13, bx + 220, by, bz, 0);
+            BrickWorld.Placed fl = placedAt(level, bx + 220, by, bz, "24866");
+            Connect.Spot stem = fl == null ? null : fit(level, fl, Direction.UP, "87994", 10, 0, new Vector3d(bx + 220, by + 12, bz));
+            check(stem != null, "a bar goes into the flower plate's open stud" + (stem == null ? why(level, fl, Direction.UP, "87994", 0, new Vector3d(bx + 220, by + 12, bz)) : ""));
+        }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
             // take_copy view's aim.
@@ -1207,6 +1237,8 @@ public final class Lab {
                 new View("bars_close", new Vec3(37.4, ground + 1.62, -10.4), 170f, 35f, mc -> hotbar(mc, List.of("2540", "26047", "60478", "32828", "88072", "30374", "63965"))),
                 new View("hollow", new Vec3(40.4, ground + 1.62, -10.3), 160f, 30f, mc -> hotbar(mc, List.of("87087", "4733", "3700", "3794b", "35480", "86996", "60475b"))),
                 new View("hinges", new Vec3(57.6, ground + 1.62, -10.1), 150f, 40f, mc -> hotbar(mc, List.of("44301b", "44302a", "44567a", "60471", "30383", "3937", "3679"))),
+                new View("batch3", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("2654a", "4740", "30136", "2432", "24866", "3659", "27925"))),
+                new View("batch3b", new Vec3(63.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4274", "32028", "15672", "2877", "3176", "28192", "41677"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -1292,7 +1324,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("4865b", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("6091", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,

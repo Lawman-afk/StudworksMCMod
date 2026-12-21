@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/tile_round_2x2_hole",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "tile_round_2x2_hole"
+    }
+  }
+}

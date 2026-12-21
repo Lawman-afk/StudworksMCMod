@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/slope_18_2x1_grille",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "slope_18_2x1_grille"
+    }
+  }
+}

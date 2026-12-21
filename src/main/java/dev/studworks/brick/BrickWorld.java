@@ -80,7 +80,7 @@ public final class BrickWorld {
             return "out_of_world";
         }
         AABB tight = box.deflate(PLAY);
-        boolean square = placed.piece().square() && placed.piece().shape().boxes().size() == 1;
+        boolean square = plainBox(placed);
         List<Obb> body = null;
         java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : cells(box)) {
@@ -90,7 +90,7 @@ public final class BrickWorld {
                     if (!seen.add(other.piece()) || !other.box().intersects(tight)) {
                         continue;
                     }
-                    if (square && other.piece().square() && other.piece().shape().boxes().size() == 1) {
+                    if (square && plainBox(other)) {
                         return "piece";                         // (one square box each: the boxes are the bodies)
                     }
                     if (body == null) {
@@ -191,6 +191,16 @@ public final class BrickWorld {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether a piece's body is one box square to the world with nothing that may share room with another piece (a pin
+     * or bar in a hole, a hinge half): then two such pieces overlap just when their boxes do (a one-segment half pin
+     * took this short way and was never let into its hole).
+     */
+    private static boolean plainBox(Placed p) {
+        Mould m = p.piece().shape();
+        return p.piece().square() && m.boxes().size() == 1 && m.shafts().isEmpty() && m.pinHoles().isEmpty() && m.grips().isEmpty() && m.pivots().isEmpty();
     }
 
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */

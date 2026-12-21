@@ -54,7 +54,15 @@ final class HollowStuds {
             Map.entry("32828", new float[] {0, 0, 0, 4}),
             Map.entry("35480", new float[] {10, 0, 0, -12, -10, 0, 0, -12}),
             Map.entry("86996", new float[] {0, 0, 0, -20}),
-            Map.entry("60475b", new float[] {0, 0, 0, 4}));
+            Map.entry("60475b", new float[] {0, 0, 0, 4}),
+            Map.entry("3938", new float[] {10, 0, 0, 4, -10, 0, 0, 4}),
+            Map.entry("6134", new float[] {10, 0, 0, 4, -10, 0, 0, 4, 10, 0, 20, 4, -10, 0, 20, 4}),
+            Map.entry("2654a", new float[] {-10, 0, 10, 4, 10, 0, 10, 4, 10, 0, -10, 4, -10, 0, -10, 4}),
+            Map.entry("4274", new float[] {0, 0, 0, -24}),
+            Map.entry("4740", new float[] {0, 0, 0, -12}),
+            Map.entry("32064a", new float[] {-10, 0, 0, 4, 10, 0, 0, 4}),
+            Map.entry("24866", new float[] {0, 0, 0, -12}),
+            Map.entry("6587", new float[] {30, 0, 0, 4}));
 
     private HollowStuds() {}
 }

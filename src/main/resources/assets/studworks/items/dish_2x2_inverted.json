@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/dish_2x2_inverted",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "dish_2x2_inverted"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_3x4_centre_studs",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_3x4_centre_studs"
+    }
+  }
+}

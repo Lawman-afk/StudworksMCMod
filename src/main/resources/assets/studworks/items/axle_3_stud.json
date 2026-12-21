@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/axle_3_stud",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "axle_3_stud"
+    }
+  }
+}

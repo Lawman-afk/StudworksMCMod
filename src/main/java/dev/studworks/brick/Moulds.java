@@ -214,7 +214,7 @@ public final class Moulds {
             new Mould("11476", "plate_1x2_clip_side", Kind.PLATE, 2, 1, 1),
             new Mould("60897", "plate_1x1_clip_vertical", Kind.PLATE, 1, 1, 1),
             new Mould("63868", "plate_1x2_clip_end", Kind.PLATE, 1, 2, 1),
-            new Mould("44861", "plate_1x2_top_clip", Kind.PLATE, 1, 2, 1),
+            new Mould("44861", "plate_1x2_top_clip", Kind.PLATE, 1, 2, 1, "92280"),
             new Mould("15712", "tile_1x1_clip", Kind.TILE, 1, 1, 1),
             new Mould("4081b", "plate_1x1_clip_ring", Kind.PLATE, 1, 1, 1, "4081a", "4081"),
             new Mould("48336", "plate_1x2_handle", Kind.PLATE, 2, 1, 1),
@@ -238,7 +238,33 @@ public final class Moulds {
             new Mould("3938", "hinge_brick_top", Kind.PLATE, 2, 1, 1),
             new Mould("6134", "hinge_brick_top_2x2", Kind.PLATE, 2, 2, 1),
             new Mould("3680", "turntable_base", Kind.PLATE, 2, 2, 1),
-            new Mould("3679", "turntable_top", Kind.PLATE, 2, 2, 1));
+            new Mould("3679", "turntable_top", Kind.PLATE, 2, 2, 1),
+            // Next most used (2026-12-21)
+            new Mould("2654a", "plate_round_2x2_boat", Kind.PLATE, 2, 2, 1, "2654", "2654b", "2654c"),
+            new Mould("4274", "pin_half", Kind.TILE, 1, 1, 1),
+            new Mould("4740", "dish_2x2_inverted", Kind.PLATE, 2, 2, 1),
+            new Mould("32028", "plate_1x2_door_rail", Kind.PLATE, 2, 1, 1),
+            new Mould("32123b", "bush_half", Kind.TILE, 1, 1, 1, "32123a", "32123", "4265c"),
+            new Mould("30136", "brick_1x2_log", Kind.BRICK, 2, 1, 3),
+            new Mould("2432", "tile_1x2_handle", Kind.TILE, 2, 1, 4),
+            new Mould("32064a", "technic_1x2_axle_hole", Kind.BRICK, 2, 1, 3, "32064b", "32064"),
+            new Mould("24866", "plate_round_1x1_flower", Kind.PLATE, 1, 1, 1),
+            new Mould("61409", "slope_18_2x1_grille", Kind.TILE, 1, 2, 2),
+            new Mould("15672", "slope_plate_45_2x1", Kind.PLATE, 1, 2, 1),
+            new Mould("4865b", "panel_1x2x1", Kind.TILE, 2, 1, 3, "4865a", "4865"),
+            new Mould("2877", "brick_1x2_grille", Kind.BRICK, 2, 1, 3),
+            new Mould("15535", "tile_round_2x2_hole", Kind.TILE, 2, 2, 1),
+            new Mould("99563", "tile_1x2_ingot", Kind.TILE, 2, 1, 1),
+            new Mould("3176", "plate_3x2_round_end", Kind.PLATE, 2, 3, 1),
+            new Mould("6587", "axle_3_stud", Kind.TILE, 3, 1, 1),
+            new Mould("87083", "axle_4_stop", Kind.TILE, 4, 1, 1),
+            new Mould("27925", "tile_2x2_round_corner", Kind.TILE, 2, 2, 1),
+            new Mould("88646", "plate_3x4_centre_studs", Kind.PLATE, 4, 3, 1),
+            new Mould("28192", "slope_45_2x1_cutout", Kind.BRICK, 1, 2, 3),
+            new Mould("11458", "plate_1x2_pin_hole_top", Kind.PLATE, 2, 1, 1),
+            new Mould("3659", "arch_1x4", Kind.BRICK, 1, 4, 3),
+            new Mould("49668", "plate_1x1_tooth", Kind.PLATE, 1, 1, 1),
+            new Mould("41677", "beam_2_thin", Kind.TILE, 1, 2, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 
