@@ -96,6 +96,7 @@ public final class SWRegistry {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("pieces", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.studworks"))
             .icon(() -> PieceItem.stack(Moulds.byPart("3001"), 2, 1))
+            .withSearchBar()                                     // (the pieces' own search: they stay out of the main one)
             .displayItems((params, out) -> {
                 out.accept(INSTRUCTION_BOOK.get());
                 out.accept(BUILD_LIFTER.get());
@@ -103,9 +104,10 @@ public final class SWRegistry {
                 out.accept(PRESS_ITEM.get());
                 out.accept(BIN_ITEM.get());
                 out.accept(PLASTIC.get());
+                // Every piece in every colour, in this tab only: not in the main search (it would bury everything else).
                 for (int m = 0; m < Moulds.ALL.size(); m++) {
                     for (int c = 0; c < Palette.ALL.size(); c++) {
-                        out.accept(PieceItem.stack(m, c, 1));
+                        out.accept(PieceItem.stack(m, c, 1), CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
                     }
                 }
             })

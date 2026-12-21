@@ -87,7 +87,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
+    private static final Set<String> PICTURES = Set.of("inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -197,6 +197,20 @@ public final class Lab {
     }
 
     private static void finish(ServerLevel level) {
+        // Pieces out of the main creative search and out of recipe viewers (2026-12-22): the tab has its own search.
+        {
+            net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS, true, level.registryAccess());
+            var tab = dev.studworks.registry.SWRegistry.TAB.get();
+            long inTab = tab.getDisplayItems().stream().filter(st -> st.getItem() instanceof dev.studworks.brick.PieceItem).count();
+            long inSearch = tab.getSearchTabDisplayItems().stream().filter(st -> st.getItem() instanceof dev.studworks.brick.PieceItem).count();
+            long toolsInSearch = tab.getSearchTabDisplayItems().stream().filter(st -> !(st.getItem() instanceof dev.studworks.brick.PieceItem)).count();
+            check(tab.hasSearchBar() && inTab > 1000 && inSearch == 0 && toolsInSearch >= 5,
+                    "the pieces are in the Studworks tab (" + inTab + ") with its own search bar, none in the main search, the tools still there (" + toolsInSearch + ")");
+            var hidden = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "hidden_from_recipe_viewers"));
+            long tagged = dev.studworks.registry.SWRegistry.PIECES.stream().filter(it -> new net.minecraft.world.item.ItemStack(it.get()).is(hidden)).count();
+            check(tagged == dev.studworks.registry.SWRegistry.PIECES.size() && !new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get()).is(hidden),
+                    "every piece is hidden from recipe viewers (c:hidden_from_recipe_viewers: " + tagged + "), the book is not");
+        }
         bookChecks(level);
         check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
@@ -1834,7 +1848,10 @@ public final class Lab {
                     });
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0));
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
-                }));
+                }),
+                // (last: they leave the creative inventory open)
+                new View("inv_search", new Vec3(0, ground + 3, 0), 0f, 0f, mc -> creativeTab(mc, net.minecraft.world.item.CreativeModeTabs.searchTab())),
+                new View("inv_tab", new Vec3(0, ground + 3, 0), 0f, 0f, mc -> creativeTab(mc, dev.studworks.registry.SWRegistry.TAB.get())));
         // -PlabViews: "all" (every view), "checks" (only the views checks need: no picture-only ones), or names (those
         // pictures and the views checks need): a run for the checks takes a minute, not four (2026-12-22).
         String want = System.getProperty("studworks.labViews", "all");
@@ -2142,6 +2159,19 @@ public final class Lab {
     }
 
     /** Fills hotbar slots 2.. with these parts (to see their icons), emptying the rest of them. */
+    /** Opens the creative inventory on a tab (JEI's list beside it, if JEI is in the run's mods). */
+    private static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
+        var screen = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true);
+        mc.gui.setScreen(screen);
+        try {
+            var m = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
+            m.setAccessible(true);
+            m.invoke(screen, tab);
+        } catch (ReflectiveOperationException e) {
+            Studworks.LOGGER.warn("Lab: could not choose a creative tab", e);
+        }
+    }
+
     private static void hotbar(Minecraft mc, List<String> parts) {
         MinecraftServer server = mc.getSingleplayerServer();
         server.execute(() -> {

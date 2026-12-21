@@ -56,3 +56,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-22: wave of 155 plain stud pieces (448); hole heights from the underside; 83.5 % of pieces, 14.4 % of sets whole; Lab 116 of 116.
 - 2026-12-22: lag flying near LDraw-drawn pieces: their collision boxes snapped in the cell shape (shapes 30x quicker, worst cell 236 -> 48 boxes); Lab 116 of 116.
 - 2026-12-22: wave two of plain stud pieces (737); TrueShape for LDraw-drawn pieces (curved pieces nest); tubes undrawn (35% fewer quads); 84.9 % of pieces, 15.5 % of sets whole; Lab 117 of 117.
+- 2026-12-22: pieces only in their tab (own search bar), hidden from recipe viewers (c:hidden_from_recipe_viewers; JEI checked); see-through meshes not doubled; Lab 119 of 119.

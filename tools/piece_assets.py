@@ -1362,6 +1362,8 @@ def main():
     write(ASSETS / "models/item/instruction_book.json", {"parent": "minecraft:item/generated", "layer0": None} if False else
           {"parent": "minecraft:item/generated", "textures": {"layer0": "studworks:item/instruction_book"}})
     write(ASSETS / "blockstates/brick_cell.json", {"variants": {"": {"type": "studworks:brick_cell"}}})
+    # Pieces hidden from recipe viewers (JEI, EMI, REI read this common tag): 64 colours of every piece would bury them.
+    write(ROOT / "src/main/resources/data/c/tags/item/hidden_from_recipe_viewers.json", {"replace": False, "values": ["studworks:" + m["key"] for m in ms]})
     # Plain white plastic: the colour comes from the tint, the shading from the light.
     png(ASSETS / "textures/block/plastic.png", 16, (255, 255, 255, 255))
     # Transparent plastic: the same white, see-through (the tint gives the colour).

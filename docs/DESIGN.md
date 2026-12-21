@@ -714,6 +714,14 @@ by the port tools. Every feature goes to every version.
   Item model stand-ins clamped to Minecraft's -16..32.
 - Coverage: 84.9 % of pieces, 15.5 % of sets wholly buildable, 24.9 % at 95 %+, 69.5 % at 75 %+, a typical set 85.5 %.
 
+## As built: creative search, recipe viewers, see-through meshes (2026-12-22, 26.3)
+- The Studworks tab has its own search bar; its pieces (every one in every colour, 47,168 stacks) are in the tab only
+  (`TabVisibility.PARENT_TAB_ONLY`), not in the main search; the book, tools and blocks stay in both.
+- Every piece item is in the common tag `c:hidden_from_recipe_viewers` (written by piece_assets): JEI (31.14 reads it,
+  checked in its jar and in a run with JEI in run/mods: its list shows no pieces), EMI and REI hide them.
+- See-through pieces drawn from LDraw files no longer draw their faces from inside too (their own inner walls and
+  hollows are layers enough; doubled, the blend shifted as faces were re-sorted while one moved).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -779,3 +787,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | A wave of 155 plain stud pieces from their LDraw files | "lets do another large wave of pieces ... weird shapes of a normal studd piece" |
 | 2026-12-22 | LDraw-drawn pieces' collision boxes snapped in the cell shape | "Im noticing a bit of lag when im flying around the bricks" |
 | 2026-12-22 | Wave two (289 pieces); true shapes where boxes of LDraw-drawn pieces meet; tubes undrawn | "lets do the 330 more plain stud pieces ... flat curve pieces ... prevented placement of another on the inner side of their arc" |
+| 2026-12-22 | Pieces out of creative search and recipe viewers; the tab has a search bar; no doubled faces on see-through meshes | "make it so that the lego pieces dont show up in the creative search ... not have the lego pieces show up in JEI ... the trans colour is looking a little strange on the more complex pieces" |

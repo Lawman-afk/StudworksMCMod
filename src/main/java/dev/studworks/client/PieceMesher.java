@@ -203,7 +203,10 @@ public final class PieceMesher {
             this.q = p.rotation();
             this.s = 1f / p.lduPerBlock();
             this.colour = p.colour();
-            this.seeThrough = dev.studworks.brick.Palette.get(p.colour()).transparent();
+            // (not for a piece drawn from its LDraw file: its own inner walls and hollows are many layers already, and
+            // doubled, the blend of so many see-through faces shifted as Minecraft re-sorted them while one moved;
+            // after the user's look, 2026-12-22)
+            this.seeThrough = dev.studworks.brick.Palette.get(p.colour()).transparent() && dev.studworks.brick.Meshes.of(p.shape().key()) == null;
             this.colourNow = colour;
         }
 
