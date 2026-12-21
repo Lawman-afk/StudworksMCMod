@@ -105,23 +105,30 @@ public class BrickCellBlockEntity extends BlockEntity {
         if (s == null) {
             s = Shapes.empty();
             AABB cell = new AABB(0, 0, 0, 1, 1, 1);
-            List<AABB> parts = new ArrayList<>();
+            java.util.Set<AABB> parts = new java.util.LinkedHashSet<>();
             for (BlockPos o : owners) {
                 List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
                         : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
                 for (Piece p : list) {
                     boolean square = p.square();
+                    // A piece drawn from its LDraw file has boxes edged anywhere: snapped like a turned piece's, and its
+                    // heights to two LDU, the cell's shape stays a few boxes (236 had made flying near them lag; 2026-12-22).
+                    boolean mesh = Meshes.of(p.shape().key()) != null;
                     for (AABB b : p.bodyBoxes()) {
                         AABB box = b.move(o.getX(), o.getY(), o.getZ());
                         if (box.intersects(cell)) {
                             AABB in = box.intersect(cell);
-                            if (!square) {
+                            if (mesh) {
+                                double hy = 2.0 / p.lduPerBlock();
+                                in = new AABB(Math.floor(in.minX * 16) / 16, Math.floor(in.minY / hy) * hy, Math.floor(in.minZ * 16) / 16,
+                                        Math.ceil(in.maxX * 16) / 16, Math.ceil(in.maxY / hy) * hy, Math.ceil(in.maxZ * 16) / 16);
+                            } else if (!square) {
                                 // A turned piece's slices, on a sixteenth-of-a-block grid across: few distinct edges, so
                                 // the joined shape stays small and quick to build and to collide with.
                                 in = new AABB(Math.floor(in.minX * 16) / 16, in.minY, Math.floor(in.minZ * 16) / 16,
                                         Math.ceil(in.maxX * 16) / 16, in.maxY, Math.ceil(in.maxZ * 16) / 16);
                             }
-                            if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6 && !parts.contains(in)) {
+                            if (in.getXsize() > 1e-6 && in.getYsize() > 1e-6 && in.getZsize() > 1e-6) {
                                 parts.add(in);
                             }
                         }
@@ -130,9 +137,9 @@ public class BrickCellBlockEntity extends BlockEntity {
             }
             if (!parts.isEmpty()) {
                 // Joined unoptimised and tidied once (joining one by one tidies every step: slow with many slices).
-                VoxelShape joined = Shapes.create(parts.getFirst());
-                for (int i = 1; i < parts.size(); i++) {
-                    joined = Shapes.joinUnoptimized(joined, Shapes.create(parts.get(i)), net.minecraft.world.phys.shapes.BooleanOp.OR);
+                VoxelShape joined = Shapes.empty();
+                for (AABB part : parts) {
+                    joined = Shapes.joinUnoptimized(joined, Shapes.create(part), net.minecraft.world.phys.shapes.BooleanOp.OR);
                 }
                 s = joined.optimize();
             }

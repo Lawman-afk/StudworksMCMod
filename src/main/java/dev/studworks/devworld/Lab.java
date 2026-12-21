@@ -1697,6 +1697,52 @@ public final class Lab {
             views = views.stream().filter(v -> !PICTURES.contains(v.name()) || wanted.contains(v.name())).toList();
         }
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
+        // Each piece's cost to draw (its faces built as a chunk section is rebuilt): the dearest, and all of them.
+        {
+            List<long[]> costs = new ArrayList<>();
+            long total = 0, quads = 0;
+            for (int mi = 0; mi < Moulds.ALL.size(); mi++) {
+                dev.studworks.brick.Piece pc = dev.studworks.brick.Piece.of(mi, 0, 0, 0, 0, 0, dev.studworks.brick.Piece.DEFAULT_SCALE);
+                long[] n = new long[1];
+                for (int k = 0; k < 3; k++) {
+                    dev.studworks.client.PieceMesher.piece(pc, List.of(), (a1, b1, c1, d1, nn, f, col) -> n[0]++);
+                }
+                long t0 = System.nanoTime();
+                n[0] = 0;
+                for (int k = 0; k < 10; k++) {
+                    dev.studworks.client.PieceMesher.piece(pc, List.of(), (a1, b1, c1, d1, nn, f, col) -> n[0]++);
+                }
+                long us = (System.nanoTime() - t0) / 10_000;
+                costs.add(new long[] {us, n[0] / 10, mi});
+                total += us;
+                quads += n[0] / 10;
+            }
+            costs.sort((ca, cb) -> Long.compare(cb[0], ca[0]));
+            StringBuilder b = new StringBuilder();
+            for (int k = 0; k < 12; k++) {
+                b.append(' ').append(Moulds.get((int) costs.get(k)[2]).part()).append('=').append(costs.get(k)[0]).append("us/").append(costs.get(k)[1]).append('q');
+            }
+            Studworks.LOGGER.info("Lab timing: drawing every piece once {} us, {} quads; dearest:{}", total, quads, b);
+        }
+        // The cells' collision shapes (built as the player nears them): how many boxes, how long to build.
+        {
+            long t0 = System.nanoTime();
+            int cellsN = 0, boxesN = 0, worst = 0;
+            BlockPos worstAt = null;
+            for (BlockPos cp : BlockPos.betweenClosed(new BlockPos(138, ground + 8, -140), new BlockPos(200, ground + 12, -8))) {
+                if (level.getBlockEntity(cp) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
+                    cell.invalidateShape();
+                    int n = cell.shape(level).toAabbs().size();
+                    cellsN++;
+                    boxesN += n;
+                    if (n > worst) {
+                        worst = n;
+                        worstAt = cp.immutable();
+                    }
+                }
+            }
+            Studworks.LOGGER.info("Lab timing: {} cells' shapes built in {} ms, {} boxes, the most {} at {}", cellsN, (System.nanoTime() - t0) / 1_000_000, boxesN, worst, worstAt);
+        }
     }
 
     /** Copies the test set (tools/test_car.mpd) into the game's instructions folder and imports it into the book. */

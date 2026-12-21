@@ -690,6 +690,13 @@ by the port tools. Every feature goes to every version.
   plate. The stud sweep also tries a plate turned 45 degrees (a 45 degree wedge plate's diagonal studs).
 - Coverage: 83.5 % of pieces, 14.4 % of sets wholly buildable, 22.7 % at 95 %+, 66.6 % at 75 %+, a typical set 83.6 %.
 
+## As built: collision shapes of LDraw-drawn pieces (2026-12-22, 26.3)
+- A cell's collision shape snaps the boxes of pieces drawn from LDraw files to a sixteenth of a block across and two
+  LDU up (as turned pieces' already were): their boxes edged anywhere had made shapes of up to 236 boxes, which the
+  game collides with every tick near them (after the user's look: lag flying among them). 1,433 cells: 1,066 ms and
+  14,016 boxes before, 36 ms and 5,583 boxes after, the most 48. The Lab logs both timings (drawing every piece;
+  the cells' shapes).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -753,3 +760,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Joints read from LDraw primitives; studs on a piece's whole grid; 28 more parts | "alright, continue development then please" |
 | 2026-12-22 | Faster test runs (checks only); gaps round side studs closed | "theres small gaps in the 1x1 with studs on two sides. Also that really long checking process you do, how ineffiecent is it right now?" |
 | 2026-12-22 | A wave of 155 plain stud pieces from their LDraw files | "lets do another large wave of pieces ... weird shapes of a normal studd piece" |
+| 2026-12-22 | LDraw-drawn pieces' collision boxes snapped in the cell shape | "Im noticing a bit of lag when im flying around the bricks" |
