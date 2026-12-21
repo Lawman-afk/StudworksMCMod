@@ -25,7 +25,7 @@ import ldraw_peek as lp  # noqa: E402
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "studworks", "meshes")
 STUDS = ("stud.dat", "stud2.dat", "stud2a.dat", "stud6.dat", "stud6a.dat", "stud10.dat", "stud13.dat", "stud15.dat", "stud17a.dat",
          "studp01.dat", "studel.dat", "studline.dat", "stud12.dat", "stud16.dat", "stud18a.dat", "stud20.dat", "stud22.dat", "stud22a.dat")
-NOTE = ("stud", "clip", "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger")
+NOTE = ("stud", "clip", "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger", "axl2hol", "axl2ho", "axl3hol", "connhol")
 
 
 def det(m):
@@ -173,6 +173,115 @@ def layers(tris, step=4.0):
     return out
 
 
+STUD_TOPS = ("stud.dat", "stud2.dat", "stud2a.dat", "studp01.dat", "stud6.dat", "stud6a.dat")
+TUBES_WIDE = ("stud4.dat", "stud4a.dat", "stud4s.dat", "stud4o.dat", "stud4h.dat")
+TUBES_POST = ("stud3.dat", "stud3a.dat")
+HOLE_RINGS = ("peghole.dat", "npeghole.dat", "beamhole.dat", "peghole2.dat")   # (connhole marks a hole's middle: not a ring)
+
+
+def joints(notes, ybot, lo, hi, bottom=None):
+    """The part's joints from its LDraw primitives, in the mod's frame: studs {x, y, z, nx, ny, nz}; stud holes
+    {x, z, y} (around each underside tube: a wide one has four, a 1-wide post two along the part's length; none found
+    and no Technic hole or clip, the footprint's grid); Technic holes {x, y, z, ax, ay, az, len, cross} (a hole's two
+    rings, or a sized hole primitive); clips {x, y, z, ax, ay, az} (the bar's axis)."""
+    def conv(p, d):
+        return (p[0], ybot - p[1], -p[2]), (d[0], -d[1], -d[2])
+
+    def norm(v):
+        n = math.sqrt(sum(c * c for c in v)) or 1
+        return tuple(c / n for c in v), n
+
+    studs, holes, tech, clips, rings = [], [], [], [], []
+    for base, p, d in notes:
+        q, v = conv(p, d)
+        u, n = norm(v)
+        if base in STUD_TOPS and abs(n - 1) < 0.05:
+            studs.append((q[0], q[1], q[2], -u[0], -u[1], -u[2]))
+        elif base in TUBES_WIDE or base in TUBES_POST:
+            y = max(0.0, q[1] - 4 * abs(v[1]))
+            if base in TUBES_WIDE:
+                cand = [(q[0] + dx, q[2] + dz) for dx in (-10, 10) for dz in (-10, 10)]
+            elif hi[0] - lo[0] >= hi[2] - lo[2]:
+                cand = [(q[0] - 10, q[2]), (q[0] + 10, q[2])]
+            else:
+                cand = [(q[0], q[2] - 10), (q[0], q[2] + 10)]
+            for x, z in cand:
+                if lo[0] - 0.5 < x < hi[0] + 0.5 and lo[2] - 0.5 < z < hi[2] + 0.5:
+                    holes.append((x, z, y))
+        elif base in HOLE_RINGS or (base.startswith("npeghol") and n < 9):
+            rings.append((q, u))
+        elif base.startswith(("axlehol", "axl2hol", "axl2ho", "axl3hol")) and n >= 2:      # (a sized npeghol is a beam's channel, not a hole)
+            c = tuple(q[k] + v[k] / 2 for k in range(3))
+            tech.append([c, u, n, base.startswith("ax")])
+        elif base.startswith("clip"):
+            clips.append((q[0], q[1], q[2], u[0], u[1], u[2]))
+    # rings facing one another on one line make a hole between them; a lone ring, a hole 20 deep from it
+    used = set()
+    for i, (qa, ua) in enumerate(rings):
+        if i in used:
+            continue
+        best = None
+        for j, (qb, ub) in enumerate(rings):
+            if j <= i or j in used:
+                continue
+            rel = [qb[k] - qa[k] for k in range(3)]
+            along = sum(rel[k] * ua[k] for k in range(3))
+            off = math.sqrt(max(0, sum(c * c for c in rel) - along * along))
+            if off < 0.5 and along > 0.5 and sum(ua[k] * ub[k] for k in range(3)) < -0.99 and (best is None or along < best[1]):
+                best = (j, along)
+        if best:
+            used.add(best[0])
+            c = tuple(qa[k] + ua[k] * best[1] / 2 for k in range(3))
+            tech.append([c, ua, best[1], False])
+        else:
+            c = tuple(qa[k] + ua[k] * 10 for k in range(3))
+            tech.append([c, ua, 20.0, False])
+        used.add(i)
+    merged = []
+    for t in tech:
+        for m in merged:
+            if math.dist(m[0], t[0]) < 1 and abs(sum(m[1][k] * t[1][k] for k in range(3))) > 0.99:
+                m[3] = m[3] or t[3]
+                m[2] = max(m[2], t[2])
+                break
+        else:
+            merged.append(t)
+    if not holes and not merged and not clips and bottom:
+        # No tube to go by: the stud grid of the underside's flat part, from its edge (a 1x2 brick without its tube;
+        # an inverted curve's flat end only).
+        # cells on the stud grid (lined up with the part's studs, or its underside's edge), each with the underside
+        # inside it (not only on its border: the raised end of a curved brick)
+        blo = [min(p[0] for p in bottom), min(p[2] for p in bottom)]
+        bhi = [max(p[0] for p in bottom), max(p[2] for p in bottom)]
+        ox = studs[0][0] % 20 if studs else (lo[0] + 10) % 20
+        oz = studs[0][2] % 20 if studs else (lo[2] + 10) % 20
+        for x in [ox + 20 * k for k in range(-12, 13)]:
+            for z in [oz + 20 * k for k in range(-12, 13)]:
+                if not (blo[0] - 10 < x < bhi[0] + 10 and blo[1] - 10 < z < bhi[1] + 10):
+                    continue
+                if any(abs(p[0] - x) < 9.5 and abs(p[2] - z) < 10.5 or abs(p[0] - x) < 10.5 and abs(p[2] - z) < 9.5 for p in bottom):
+                    holes.append((round(x, 2), round(z, 2), 0.0))
+    seen = []
+    out_holes = []
+    for h in holes:
+        if all(math.dist(h, o) > 0.5 for o in seen):
+            seen.append(h)
+            out_holes.append(h)
+    out_studs = []
+    for st in studs:
+        if all(math.dist(st[:3], o[:3]) > 0.5 for o in out_studs):
+            out_studs.append(st)
+    tech_out = []
+    for c, u, ln, cross in merged:
+        # a hole longer than a segment (a 2x2 plate's tube): a hole each 20, so a pin goes in at either end
+        n = max(1, int(round(ln / 20)))
+        seg = ln / n
+        for k in range(n):
+            off = -ln / 2 + seg * (k + 0.5)
+            tech_out.append((c[0] + u[0] * off, c[1] + u[1] * off, c[2] + u[2] * off, u[0], u[1], u[2], seg, 1.0 if cross else 0.0))
+    return out_studs, out_holes, tech_out, clips
+
+
 def main():
     cache = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
@@ -202,6 +311,9 @@ def main():
         boxes = layers(one + [t for tri in both for t in (tri, [tri[0], tri[2], tri[1]])])
         lo = [min(p[i] for t in flat for p in t) for i in range(3)]
         hi = [max(p[i] for t in flat for p in t) for i in range(3)]
+        # the underside's points (the corners of faces lying on it), for stud holes where no tube says
+        bottom = [p for t in flat for p in t if p[1] < 1.5]
+        studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom)
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
             f.write(b"SWM2")
             for group in (one, both):
@@ -211,9 +323,18 @@ def main():
             f.write(struct.pack(">i", len(boxes)))
             for b in boxes:
                 f.write(struct.pack(">6f", *b))
+            # its joints (Meshes reads them where MouldShapes gives none) and its LDraw origin's height
+            studs, holes, tech, clips = studs_, holes_, tech_, clips_
+            f.write(struct.pack(">f", ybot))
+            for group, n in ((studs, 6), (holes, 3), (tech, 8), (clips, 6)):
+                f.write(struct.pack(">i", len(group)))
+                for g in group:
+                    f.write(struct.pack(">%df" % n, *g))
         title = lp.fetch(cache, part + ".dat").splitlines()[0][2:].strip()
         print("== %s %s -> %s: %d one-sided + %d two-sided triangles (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
               % (part, title, key, len(one), len(both), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))
+        print("   joints: %d studs, holes %s, technic %s, clips %s" % (len(studs_), [tuple(round(c, 1) for c in h) for h in holes_],
+              [tuple(round(c, 1) for c in t) for t in tech_], [tuple(round(c, 1) for c in c_) for c_ in clips_]))
         seen = set()
         for base, p, d in notes:
             mp = (round(p[0], 1), round(ybot - p[1], 1), round(-p[2], 1))

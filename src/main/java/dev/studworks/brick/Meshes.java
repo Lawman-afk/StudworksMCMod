@@ -22,7 +22,14 @@ public final class Meshes {
      * Triangles (9 floats each: three corners) seen from one side, wound counter-clockwise from outside; triangles seen
      * from both sides (from files without LDraw's back-face marks); boxes {x0, y0, z0, x1, y1, z1}. LDU, the piece's frame.
      */
-    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes) {}
+    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes, @Nullable Joints joints) {}
+
+    /**
+     * The joints the tool read from the part's LDraw primitives (piece frame, LDU): its LDraw origin's height; studs
+     * {x, y, z, nx, ny, nz}; stud holes {x, z, y}; Technic holes {x, y, z, ax, ay, az, length, cross (1)}; clips {x, y, z,
+     * the bar's axis}.
+     */
+    public record Joints(float originY, List<float[]> studs, List<float[]> holes, List<float[]> technic, List<float[]> clips) {}
 
     private static final Map<String, Optional<Mesh>> CACHE = new ConcurrentHashMap<>();
 
@@ -53,7 +60,21 @@ public final class Meshes {
         for (int i = 0; i < n; i++) {
             boxes.add(floats(d, 6));
         }
-        return Optional.of(new Mesh(one, two, List.copyOf(boxes)));
+        Joints joints = null;
+        if (d.remaining() >= 4) {
+            float oy = d.getFloat();
+            joints = new Joints(oy, list(d, 6), list(d, 3), list(d, 8), list(d, 6));
+        }
+        return Optional.of(new Mesh(one, two, List.copyOf(boxes), joints));
+    }
+
+    private static List<float[]> list(ByteBuffer d, int each) {
+        int n = d.getInt();
+        List<float[]> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            out.add(floats(d, each));
+        }
+        return List.copyOf(out);
     }
 
     private static float[] floats(ByteBuffer d, int n) {

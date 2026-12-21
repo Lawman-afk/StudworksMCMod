@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/panel_1x1_corner",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "panel_1x1_corner"
+    }
+  }
+}

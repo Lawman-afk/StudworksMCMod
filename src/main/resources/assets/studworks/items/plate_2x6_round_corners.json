@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_2x6_round_corners",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_2x6_round_corners"
+    }
+  }
+}

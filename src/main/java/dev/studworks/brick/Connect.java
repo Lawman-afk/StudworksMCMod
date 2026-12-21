@@ -934,7 +934,7 @@ public final class Connect {
                 List<Obb> pBody = Obb.of(p);
                 for (int i = 0; i < hStuds.size(); i++) {
                     if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)
-                            && !inPinHole(hStuds.get(i), p)) {
+                            && !inPinHole(hStuds.get(i), p) && !clearOfShafts(hStuds.get(i), p)) {
                         return "studs";
                     }
                 }
@@ -945,11 +945,11 @@ public final class Connect {
                 }
                 for (int i = 0; i < pStuds.size(); i++) {
                     if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)
-                            && !inPinHole(pStuds.get(i), h)) {
+                            && !inPinHole(pStuds.get(i), h) && !clearOfShafts(pStuds.get(i), h)) {
                         return "studs";
                     }
                 }
-                if (!hStudBoxes.isEmpty() && !pStudBoxes.isEmpty() && Obb.any(hStudBoxes, pStudBoxes, PLAY)) {
+                if (!hStudBoxes.isEmpty() && !pStudBoxes.isEmpty() && Obb.any(hStudBoxes, pStudBoxes, PLAY) && studsMeet(hStuds, pStuds)) {
                     return "studs";
                 }
             }
@@ -974,6 +974,49 @@ public final class Connect {
             double tip = along + Mould.STUD_HEIGHT * stud.n.dot(h.axis);
             if (off < TOL && Math.abs(along) <= h.len / 2 + TOL && Math.abs(tip) <= h.len / 2 + TOL) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a stud clears a pin's or axle's round body, though it meets its square box (a pin in a Technic plate's
+     * hole, between its studs: the box's corners met them; 2026-12-22).
+     */
+    private static boolean clearOfShafts(Point stud, BrickWorld.Placed p) {
+        if (p.piece().shape().shafts().isEmpty()) {
+            return false;
+        }
+        Vector3d c = new Vector3d(stud.n).mul(Mould.STUD_HEIGHT / 2.0).add(stud.at);
+        for (Axis s : joints(p, p.piece().shape().shafts())) {
+            Vector3d rel = new Vector3d(c).sub(s.at);
+            double along = rel.dot(s.axis), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+            // the stud a round post (6 across its middle, 2 up and down its height) against the segment's cylinder
+            double reachAlong = s.len / 2 + Mould.STUD_HEIGHT / 2.0, reachOff = Mould.PIN_RADIUS + Mould.STUD_DIAMETER / 2.0 - 0.5;
+            if (Math.abs(along) < reachAlong && off < reachOff) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether two pieces' studs truly meet: round posts, so two side by side are clear while their square boxes' corners
+     * touch (an axle's stud up through a Technic plate, between its studs; 2026-12-22).
+     */
+    private static boolean studsMeet(List<Point> a, List<Point> b) {
+        for (Point s : a) {
+            for (Point t : b) {
+                Vector3d sc = new Vector3d(s.n).mul(Mould.STUD_HEIGHT / 2.0).add(s.at), tc = new Vector3d(t.n).mul(Mould.STUD_HEIGHT / 2.0).add(t.at);
+                Vector3d rel = new Vector3d(tc).sub(sc);
+                if (Math.abs(s.n.dot(t.n)) > 0.999) {
+                    double along = rel.dot(s.n), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+                    if (Math.abs(along) < Mould.STUD_HEIGHT - 0.5 && off < Mould.STUD_DIAMETER - 0.5) {
+                        return true;
+                    }
+                } else if (rel.length() < Mould.STUD_DIAMETER - 0.5) {
+                    return true;                                // (at an angle: near enough that their posts cross)
+                }
             }
         }
         return false;
@@ -1093,8 +1136,19 @@ public final class Connect {
             return false;
         }
         Vector3d local = new Quaterniond(q).conjugate().transform(new Vector3d(stud.at).sub(origin(p)));
-        for (float[] hole : p.piece().shape().holePoints()) {
-            if (Math.abs(local.y - Mould.holeY(hole)) < LEVEL && Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
+        return onHoleGrid(local, p.piece().shape());
+    }
+
+    /**
+     * Whether a point on a piece's underside (its frame) takes a stud: at one of its holes, or on the stud grid through
+     * them at their level (the underside is hollow there too: a wedge plate's part cells, a round plate's corners, a
+     * bracket's plate; 2026-12-22, they went on no big plate's middle). Off the grid (a jumper's half step) it is solid.
+     */
+    private static boolean onHoleGrid(Vector3d local, Mould m) {
+        for (float[] hole : m.holePoints()) {
+            double dx = local.x - hole[0], dz = local.z - hole[1];
+            if (Math.abs(local.y - Mould.holeY(hole)) < LEVEL && Math.abs(dx - Math.round(dx / Mould.STUD) * Mould.STUD) < TOL
+                    && Math.abs(dz - Math.round(dz / Mould.STUD) * Mould.STUD) < TOL) {
                 return true;
             }
         }
@@ -1129,11 +1183,6 @@ public final class Connect {
         if (!under) {
             return true;
         }
-        for (float[] hole : m.holePoints()) {
-            if (Math.abs(local.y - Mould.holeY(hole)) < LEVEL && Math.hypot(hole[0] - local.x, hole[1] - local.z) < TOL) {
-                return true;
-            }
-        }
-        return false;
+        return onHoleGrid(local, m);
     }
 }

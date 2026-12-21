@@ -51,3 +51,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: see-through colours: per-colour opacity in the tint's alpha, inside faces drawn; Lab view trans, trans_wide; Lab 112 of 112.
 - 2026-12-21: see-through inside faces set 0.5 LDU in (flicker against touching pieces); Lab 112 of 112.
 - 2026-12-22: studs into round Technic holes (axle 3 with stud, half pin); overlap allowed inside a bar join; joint sweeps (Technic every way every hole, bar holes, clips); Lab 115 of 115.
+- 2026-12-22: joints read from LDraw primitives (ldraw_mesh joints, Meshes.Joints, MouldShapes auto); 28 parts (293); studs fit a piece's whole grid; stud sweep; 78.5 % of pieces, 12.0 % of sets whole; Lab 116 of 116.

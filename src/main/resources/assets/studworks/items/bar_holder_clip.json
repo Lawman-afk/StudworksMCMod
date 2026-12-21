@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/bar_holder_clip",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "bar_holder_clip"
+    }
+  }
+}

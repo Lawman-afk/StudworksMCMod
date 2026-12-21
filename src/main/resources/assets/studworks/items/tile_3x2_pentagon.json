@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/tile_3x2_pentagon",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "tile_3x2_pentagon"
+    }
+  }
+}

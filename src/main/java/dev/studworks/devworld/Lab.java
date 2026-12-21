@@ -496,7 +496,7 @@ public final class Lab {
                 "4081b", "48336", "2540", "26047", "60478", "32828", "88072", "35480", "86996", "60475b", "20482", "44301b", "44302a", "44567a",
                 "60471", "30383", "3937", "3938", "6134", "3680", "3679", "2654a", "4274", "4740", "32028", "32123b", "30136", "2432",
                 "32064a", "24866", "61409", "15672", "4865b", "2877", "15535", "99563", "3176", "6587", "87083", "27925", "88646", "28192",
-                "11458", "3659", "49668", "41677")) {
+                "11458", "3659", "49668", "41677", "6091", "32013", "24201", "99206", "29120", "29119", "47457", "11090", "32803", "6536", "49307", "32034", "18980", "3065", "3709b", "98283", "4871", "32140", "6632", "87552", "6231", "92593", "18677", "2817", "26604", "35787", "27263", "22385")) {
             int mi = Moulds.byPart(part);
             if (mi < 0) {
                 check(false, "a Technic part is in the catalogue: " + part);
@@ -1075,12 +1075,21 @@ public final class Lab {
                         if (inside) {
                             continue;
                         }
+                        // A blind hole (its far end inside the piece, as an angle connector's axle hole): no shaft goes
+                        // through, so each pin or axle must fit only some way.
+                        Vector3d far = new Vector3d(px + hj.x() - hj.ax() * reach * sg, py + hj.y() - hj.ay() * reach * sg, pz + hj.z() - hj.az() * reach * sg);
+                        boolean blind = false;
+                        for (float[] bx : tm.boxes()) {
+                            double lx = far.x - px, ly = far.y - py, lz = far.z - pz;
+                            blind |= lx > bx[0] + 0.5 && lx < bx[3] - 0.5 && ly > bx[1] + 0.5 && ly < bx[4] - 0.5 && lz > bx[2] + 0.5 && lz < bx[5] - 0.5;
+                        }
                         for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
                             dev.studworks.brick.Mould sm = Moulds.get(mi2);
                             if (sm.shafts().isEmpty()) {
                                 continue;
                             }
                             List<int[]> ways = Connect.shaftWays(sm.shafts().size());
+                            int blindFits = 0, blindTried = 0;
                             for (int an = 0; an < ways.size() + sm.allStuds().size(); an++) {
                                 if (an < ways.size() ? hj.cross() && !sm.shafts().get(ways.get(an)[0]).cross() : hj.cross()) {
                                     continue;                   // (a pin's round segment, or a stud, in an axle hole)
@@ -1091,6 +1100,11 @@ public final class Lab {
                                 if (w2 != null && tm.part().equals("59443") && (sm.part().equals("43093") || sm.part().equals("6587"))) {
                                     w2 = null;                  // (through an axle joiner: a pin half or a stud's flange can't go into its far half, as real)
                                 }
+                                if (blind) {
+                                    blindTried++;
+                                    blindFits += w2 == null ? 1 : 0;
+                                    continue;
+                                }
                                 if (w2 != null) {
                                     swFails++;
                                     if (swBad.length() < 2500) {
@@ -1098,6 +1112,12 @@ public final class Lab {
                                                 .append(sg > 0 ? "+" : "-").append(' ').append(sm.part()).append(" way ").append(an).append(": ").append(w2).append(']');
                                     }
                                 }
+                            if (blind && blindTried > 0 && blindFits == 0) {
+                                swFails++;
+                                if (swBad.length() < 2500) {
+                                    swBad.append(" [").append(tm.part()).append(" blind hole: ").append(sm.part()).append(" no way]");
+                                }
+                            }
                             }
                         }
                     }
@@ -1184,6 +1204,68 @@ public final class Lab {
             check(noWay.toString().equals(" [11476 clip 30153] [11476 clip 37695] [15712 clip 20482] [15712 clip 87747] [44861 clip 87747]"),
                     "every bar, handle and peg fits a clip some way, but for the known real misses:" + noWay);
             check(bFails == 0, "every bar and peg goes into every bar hole every way (" + bFails + " fail)" + bBad);
+        }
+        // Studs and stud holes of every piece: a 1x1 plate onto each of its top studs (each piece alone in the air), and
+        // every piece with stud holes onto a 6x6 plate (2026-12-22: joints read from the LDraw files are checked so).
+        {
+            java.util.Map<String, Integer> sBad = new java.util.TreeMap<>();
+            int sAt = 0, sTried = 0;
+            for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
+                dev.studworks.brick.Mould tm = Moulds.get(ti);
+                List<dev.studworks.brick.Mould.Stud> tops = tm.allStuds().stream().filter(dev.studworks.brick.Mould.Stud::onTop).toList();
+                if (tops.isEmpty() || !tm.shafts().isEmpty()) {
+                    continue;
+                }
+                double px = (140 + 5 * (sAt % 12)) * L, pz = (-11 - 5 * (sAt / 12)) * L, py = gy + 10 * L;
+                sAt++;
+                put(level, tm.part(), 0, px, py, pz, 0);
+                BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
+                if (tgt == null) {
+                    sBad.merge(tm.part() + " not placed", 1, Integer::sum);
+                    continue;
+                }
+                for (dev.studworks.brick.Mould.Stud st : tops) {
+                    sTried++;
+                    Vector3d am = new Vector3d(px + st.x(), py + st.y(), pz + st.z());
+                    boolean ok = false;
+                    for (Connect.Spot sp : Connect.onto(level, tgt, Direction.UP, Moulds.get(Moulds.byPart("3024")), 0, am)) {
+                        if (Math.abs(sp.x() - am.x) < 0.6 && Math.abs(sp.z() - am.z) < 0.6 && BrickWorld.blocked(level, spotPlaced("3024", 0, sp).owned()) == null) {
+                            ok = true;
+                            break;
+                        }
+                    }
+                    if (!ok) {
+                        sBad.merge(tm.part() + " stud " + String.format("%.0f,%.0f,%.0f", st.x(), st.y(), st.z()), 1, Integer::sum);
+                    }
+                }
+            }
+            double bx6 = 140 * L, bz6 = -160 * L, by6 = gy + 40 * L;
+            put(level, "3958", 0, bx6, by6, bz6, 0);
+            BrickWorld.Placed six = placedAt(level, bx6, by6, bz6, "3958");
+            for (int mi2 = 0; six != null && mi2 < Moulds.ALL.size(); mi2++) {
+                dev.studworks.brick.Mould sm = Moulds.get(mi2);
+                if (sm.holePoints().isEmpty() || sm.bounds()[1] < -0.5) {
+                    continue;                                   // (a clip or a bracket's flap below its underside: it can't sit mid-plate, as real)
+                }
+                sTried++;
+                boolean ok = false;
+                for (Connect.Spot sp : Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 8, bz6))) {
+                    if (BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) {
+                    List<Connect.Spot> sps6 = Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 8, bz6));
+                    sBad.merge(sm.part() + " onto a 6x6 plate (" + sps6.size() + " places" + (sps6.isEmpty() ? "" : ", first: "
+                            + BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps6.getFirst()).owned()) + String.format(" at %.0f %.0f %.0f", sps6.getFirst().x() - bx6, sps6.getFirst().y() - by6, sps6.getFirst().z() - bz6)) + ")", 1, Integer::sum);
+                }
+            }
+            StringBuilder sb = new StringBuilder();
+            sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
+            sBad.remove("32607 stud 0,8,0");                    // (the leaves rise round its stud: a 1x1 plate's corners meet them, as real)
+            sBad.remove("32828 stud 0,8,0");                    // (its bar stands on its stud)
+            check(six != null && sBad.isEmpty(), "a 1x1 plate goes on every top stud of every piece, and every piece with stud holes onto a 6x6 plate (" + sBad.size() + " misses of " + sTried + ")" + sb);
         }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
@@ -1514,6 +1596,9 @@ public final class Lab {
                 new View("deco2", new Vec3(69.0, ground + 1.8, -11.6), 180f, 30f, mc -> hotbar(mc, List.of("33051", "33085", "89522", "87747", "30176", "2417", "3829c01"))),
                 new View("trans", new Vec3(79.4, ground + 1.3, -9.0), 180f, 22f, mc -> {}),
                 new View("trans_wide", new Vec3(79.0, ground + 2.0, -6.8), 180f, 24f, mc -> {}),
+                new View("batch5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6091", "24201", "47457", "32803", "4871", "99206", "18980"))),
+                new View("batch5b", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32013", "6536", "32140", "6632", "11090", "2817", "3709b"))),
+                new View("batch5c", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("29120", "49307", "98283", "87552", "6231", "26604", "22385"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -1599,7 +1684,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("6091", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("32054", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,

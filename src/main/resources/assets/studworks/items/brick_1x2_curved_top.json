@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/brick_1x2_curved_top",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "brick_1x2_curved_top"
+    }
+  }
+}

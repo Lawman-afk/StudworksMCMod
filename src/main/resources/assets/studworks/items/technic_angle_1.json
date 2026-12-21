@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/technic_angle_1",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "technic_angle_1"
+    }
+  }
+}

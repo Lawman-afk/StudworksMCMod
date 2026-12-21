@@ -294,7 +294,36 @@ public final class Moulds {
             new Mould("33085", "banana", Kind.TILE, 1, 1, 2),
             new Mould("64648", "fish", Kind.TILE, 1, 1, 3),
             new Mould("11055", "flag_2x2", Kind.TILE, 1, 1, 5),
-            new Mould("44676", "flag_2x2_trapezoid", Kind.TILE, 1, 1, 5, "44676a"));
+            new Mould("44676", "flag_2x2_trapezoid", Kind.TILE, 1, 1, 5, "44676a"),
+            // Next most used (2026-12-22), drawn from their LDraw geometry, joints read from it
+            new Mould("6091", "brick_1x2_curved_top", Kind.BRICK, 1, 2, 4),
+            new Mould("32013", "technic_angle_1", Kind.TILE, 1, 1, 2),
+            new Mould("24201", "slope_curved_inv_2x1", Kind.BRICK, 1, 2, 2),
+            new Mould("99206", "plate_2x2_raised_side_studs", Kind.PLATE, 2, 2, 2),
+            new Mould("29120", "wedge_curved_2x1_left", Kind.BRICK, 1, 2, 1),
+            new Mould("29119", "wedge_curved_2x1_right", Kind.BRICK, 1, 2, 1),
+            new Mould("47457", "slope_curved_2x2_two_studs", Kind.BRICK, 2, 2, 2),
+            new Mould("11090", "bar_holder_clip", Kind.TILE, 1, 1, 4),
+            new Mould("32803", "slope_curved_inv_2x2", Kind.BRICK, 2, 2, 2),
+            new Mould("6536", "technic_cross_block", Kind.TILE, 1, 2, 4),
+            new Mould("49307", "brick_1x1_curved_top", Kind.BRICK, 1, 1, 2),
+            new Mould("32034", "technic_angle_2", Kind.TILE, 1, 1, 2),
+            new Mould("18980", "plate_2x6_round_corners", Kind.PLATE, 6, 2, 1),
+            new Mould("3065", "brick_1x2_no_tube", Kind.BRICK, 2, 1, 3),
+            new Mould("3709b", "technic_plate_2x4", Kind.PLATE, 4, 2, 1, "3709"),
+            new Mould("98283", "brick_1x2_masonry", Kind.BRICK, 2, 1, 3),
+            new Mould("4871", "slope_inv_4x2_double_open", Kind.BRICK, 2, 4, 3),
+            new Mould("32140", "beam_l_2x4", Kind.TILE, 1, 4, 2),
+            new Mould("6632", "beam_3_thin", Kind.TILE, 1, 3, 1),
+            new Mould("87552", "panel_1x2x2", Kind.TILE, 2, 1, 6),
+            new Mould("6231", "panel_1x1_corner", Kind.TILE, 1, 1, 3),
+            new Mould("92593", "plate_1x4_two_studs_tubes", Kind.PLATE, 4, 1, 1),
+            new Mould("18677", "plate_1x2_pin_hole_under", Kind.PLATE, 2, 1, 2),
+            new Mould("2817", "plate_2x2_pin_holes", Kind.PLATE, 2, 2, 2),
+            new Mould("26604", "brick_1x1_two_side_studs", Kind.BRICK, 1, 1, 3),
+            new Mould("35787", "tile_2x2_triangle", Kind.TILE, 2, 2, 1),
+            new Mould("27263", "tile_2x2_corner_cut", Kind.TILE, 2, 2, 1),
+            new Mould("22385", "tile_3x2_pentagon", Kind.TILE, 2, 3, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

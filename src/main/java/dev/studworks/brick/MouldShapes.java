@@ -281,9 +281,30 @@ public final class MouldShapes {
             Map.entry("banana", mesh(List.of(), List.of(), new float[] {0f, 6.7f, 0f}, List.of(new Grip(-4f, 6.7f, 0f, 1, 0, 0, GripKind.BAR, 8f, false)), null)),
             Map.entry("fish", mesh(List.of(new Stud(0f, 11.1f, 0f, 0, 0, 1)), List.of(), new float[] {0f, 11.1f, 0f}, null, null)),
             Map.entry("flag_2x2", mesh(List.of(), List.of(), new float[] {0f, 40f, 0f}, List.of(new Grip(0f, 36f, 0f, 0, 1, 0, GripKind.CLIP, 8f, false), new Grip(0f, 4f, 0f, 0, 1, 0, GripKind.CLIP, 8f, false)), null)),
+            // Read from their LDraw primitives (Meshes.Joints) but what the files don't mark: the bar holder's tube (a bar
+            // goes through it), the Technic plate's three upright holes.
+            Map.entry("bar_holder_clip", mesh(List.of(), List.of(), new float[] {0f, 30f, 0f}, List.of(new Grip(0f, 30f, 0f, 0, 0, 1, GripKind.CLIP, 8f, false),
+                    new Grip(0f, 20f, 0f, 0, 1, 0, GripKind.THROUGH, 20f, false), new Grip(0f, 0f, 0f, 0, -1, 0, GripKind.THROUGH, 20f, false)), null)),
+            Map.entry("technic_plate_2x4", technicPlate()),
+            // Beams: their holes by hand (the files' channel primitives read as holes 10 apart).
+            Map.entry("beam_l_2x4", new Shape(List.of(), List.of(), List.of(), new float[] {0, 10, 0}, List.of(new Joint(0, 10, 0, 0, 1, 0, true),
+                    new Joint(0, 10, -20, 0, 1, 0, false), new Joint(0, 10, -40, 0, 1, 0, false), new Joint(0, 10, -60, 0, 1, 0, false),
+                    new Joint(20, 10, -60, 0, 1, 0, false)), null, false)),
+            Map.entry("beam_3_thin", new Shape(List.of(), List.of(), List.of(), new float[] {0, 5, 0}, List.of(new Joint(0, 5, 0, 0, 1, 0, true, 10),
+                    new Joint(0, 5, -20, 0, 1, 0, false, 10), new Joint(0, 5, -40, 0, 1, 0, true, 10)), null, false)),
             Map.entry("flag_2x2_trapezoid", mesh(List.of(), List.of(), new float[] {0f, 40f, 0f}, List.of(new Grip(0f, 36f, 0f, 0, 1, 0, GripKind.CLIP, 8f, false), new Grip(0f, 4f, 0f, 0, 1, 0, GripKind.CLIP, 8f, false)), null)));
 
     private MouldShapes() {}
+
+    /** The Technic plate 2x4 (3709b): its read joints, and the three holes upright through its tubes (unmarked). */
+    private static Shape technicPlate() {
+        Meshes.Mesh m = Meshes.of("technic_plate_2x4");
+        Meshes.Joints j = m == null ? null : m.joints();
+        List<Stud> studs = j == null ? List.of() : j.studs().stream().map(f -> new Stud(f[0], f[1], f[2], f[3], f[4], f[5])).toList();
+        List<float[]> holes = j == null ? List.of() : j.holes().stream().map(f -> new float[] {f[0], f[1]}).toList();
+        List<Joint> pins = List.of(new Joint(-20, 4, 0, 0, 1, 0, false, 8), new Joint(0, 4, 0, 0, 1, 0, false, 8), new Joint(20, 4, 0, 0, 1, 0, false, 8));
+        return new Shape(List.of(), studs, holes, new float[] {0, 8, 0}, pins, null, false);
+    }
 
     /** A piece drawn from its LDraw geometry (Meshes): no solids, only its studs, holes, origin and joints. */
     private static Shape mesh(List<Stud> studs, List<float[]> holes, float[] origin, @Nullable List<Grip> grips, @Nullable List<Joint> pinHoles) {
@@ -861,7 +882,27 @@ public final class MouldShapes {
     }
 
     public static @Nullable Shape of(String key) {
-        return SHAPES.get(key);
+        Shape sh = SHAPES.get(key);
+        return sh != null ? sh : AUTO.computeIfAbsent(key, MouldShapes::auto).orElse(null);
+    }
+
+    private static final Map<String, java.util.Optional<Shape>> AUTO = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A part drawn from its LDraw geometry with no shape given here: its joints as the tool read them from the part's
+     * LDraw primitives (studs, stud holes round its tubes or under its flat underside, Technic holes, clips).
+     */
+    private static java.util.Optional<Shape> auto(String key) {
+        Meshes.Mesh m = Meshes.of(key);
+        if (m == null || m.joints() == null) {
+            return java.util.Optional.empty();
+        }
+        Meshes.Joints j = m.joints();
+        List<Stud> studs = j.studs().stream().map(f -> new Stud(f[0], f[1], f[2], f[3], f[4], f[5])).toList();
+        List<float[]> holes = j.holes().stream().map(f -> f[2] > 0.5f ? new float[] {f[0], f[1], f[2]} : new float[] {f[0], f[1]}).toList();
+        List<Joint> technic = j.technic().stream().map(f -> new Joint(f[0], f[1], f[2], f[3], f[4], f[5], f[7] > 0.5f, f[6])).toList();
+        List<Grip> clips = j.clips().stream().map(f -> new Grip(f[0], f[1], f[2], f[3], f[4], f[5], GripKind.CLIP, Mould.CLIP_WIDTH, false)).toList();
+        return java.util.Optional.of(new Shape(List.of(), studs, holes, new float[] {0, j.originY(), 0}, technic, null, false, clips));
     }
 
     /**

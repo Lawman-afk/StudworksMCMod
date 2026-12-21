@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/slope_curved_2x2_two_studs",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "slope_curved_2x2_two_studs"
+    }
+  }
+}

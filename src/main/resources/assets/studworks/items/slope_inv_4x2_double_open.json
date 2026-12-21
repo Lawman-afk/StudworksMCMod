@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/slope_inv_4x2_double_open",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "slope_inv_4x2_double_open"
+    }
+  }
+}

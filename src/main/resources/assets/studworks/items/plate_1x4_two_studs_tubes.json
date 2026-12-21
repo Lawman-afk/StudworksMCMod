@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/plate_1x4_two_studs_tubes",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "plate_1x4_two_studs_tubes"
+    }
+  }
+}

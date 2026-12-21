@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/wedge_curved_2x1_right",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "wedge_curved_2x1_right"
+    }
+  }
+}

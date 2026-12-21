@@ -653,6 +653,23 @@ by the port tools. Every feature goes to every version.
   (37k tries; the axle joiner's far half is the only real miss); every bar and peg, every way, into every bar hole;
   every bar, handle and peg into every clip some way, with every turn (five real misses pinned by name).
 
+## As built: joints read from the LDraw files (2026-12-22, 26.3)
+- `tools/ldraw_mesh.py` now reads each part's joints from its LDraw primitives and stores them in its mesh file:
+  studs (stud, stud2, stud2a...), stud holes (round each underside tube: four round a wide one, two along a 1-wide
+  post; with no tube, the stud grid under the flat underside, lined up with the part's studs), Technic holes (a hole's
+  two rings, a sized axle hole; holes longer than 20 cut into 20s; sized npeghol primitives are beam channels, not
+  holes), clips. `MouldShapes.of` builds a shape from them where none is given (`Meshes.Joints`); a part needs only its
+  catalogue line. By hand where files mark nothing: the bar holder's tube, the Technic plate's upright holes, beams.
+- 28 parts so (293 moulds): curved-top and inverted curved bricks, curved wedges, the 2x2 curved slope with studs,
+  the 2x2 plate with raised and side studs, angle connectors, the cross block, the L-beam 2x4, the thin beam 3, the
+  Technic plate 2x4, plates with pin holes, the bar holder with clip, panels, the 2x6 rounded plate, the masonry
+  brick, the 1x2 brick without tube, the 4x2 double inverted slope, the 1x1 brick with two side studs, tiles.
+- A stud under a piece fits anywhere on the piece's own stud grid at its holes' level (`Connect.onHoleGrid`): wedge
+  plates, round plates and brackets now go on a big plate's middle. Studs meet studs and pins as round posts.
+- The Lab sweeps also put a 1x1 plate on every top stud of every piece and every piece with stud holes on a 6x6 plate;
+  Technic blind holes need only some way in.
+- Coverage: 78.5 % of pieces, 12.0 % of sets wholly buildable, 17.1 % at 95 %+, 56.0 % at 75 %+, a typical set 77.4 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -713,3 +730,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | See-through colours: each its own opacity, inside faces drawn | "Is there a way to make the trans colours look more like the real lego colours?" |
 | 2026-12-21 | Inside faces of see-through pieces set 0.5 LDU in | "They are now flickering like crazy" |
 | 2026-12-22 | Studs into round Technic holes; joint sweeps in the Lab | "The technic axle 3 with stud ... doesnt give you all possible inserted lengths for both directions. You really need to be checking for this stuff." |
+| 2026-12-22 | Joints read from LDraw primitives; studs on a piece's whole grid; 28 more parts | "alright, continue development then please" |
