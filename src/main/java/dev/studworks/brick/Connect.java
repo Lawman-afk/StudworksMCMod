@@ -471,7 +471,7 @@ public final class Connect {
             }
             for (double o : offs) {
                 barWays.add(new double[] {i, o, 1});
-                if (g.flip() || !barPiece(held)) {
+                if (g.flip() || !barPiece(held) || peg(held)) {        // (a peg, as a flame's, goes in a clip either way round: after the user's look)
                     barWays.add(new double[] {i, o, -1});
                 }
             }

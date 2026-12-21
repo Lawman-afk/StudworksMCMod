@@ -624,6 +624,8 @@ by the port tools. Every feature goes to every version.
   R turns the piece about the bar. Message "which way up".
 - A peg (a bar piece with one free end: flame, horn, stem) in a bar hole: V turns it four ways about the hole
   ("which way it faces"); R turns it further. "Where along the bar" stays for real bars.
+- A peg goes into a clip either way round (V), as a flame in a clip plate (after the user's look: it was locked one
+  way, as a plain bar, which is the same either way).
 - Pin and axle segments sit flush in a hole thinner than a segment (the barrel's floor), not centred through it
   (`Connect.fits` takes the hole's length).
 - Pegs as long as their files have them thin (the flower stem's is 8: its collar sank into an open stud).
@@ -687,3 +689,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | The hinge brick swings its full way again (only click hinges stop a turn early); pins a hair thinner than holes, collars outside the face | "When I said the 1x2 hinge piece needed to be restricted 1 angle I wasnt talking about the one with a top and bottom" |
 | 2026-12-21 | Decorative parts drawn from their own LDraw geometry (meshes), credited | "the most common cosmetic pieces, the kinds that don't serve to build structures" |
 | 2026-12-21 | Flags: both clips on the bar, V which way up; pegs: V four facings; flush in thin holes; faces drawn once; load-time warm-up | "The flags v and r options only allow for one postion in the upright version..." |
+| 2026-12-21 | Pegs go into clips either way round | "being able to place something like the fire in a handle clip in either direction, instead of locked to one" |

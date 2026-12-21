@@ -980,6 +980,30 @@ public final class Lab {
             }
             check(faces.size() == 4 && Connect.anchorCount(Moulds.get(Moulds.byPart("6126b"))) == 4 && "face".equals(Connect.wayKind(Moulds.get(Moulds.byPart("6126b")))),
                     "a flame in an open stud faces four ways with V (" + faces + ")");
+            // A flame's peg in a clip, either way round (V).
+            double cy2 = ey + 4 * L;                            // (in the air, clear of the rows)
+            put(level, "61252", 2, ex + 720, cy2, ez, 0);
+            BrickWorld.Placed clp = placedAt(level, ex + 720, cy2, ez, "61252");
+            java.util.Set<String> flameWays = new java.util.HashSet<>();
+            String flameWhy = "";
+            dev.studworks.brick.Mould.Grip cg = Moulds.get(Moulds.byPart("61252")).grips().stream().filter(g -> g.kind() == dev.studworks.brick.Mould.GripKind.CLIP).findFirst().orElse(null);
+            Vector3d clipAt = cg == null ? new Vector3d(ex + 720, cy2, ez) : new Vector3d(ex + 720 + cg.x(), cy2 + cg.y(), ez + cg.z());
+            if (clp != null) {
+                for (Direction d : Direction.values()) {
+                    for (int an = 0; an < Connect.anchorCount(Moulds.get(Moulds.byPart("6126b"))); an++) {
+                        for (Connect.Spot sp : Connect.onto(level, clp, d, Moulds.get(Moulds.byPart("6126b")), 0, clipAt, an)) {
+                            String fWhy = BrickWorld.blocked(level, spotPlaced("6126b", 0, sp).owned());
+                            if (fWhy == null) {
+                                org.joml.Vector3f f = sp.turn().transform(new org.joml.Vector3f(0, 0, 1));
+                                flameWays.add(Math.round(f.x) + "," + Math.round(f.y) + "," + Math.round(f.z));
+                            } else if (flameWhy.length() < 300) {
+                                flameWhy += " [" + fWhy + "]";
+                            }
+                        }
+                    }
+                }
+            }
+            check(flameWays.size() >= 2, "a flame's peg goes in a clip either way round (" + flameWays + flameWhy + (clp == null ? " no clip plate" : "") + " clip " + cg + ")");
             put(level, "2489", 7, ex + 560, ey, ez, 0);
             BrickWorld.Placed brl = placedAt(level, ex + 560, ey, ez, "2489");
             Connect.Spot ax = brl == null ? null : fit(level, brl, Direction.UP, "3705", 0, 0, new Vector3d(ex + 560, ey + 8, ez));

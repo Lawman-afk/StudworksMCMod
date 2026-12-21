@@ -47,3 +47,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: half pin flicker fixed (collar outside the face, pins 0.2 thinner than holes, axle collars and stops outside); the hinge brick swings its full way again; Lab 103 of 103.
 - 2026-12-21: 29 decorative parts drawn from their LDraw meshes (265); 75.1 % of set pieces, 11.0 % of sets wholly buildable; Lab 107 of 107.
 - 2026-12-21: flag clips together (V which way up, R round the bar), pegs face four ways (V), axles flush in thin holes (barrel), flower stem peg 8, faces drawn once (BFC), warm-up at load; Lab 111 of 111.
+- 2026-12-21: pegs (flame, horns, stems) go into clips either way round; Lab 112 of 112.
