@@ -678,6 +678,18 @@ by the port tools. Every feature goes to every version.
 - Pieces drawn from LDraw files: their studs a hair wider (6.25, as the files cut the face's hole 16-sided) and an
   open stud's hole a 6 deep pocket with a floor (the brick's open inside showed through as gaps; after the user's look).
 
+## As built: a wave of plain stud pieces (2026-12-22, 26.3)
+- 155 parts (448 moulds): the most used missing bricks, slopes, curves, wedges, arches, plates, wedge plates, round
+  plates, dishes, tiles and panels that join only by studs, picked from the ranking by category and name (no clip,
+  bar, pin, hinge, Technic and the like); drawn and read from their LDraw files; dropped if the tool found a Technic
+  hole or a clip (four domes and a dish with axle holes). Names from Rebrickable.
+- The joint reader's stud holes: upright tubes only (one lying in a slope is none); each hole at the underside's
+  height in its cell (a 2/3 plate's tubes start high), the tube's foot where the underside is raised (an inverted
+  dish's fixing).
+- Real misses kept by name: the bowl brick's stud, the 6x6 inverted dish and the 2/3 brick with side studs on a flat
+  plate. The stud sweep also tries a plate turned 45 degrees (a 45 degree wedge plate's diagonal studs).
+- Coverage: 83.5 % of pieces, 14.4 % of sets wholly buildable, 22.7 % at 95 %+, 66.6 % at 75 %+, a typical set 83.6 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -740,3 +752,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Studs into round Technic holes; joint sweeps in the Lab | "The technic axle 3 with stud ... doesnt give you all possible inserted lengths for both directions. You really need to be checking for this stuff." |
 | 2026-12-22 | Joints read from LDraw primitives; studs on a piece's whole grid; 28 more parts | "alright, continue development then please" |
 | 2026-12-22 | Faster test runs (checks only); gaps round side studs closed | "theres small gaps in the 1x1 with studs on two sides. Also that really long checking process you do, how ineffiecent is it right now?" |
+| 2026-12-22 | A wave of 155 plain stud pieces from their LDraw files | "lets do another large wave of pieces ... weird shapes of a normal studd piece" |

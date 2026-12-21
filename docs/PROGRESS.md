@@ -53,3 +53,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-22: studs into round Technic holes (axle 3 with stud, half pin); overlap allowed inside a bar join; joint sweeps (Technic every way every hole, bar holes, clips); Lab 115 of 115.
 - 2026-12-22: joints read from LDraw primitives (ldraw_mesh joints, Meshes.Joints, MouldShapes auto); 28 parts (293); studs fit a piece's whole grid; stud sweep; 78.5 % of pieces, 12.0 % of sets whole; Lab 116 of 116.
 - 2026-12-22: -PlabViews (checks-only runs ~70 s); side-stud gaps closed on LDraw-drawn pieces; Lab 116 of 116.
+- 2026-12-22: wave of 155 plain stud pieces (448); hole heights from the underside; 83.5 % of pieces, 14.4 % of sets whole; Lab 116 of 116.

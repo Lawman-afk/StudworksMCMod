@@ -179,7 +179,7 @@ TUBES_POST = ("stud3.dat", "stud3a.dat")
 HOLE_RINGS = ("peghole.dat", "npeghole.dat", "beamhole.dat", "peghole2.dat")   # (connhole marks a hole's middle: not a ring)
 
 
-def joints(notes, ybot, lo, hi, bottom=None):
+def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
     """The part's joints from its LDraw primitives, in the mod's frame: studs {x, y, z, nx, ny, nz}; stud holes
     {x, z, y} (around each underside tube: a wide one has four, a 1-wide post two along the part's length; none found
     and no Technic hole or clip, the footprint's grid); Technic holes {x, y, z, ax, ay, az, len, cross} (a hole's two
@@ -197,8 +197,8 @@ def joints(notes, ybot, lo, hi, bottom=None):
         u, n = norm(v)
         if base in STUD_TOPS and abs(n - 1) < 0.05:
             studs.append((q[0], q[1], q[2], -u[0], -u[1], -u[2]))
-        elif base in TUBES_WIDE or base in TUBES_POST:
-            y = max(0.0, q[1] - 4 * abs(v[1]))
+        elif (base in TUBES_WIDE or base in TUBES_POST) and abs(u[1]) > 0.9:   # (upright tubes only: one lying in a slope is no stud hole)
+            y = max(0.0, q[1] - 4 * abs(v[1]))                  # (a first guess; the underside there decides, below)
             if base in TUBES_WIDE:
                 cand = [(q[0] + dx, q[2] + dz) for dx in (-10, 10) for dz in (-10, 10)]
             elif hi[0] - lo[0] >= hi[2] - lo[2]:
@@ -261,6 +261,14 @@ def joints(notes, ybot, lo, hi, bottom=None):
                     continue
                 if any(abs(p[0] - x) < 9.5 and abs(p[2] - z) < 10.5 or abs(p[0] - x) < 10.5 and abs(p[2] - z) < 9.5 for p in bottom):
                     holes.append((round(x, 2), round(z, 2), 0.0))
+    if bottom_all is not None:
+        # each hole at the underside's height in its cell (a 2/3 plate's tubes start high; studs still come in from
+        # below), and only where the underside is (round a tube at a dome's tip, the tube itself)
+        fixed = []
+        for x, z, y0 in holes:
+            near = [p[1] for p in bottom_all if abs(p[0] - x) <= 10.5 and abs(p[2] - z) <= 10.5]
+            fixed.append((x, z, round(min(near), 2) if near else y0))   # (none low near: a raised underside, the tube's foot)
+        holes = fixed
     seen = []
     out_holes = []
     for h in holes:
@@ -313,7 +321,9 @@ def main():
         hi = [max(p[i] for t in flat for p in t) for i in range(3)]
         # the underside's points (the corners of faces lying on it), for stud holes where no tube says
         bottom = [p for t in flat for p in t if p[1] < 1.5]
-        studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom)
+        # every corner low in the part (below its middle), for each hole's height
+        low = [p for t in flat for p in t if p[1] < (lo[1] + hi[1]) / 2]
+        studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom, low)
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
             f.write(b"SWM2")
             for group in (one, both):
