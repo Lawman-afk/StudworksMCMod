@@ -158,11 +158,11 @@ public final class Obb {
         Vec3 at = from.add(to.subtract(from).scale(t0));
         double sign = negative ? -1 : 1;
         Direction dir = Direction.getApproximateNearest(axis[face][0] * sign, axis[face][1] * sign, axis[face][2] * sign);
-        return new Hit(at, dir);
+        return new Hit(at, dir, new org.joml.Vector3d(axis[face][0] * sign, axis[face][1] * sign, axis[face][2] * sign));
     }
 
     /** A ray's meeting with a box: the point, and the world direction nearest the face's outward normal. */
-    public record Hit(Vec3 point, Direction face) {}
+    public record Hit(Vec3 point, Direction face, org.joml.Vector3d normal) {}
 
     private double[] local(Vec3 p) {
         double[] d = {p.x - cx, p.y - cy, p.z - cz};

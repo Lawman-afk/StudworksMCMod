@@ -613,13 +613,23 @@ public final class Connect {
      * target's stud (or hole) nearest the aim; -1 lets the piece's middle go nearest the aim instead.
      */
     public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Direction face, Mould held, double rel, Vector3d aim, int anchor) {
+        return onto(level, target, new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ()), held, rel, aim, anchor);
+    }
+
+    /**
+     * As {@link #onto(BlockGetter, BrickWorld.Placed, Direction, Mould, double, Vector3d, int)}, by the aimed face's
+     * true outward direction (on a turned piece, a hinge top swung over, its faces lie between the world's six: its
+     * studs were never found; after the user's look).
+     */
+    public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Vector3d faceDir, Mould held, double rel, Vector3d aim, int anchor) {
         List<Spot> out = new ArrayList<>();
+        Direction face = Direction.getApproximateNearest(faceDir.x, faceDir.y, faceDir.z);
         technic(level, target, face, held, rel, aim, anchor, out);
         bars(target, face, held, rel, aim, anchor, out);
         hinges(target, held, rel, aim, anchor, out);
         Piece t = target.piece();
         Quaterniond qt = turn(t);
-        Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
+        Vector3d faceN = new Vector3d(faceDir).normalize();
         Vector3d tDown = qt.transform(new Vector3d(0, -1, 0));
         List<Vector3d> seen = new ArrayList<>();
         if (tDown.dot(faceN) > 0.999) {
@@ -875,7 +885,7 @@ public final class Connect {
     }
 
     /** A joint a piece turns on: a point on the axis, the axis, and the piece it turns against. */
-    public record TurnJoint(Vector3d at, Vector3d axis, BrickWorld.Placed partner) {}
+    public record TurnJoint(Vector3d at, Vector3d axis, BrickWorld.Placed partner, boolean hinge) {}
 
     /**
      * The joint a placed piece turns on, if any (for turning by hand, DESIGN §7): a hinge's or turntable's pivot paired
@@ -893,26 +903,26 @@ public final class Connect {
                 for (PivotAt pa : pivots(p)) {
                     for (PivotAt pb : pivots(q)) {
                         if (pa.kind.equals(pb.mate) && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
-                            return new TurnJoint(pa.at, pa.axis, q);
+                            return new TurnJoint(pa.at, pa.axis, q, !pa.kind.startsWith("table"));
                         }
                     }
                 }
                 for (Vector3d[] j : barJoins(p, q)) {
                     if (j[2].z == 0) {
-                        return new TurnJoint(j[0], j[1], q);
+                        return new TurnJoint(j[0], j[1], q, false);
                     }
                 }
                 List<Mould.Joint> ps = p.piece().shape().shafts(), qs = q.piece().shape().shafts();
                 for (int i = 0; i < ps.size(); i++) {
                     if (seated(p, i, q)) {
                         Axis a = joints(p, List.of(ps.get(i))).getFirst();
-                        return new TurnJoint(a.at, a.axis, q);
+                        return new TurnJoint(a.at, a.axis, q, false);
                     }
                 }
                 for (int i = 0; i < qs.size(); i++) {
                     if (seated(q, i, p)) {
                         Axis a = joints(q, List.of(qs.get(i))).getFirst();
-                        return new TurnJoint(a.at, a.axis, q);
+                        return new TurnJoint(a.at, a.axis, q, false);
                     }
                 }
             }

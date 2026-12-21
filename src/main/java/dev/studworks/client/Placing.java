@@ -436,7 +436,7 @@ public final class Placing {
         if (ph != null) {
             // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
-            List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.face(), m, rel,
+            List<Connect.Spot> spots = Connect.onto(mc.level, new BrickWorld.Placed(ph.owner(), ph.piece()), ph.normal(), m, rel,
                     new org.joml.Vector3d(p.x, p.y, p.z), an);
             BrickWorld.Placed first = null;
             int tried = 0;

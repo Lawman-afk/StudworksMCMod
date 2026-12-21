@@ -18,8 +18,11 @@ import net.minecraft.world.phys.Vec3;
 public final class PieceRay {
     private PieceRay() {}
 
-    /** A piece looked at: its owner cell, its index there, the piece, the face hit and the point. */
-    public record Hit(BlockPos owner, int index, Piece piece, Direction face, Vec3 point) {
+    /**
+     * A piece looked at: its owner cell, its index there, the piece, the face hit, the point, and the face's true outward
+     * direction ({@code normal}: a turned piece's faces lie between the world's six).
+     */
+    public record Hit(BlockPos owner, int index, Piece piece, Direction face, Vec3 point, org.joml.Vector3d normal) {
         public AABB box() {
             return new BrickWorld.Placed(owner, piece).box();
         }
@@ -86,7 +89,7 @@ public final class PieceRay {
                         bestDist = d;
                         int index = indexOf(level, placed);
                         if (index >= 0) {
-                            best = new Hit(placed.cell(), index, placed.piece(), hit.face(), hit.point());
+                            best = new Hit(placed.cell(), index, placed.piece(), hit.face(), hit.point(), hit.normal());
                         }
                     }
                 }
@@ -102,7 +105,9 @@ public final class PieceRay {
                     bestDist = d;
                     int index = indexOf(level, placed);
                     if (index >= 0) {
-                        best = new Hit(placed.cell(), index, placed.piece(), crossed != null ? crossed.getDirection() : face(box, at), at);
+                        Direction hitFace = crossed != null ? crossed.getDirection() : face(box, at);
+                        best = new Hit(placed.cell(), index, placed.piece(), hitFace, at,
+                                new org.joml.Vector3d(hitFace.getStepX(), hitFace.getStepY(), hitFace.getStepZ()));
                     }
                 }
             }

@@ -811,6 +811,57 @@ public final class Lab {
                 String whySwing = swung == null ? "missing" : dev.studworks.network.SWNetwork.turn(level, swung, Math.toRadians(15));
                 check(whySwing == null, "turning by hand swings the hinge brick top 15 degrees more (" + whySwing + ")");
             }
+            if (tilted != null) {
+                // A piece goes on the swung top's studs (its faces lie between the world's six).
+                BrickWorld.Placed swungTop = null;
+                for (BlockPos c : BrickWorld.cells(hBase.box().inflate(0.5))) {
+                    for (BrickWorld.Placed q : BrickWorld.piecesIn(level, c)) {
+                        if (q.piece().mould() == Moulds.byPart("3938")) {
+                            swungTop = q;                     // (wherever the turns before left it)
+                        }
+                    }
+                }
+                Connect.Spot onTop = null;
+                if (swungTop != null) {
+                    Vector3d topUp = new Vector3d(0, 1, 0);
+                    new org.joml.Quaterniond(swungTop.piece().qx(), swungTop.piece().qy(), swungTop.piece().qz(), swungTop.piece().qw()).transform(topUp);
+                    int lpb = swungTop.piece().lduPerBlock();
+                    Vector3d topAt = new Vector3d(swungTop.cell().getX() * (double) lpb + swungTop.piece().x(), swungTop.cell().getY() * (double) lpb + swungTop.piece().y(),
+                            swungTop.cell().getZ() * (double) lpb + swungTop.piece().z()).add(new Vector3d(topUp).mul(4));
+                    for (Connect.Spot sp : Connect.onto(level, swungTop, topUp, Moulds.get(Moulds.byPart("3023")), 0, topAt, -1)) {
+                        if (putSpot(level, "3023", 3, sp)) {
+                            onTop = sp;
+                            break;
+                        }
+                    }
+                }
+                check(onTop != null, "a 1x2 plate goes on the studs of the swung hinge brick top");
+                // Turning by the plate on it swings the hinge back, the plate riding along; forward it soon stops (a turn
+                // short of where it would meet itself), never going round.
+                if (onTop != null && swungTop != null) {
+                    BrickWorld.Placed rider = placedAt(level, onTop.x(), onTop.y(), onTop.z(), "3023");
+                    String back = rider == null ? "no plate" : dev.studworks.network.SWNetwork.turn(level, swungTop, Math.toRadians(-15));
+                    BrickWorld.Placed riderAfter = placedAt(level, onTop.x(), onTop.y(), onTop.z(), "3023");
+                    check(back == null && riderAfter == null, "the swung top swings back 15 degrees by hand, the plate on it riding along (" + back + ")");
+                    int turns = 0;
+                    BrickWorld.Placed now = null;
+                    while (turns < 24) {
+                        now = null;
+                        for (BlockPos c : BrickWorld.cells(hBase.box().inflate(0.5))) {
+                            for (BrickWorld.Placed q : BrickWorld.piecesIn(level, c)) {
+                                if (q.piece().mould() == Moulds.byPart("3938")) {
+                                    now = q;
+                                }
+                            }
+                        }
+                        if (now == null || dev.studworks.network.SWNetwork.turn(level, now, Math.toRadians(15)) != null) {
+                            break;
+                        }
+                        turns++;
+                    }
+                    check(now != null && turns < 24, "swinging on, the hinge brick top stops before going round (" + turns + " more turns)");
+                }
+            }
             check(tilted != null, "the hinge brick top swings 45 degrees on its pin"
                     + (tilted == null ? why(level, hBase, Direction.UP, "3938", Math.toRadians(45), new Vector3d(hx + 80, gy + 22, hz)) : ""));
             put(level, "3680", 1, hx + 160, gy, hz, 0);

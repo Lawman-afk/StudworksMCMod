@@ -42,3 +42,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: hinges and turntables (10 moulds, 211); 68.7 % of set pieces, 5.6 % of sets wholly buildable; Lab 92 of 92.
 - 2026-12-21: hinge brick and turntable redrawn from part-file slices; Lab 93 of 93.
 - 2026-12-21: turning by hand (empty hand, 15 degrees, the side built on it too); hinge/turntable flicker fixed; Lab 96 of 96.
+- 2026-12-21: hinges stop a turn early; no message without a joint; turning by a built-on piece; studs of turned pieces take pieces (true face direction); Lab 99 of 99.

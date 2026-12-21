@@ -438,7 +438,24 @@ public final class SWNetwork {
             if (!inReach(player, start.box()) || !level.mayInteract(player, p.owner)) {
                 return;
             }
-            String why = turn(level, start, p.way >= 0 ? STEP : -STEP);
+            // The piece itself on a joint, else the nearest piece joined to it that is (a brick built on a hinge's flap
+            // turns the flap); none: nothing happens, and nothing is said (after the user's word).
+            BrickWorld.Placed jointed = null;
+            for (BrickWorld.Placed g : dev.studworks.brick.Assembly.connected(level, start, 256)) {
+                if (dev.studworks.brick.Connect.turnJoint(level, g) != null) {
+                    jointed = g;
+                    break;
+                }
+            }
+            if (jointed == null) {
+                return;
+            }
+            Piece clicked = jointed.piece() == start.piece() ? null : start.piece();
+            start = jointed;
+            String why = turn(level, start, p.way >= 0 ? STEP : -STEP, clicked);
+            if ("away".equals(why)) {
+                return;                                         // (the clicked piece isn't on the side that would move)
+            }
             if (why != null) {
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.turn." + why));
                 return;
@@ -465,6 +482,11 @@ public final class SWNetwork {
 
     /** Turns a piece on its joint by {@code angle} with everything on its side; null if done, else why not ("none", "locked", "blocked"). */
     public static @org.jspecify.annotations.Nullable String turn(Level level, BrickWorld.Placed start, double angle) {
+        return turn(level, start, angle, null);
+    }
+
+    /** As {@link #turn(Level, BrickWorld.Placed, double)}; "away" (and nothing done) if {@code mustMove} is not on the side that would turn. */
+    public static @org.jspecify.annotations.Nullable String turn(Level level, BrickWorld.Placed start, double angle, @org.jspecify.annotations.Nullable Piece mustMove) {
         dev.studworks.brick.Connect.TurnJoint joint = dev.studworks.brick.Connect.turnJoint(level, start);
         if (joint == null) {
             return "none";
@@ -490,6 +512,9 @@ public final class SWNetwork {
                 return "locked";                                // (held to the other side some other way too)
             }
         }
+        if (mustMove != null && group.stream().noneMatch(g -> g.piece() == mustMove)) {
+            return "away";
+        }
         org.joml.Quaterniond r = new org.joml.Quaterniond().rotationAxis(angle, joint.axis().x, joint.axis().y, joint.axis().z);
         List<BrickWorld.Placed> moved = new java.util.ArrayList<>(group.size());
         for (BrickWorld.Placed g : group) {
@@ -509,7 +534,26 @@ public final class SWNetwork {
                 }
             }
         }
-        if (BrickWorld.placeAll(level, moved)) {
+        // A hinge stops one turn short of where it would meet itself: the last turn showed the halves deep in one another
+        // (after the user's look). Its next turn must fit too.
+        boolean room = true;
+        if (joint.hinge()) {
+            org.joml.Quaterniond r2 = new org.joml.Quaterniond().rotationAxis(2 * angle, joint.axis().x, joint.axis().y, joint.axis().z);
+            for (BrickWorld.Placed g : group) {
+                int l = g.piece().lduPerBlock();
+                org.joml.Vector3d o = new org.joml.Vector3d(g.cell().getX() * (double) l + g.piece().x(), g.cell().getY() * (double) l + g.piece().y(),
+                        g.cell().getZ() * (double) l + g.piece().z());
+                org.joml.Vector3d to = r2.transform(o.sub(joint.at())).add(joint.at());
+                org.joml.Quaterniond q = new org.joml.Quaterniond(r2).mul(new org.joml.Quaterniond(g.piece().qx(), g.piece().qy(), g.piece().qz(), g.piece().qw())).normalize();
+                BrickWorld.Placed next = BrickWorld.at(g.piece().mould(), g.piece().colour(), to.x, to.y, to.z,
+                        new org.joml.Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), g.piece().scale()).owned();
+                if (!BrickWorld.inAir(level, next) && BrickWorld.blocked(level, next) != null) {
+                    room = false;
+                    break;
+                }
+            }
+        }
+        if (room && BrickWorld.placeAll(level, moved)) {
             return null;
         }
         BrickWorld.placeAll(level, group);                      // (back as it was)

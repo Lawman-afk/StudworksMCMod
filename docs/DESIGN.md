@@ -587,6 +587,10 @@ by the port tools. Every feature goes to every version.
   axle in a Technic hole. Everything built on its side turns with it. The side resting on the ground or a block
   stays; with both or neither resting, the clicked side turns unless it is the bigger. It doesn't turn if that side is
   held to the other some other way too, or if anything would be in the way (a message says which). Studs don't turn.
+- After the user's look: a hinge stops one turn short of where its halves would meet (the last turn showed them deep
+  in one another); a piece with no joint, nor joined to one, does nothing and says nothing; clicking a piece built on
+  a hinge's flap turns that hinge (if the clicked piece is on the side that moves). Pieces go on a turned piece's
+  studs: the aim uses the face's true direction, not the nearest of the world's six.
 - The hinge brick top's pins and arms, and the turntable top's pin, sit a hair inside the base (faces exactly on one
   another flickered).
 
@@ -641,3 +645,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Hinges and turntables as pivots (pairs swing about a shared axis) | "Alright continue please, then give me another percentage of lego sets completable again" |
 | 2026-12-21 | Hinge brick and turntable redrawn as the real parts (separate parts; pins in sockets; a round top in a round recess) | "The hinge clips into itself a lot ... isnt the turnable piece supposed to be a circle" |
 | 2026-12-21 | An empty hand turns jointed pieces 15 degrees, with what is built on them; flicker fixed | "lets make it so that right clicking these kinds of parts with an empty hand ... will adjust its rotation by the same 15 degree incraments" |
+| 2026-12-21 | Hinges stop a turn early; quiet when nothing turns; turn by a piece built on a hinge; studs of turned pieces take pieces | "the 1x2 hinges need to be restricted by 1 less turn ... drop the popup ... the hinge brick top doesnt let you place pieces on it when its rotated" |
