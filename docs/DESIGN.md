@@ -730,6 +730,18 @@ by the port tools. Every feature goes to every version.
   piece once: 393,000 quads before, 281,000 after.
 - Only upright tubes and posts under a part are left undrawn (a stud3 lying down is a peg, as the small horn's).
 
+## As built: wave three, Technic holes from the solid (2026-12-22, 26.3)
+- 271 more pieces (1011 moulds): Technic beams and liftarms, connectors, gears and wheels, clip and pin-hole plates,
+  window frames, drawn from their LDraw files with joints read by ldraw_mesh.
+- Technic holes: rings on one line make one hole from first to last (rings over 40 apart, two holes); a lone ring, a
+  hole 20 deep from it. Each ring hole is checked against the part's closed solid: its middle line empty, material on
+  two of four sides at 7 LDU, axle if a point at (3.4, 3.4) is solid; holes over 20 are checked a segment at a time;
+  holes on one line overlapping are one (the longest, a measured one over a guess). Drawn axle hole primitives are
+  trusted, and one shorter than a segment is followed along its line while it stays a hole.
+- Clips: the bar's centre and axis per clip primitive (clip2/clip9 10 out along their -z; clip8/clip11 6 down their
+  y, axis their z; clip3/clip6 2 up their y, axis their x; the rest at their origin, axis their y).
+- Cell shapes: a cell of LDraw-drawn pieces over 64 boxes is rebuilt on a coarser grid (1/8 block across, 4 LDU up).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -797,3 +809,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Wave two (289 pieces); true shapes where boxes of LDraw-drawn pieces meet; tubes undrawn | "lets do the 330 more plain stud pieces ... flat curve pieces ... prevented placement of another on the inner side of their arc" |
 | 2026-12-22 | Pieces out of creative search and recipe viewers; the tab has a search bar; no doubled faces on see-through meshes | "make it so that the lego pieces dont show up in the creative search ... not have the lego pieces show up in JEI ... the trans colour is looking a little strange on the more complex pieces" |
 | 2026-12-22 | Four-sided faces kept; see-through triangles as three true faces | "with the trans colours they were mostly fixed however when looking at a trans yellow piece the problem was heavily reduced, but still partially there" |
+| 2026-12-22 | Wave three: 271 Technic, clip and pin-hole pieces; Technic holes checked against the part's solid | "continue development then please" |

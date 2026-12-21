@@ -67,7 +67,18 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
             tt = lp.apply(m, t, (x, y, z))
             base = sub.split("/")[-1]
             if any(base.startswith(k) for k in NOTE) and depth < 6:
-                notes.append((base, tt, (mm[0][1], mm[1][1], mm[2][1])))
+                at_ = tt
+                if base in ("clip2.dat", "clip9.dat"):
+                    # (these clips hold their bar 10 out along their own -z, not at their origin)
+                    at_ = tuple(tt[k] - 10 * mm[k][2] for k in range(3))
+                if base in ("clip3.dat", "clip6.dat"):
+                    # (side clips: the bar lies along their own x, 2 up their own y from their origin)
+                    notes.append((base, tuple(tt[k] + 2 * mm[k][1] for k in range(3)), (mm[0][0], mm[1][0], mm[2][0])))
+                elif base in ("clip8.dat", "clip11.dat"):
+                    # (top clips: the bar lies along their own z, 6 down their own y from their origin)
+                    notes.append((base, tuple(tt[k] - 6 * mm[k][1] for k in range(3)), (mm[0][2], mm[1][2], mm[2][2])))
+                else:
+                    notes.append((base, at_, (mm[0][1], mm[1][1], mm[2][1])))
             inv = invert ^ invert_next ^ (det([a[0:3], a[3:6], a[6:9]]) < 0)
             invert_next = False
             if base in STUDS:
@@ -186,6 +197,38 @@ TUBES_POST = ("stud3.dat", "stud3a.dat")
 HOLE_RINGS = ("peghole.dat", "npeghole.dat", "beamhole.dat", "peghole2.dat")   # (connhole marks a hole's middle: not a ring)
 
 
+def inside_solid(q, tris):
+    """Whether a point is inside the part's solid: rays along three ways each cross its faces an odd number of times
+    if inside; the most of three decides (an LDraw mesh is not quite sealed: a ray through a hairline gap miscounts)."""
+    votes = sum(_odd(q, tris, d) for d in ((1.0, 1.3e-3, 2.7e-3), (2.1e-3, 1.0, 1.7e-3), (1.1e-3, 2.3e-3, 1.0)))
+    return votes >= 2
+
+
+def _odd(q, tris, d):
+    dx, dy, dz = d
+    hits = 0
+    for t in tris:
+        a, b, c = t
+        e1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        e2 = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+        px, py, pz = dy * e2[2] - dz * e2[1], dz * e2[0] - dx * e2[2], dx * e2[1] - dy * e2[0]
+        det = e1[0] * px + e1[1] * py + e1[2] * pz
+        if abs(det) < 1e-12:
+            continue
+        inv = 1 / det
+        sx, sy, sz = q[0] - a[0], q[1] - a[1], q[2] - a[2]
+        uu = (sx * px + sy * py + sz * pz) * inv
+        if uu < 0 or uu > 1:
+            continue
+        qx, qy, qz = sy * e1[2] - sz * e1[1], sz * e1[0] - sx * e1[2], sx * e1[1] - sy * e1[0]
+        vv = (dx * qx + dy * qy + dz * qz) * inv
+        if vv < 0 or uu + vv > 1:
+            continue
+        if (e2[0] * qx + e2[1] * qy + e2[2] * qz) * inv > 0:
+            hits += 1
+    return hits % 2 == 1
+
+
 def room(x, z, tris):
     """Whether a stud fits up into the underside at (x, z): no face crosses the stud's space there (from 0.5 up to 4)."""
     for t in tris:
@@ -237,37 +280,47 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
             rings.append((q, u))
         elif base.startswith(("axlehol", "axl2hol", "axl2ho", "axl3hol")) and n >= 2:      # (a sized npeghol is a beam's channel, not a hole)
             c = tuple(q[k] + v[k] / 2 for k in range(3))
-            tech.append([c, u, n, base.startswith("ax")])
+            tech.append([c, u, n, base.startswith("ax"), False])
         elif base.startswith("clip"):
             clips.append((q[0], q[1], q[2], u[0], u[1], u[2]))
-    # rings facing one another on one line make a hole between them; a lone ring, a hole 20 deep from it
+    # rings on one line make a hole from the first to the last (a beam's middle ring lies inside its hole), rings more
+    # than 40 apart being two holes; a lone ring, a hole 20 deep from it
     used = set()
     for i, (qa, ua) in enumerate(rings):
         if i in used:
             continue
-        best = None
+        line = [0.0]
+        used.add(i)
         for j, (qb, ub) in enumerate(rings):
-            if j <= i or j in used:
+            if j in used:
                 continue
             rel = [qb[k] - qa[k] for k in range(3)]
             along = sum(rel[k] * ua[k] for k in range(3))
             off = math.sqrt(max(0, sum(c * c for c in rel) - along * along))
-            if off < 0.5 and along > 0.5 and sum(ua[k] * ub[k] for k in range(3)) < -0.99 and (best is None or along < best[1]):
-                best = (j, along)
-        if best:
-            used.add(best[0])
-            c = tuple(qa[k] + ua[k] * best[1] / 2 for k in range(3))
-            tech.append([c, ua, best[1], False])
-        else:
-            c = tuple(qa[k] + ua[k] * 10 for k in range(3))
-            tech.append([c, ua, 20.0, False])
-        used.add(i)
+            if off < 0.5 and abs(sum(ua[k] * ub[k] for k in range(3))) > 0.99:
+                line.append(along)
+                used.add(j)
+        line.sort()
+        runs = [[line[0]]]
+        for a in line[1:]:
+            if a - runs[-1][-1] > 40:
+                runs.append([a])
+            elif a - runs[-1][-1] > 0.5:
+                runs[-1].append(a)
+        for run in runs:
+            if len(run) > 1:
+                mid = (run[0] + run[-1]) / 2
+                tech.append([tuple(qa[k] + ua[k] * mid for k in range(3)), ua, run[-1] - run[0], False, False])
+            else:
+                # (the ring faces into its hole: on the side where the part is, as its own facing says)
+                tech.append([tuple(qa[k] + ua[k] * (run[0] + 10) for k in range(3)), ua, 20.0, False, True])
     merged = []
     for t in tech:
         for m in merged:
             if math.dist(m[0], t[0]) < 1 and abs(sum(m[1][k] * t[1][k] for k in range(3))) > 0.99:
                 m[3] = m[3] or t[3]
-                m[2] = max(m[2], t[2])
+                if m[4] and not t[4] or m[4] == t[4] and t[2] > m[2]:
+                    m[0], m[2], m[4] = t[0], t[2], t[4]      # (a measured hole over a guess; then the longer)
                 break
         else:
             merged.append(t)
@@ -322,8 +375,67 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
     for st in studs:
         if all(math.dist(st[:3], o[:3]) > 0.5 for o in out_studs):
             out_studs.append(st)
+    # each Technic hole checked against the part's true solid: its middle line empty right through, material round it
+    # (a beam's ribs between holes use the same ring primitives); axle or round by a point on its diagonal near the rim
+    if merged and getattr(joints, "tris", None):
+        # (a hole longer than a segment checked a segment at a time: a 2x2 plate's tube is two holes, split between)
+        segs = []
+        for c, u, ln, cross, guess in merged:
+            n = max(1, int(round(ln / 20)))
+            for k in range(n):
+                off = -ln / 2 + ln / n * (k + 0.5)
+                segs.append([tuple(c[i] + u[i] * off for i in range(3)), u, ln / n, cross, guess, n > 1])
+        merged = segs
+        kept = []
+        for c, u, ln, cross, guess, split in merged:
+            p1 = [0.0, 0.0, 0.0]
+            p1[0 if abs(u[0]) < 0.9 else 1] = 1.0
+            p1 = [p1[k] - u[k] * sum(p1[i] * u[i] for i in range(3)) for k in range(3)]
+            n1 = math.sqrt(sum(v * v for v in p1))
+            p1 = [v / n1 for v in p1]
+            p2 = [u[1] * p1[2] - u[2] * p1[1], u[2] * p1[0] - u[0] * p1[2], u[0] * p1[1] - u[1] * p1[0]]
+            def at(t, a, b):
+                return [c[k] + u[k] * t + p1[k] * a + p2[k] * b for k in range(3)]
+            half = ln / 2 - 1.5
+            empty = all(not inside_solid(at(t, 0, 0), joints.tris) for t in [-half + half * 2 * i / 4 for i in range(5)])
+            around = sum(inside_solid(at(0, a, b), joints.tris) for a, b in ((7, 0), (-7, 0), (0, 7), (0, -7)))   # (in its wall: a Technic brick's hole is a tube across its hollow)
+            if not cross and (not empty or around < 2):   # (two sides at least: an axle hole open at its sides, a split tube;
+                continue                                    # a sized axle hole primitive is the hole as drawn)
+            axle = cross or inside_solid(at(0, 3.4, 3.4), joints.tris) or inside_solid(at(0, -3.4, 3.4), joints.tris)
+            if ln < 19.5 and not guess and not split:     # (a long hole's segments stay as split)
+                # a hole shorter than a segment, read from its primitives: followed out along its line while it stays a hole
+                # (middle empty, wall round it), to its true depth: a tooth's axle hole runs through between its rims
+                def holeat(t):
+                    return not inside_solid(at(t, 0, 0), joints.tris) and \
+                        sum(inside_solid(at(t, a, b), joints.tris) for a, b in ((7, 0), (-7, 0), (0, 7), (0, -7))) >= 2
+                lo_t, hi_t = -ln / 2, ln / 2
+                while hi_t - lo_t < 19.75 and holeat(hi_t + 0.25):
+                    hi_t += 0.5
+                while hi_t - lo_t < 19.75 and holeat(lo_t - 0.25):
+                    lo_t -= 0.5
+                if hi_t - lo_t > ln + 0.4:                     # (a half beam's 10 stays: past it is open air)
+                    mid = (lo_t + hi_t) / 2
+                    c = tuple(c[k] + u[k] * mid for k in range(3))
+                    ln = round(hi_t - lo_t, 1)
+            kept.append([c, u, ln, axle, guess])
+        # one hole on one line, overlapping along it, is one hole: the longest (a thick beam's are read whole and half)
+        kept.sort(key=lambda h: (h[4], -h[2]))           # (measured holes first, then the longer)
+        merged = []
+        for h in kept:
+            same = False
+            for m in merged:
+                if abs(sum(h[1][k] * m[1][k] for k in range(3))) > 0.99:
+                    rel = [h[0][k] - m[0][k] for k in range(3)]
+                    al = sum(rel[k] * m[1][k] for k in range(3))
+                    off = math.sqrt(max(0, sum(r * r for r in rel) - al * al))
+                    if off < 1 and abs(al) < (h[2] + m[2]) / 2 - 1:
+                        same = True
+                        m[3] = m[3] or h[3]
+                        break
+            if not same:
+                merged.append(h)
     tech_out = []
-    for c, u, ln, cross in merged:
+    for c, u, ln, cross, *_ in merged:
         # a hole longer than a segment (a 2x2 plate's tube): a hole each 20, so a pin goes in at either end
         n = max(1, int(round(ln / 20)))
         seg = ln / n

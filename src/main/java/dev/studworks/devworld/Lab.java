@@ -87,7 +87,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
+    private static final Set<String> PICTURES = Set.of("wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -1077,6 +1077,8 @@ public final class Lab {
         // 2026-12-21: the axle 3 with stud missed some).
         {
             StringBuilder swBad = new StringBuilder();
+            java.util.Map<String, Integer> swByPart = new java.util.TreeMap<>();
+            java.util.Set<String> meshHoles = new java.util.TreeSet<>(), meshHoleOk = new java.util.HashSet<>();
             int swTried = 0, swFails = 0, swAt = 0;
             for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
                 dev.studworks.brick.Mould tm = Moulds.get(ti);
@@ -1092,7 +1094,11 @@ public final class Lab {
                     swFails++;
                     continue;
                 }
+                boolean meshTarget = dev.studworks.brick.Meshes.of(tm.key()) != null;
                 for (dev.studworks.brick.Mould.Joint hj : tm.pinHoles()) {
+                    if (meshTarget) {
+                        meshHoles.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()));
+                    }
                     for (int sg : new int[] {1, -1}) {
                         Direction fc = Direction.getApproximateNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
                         double reach = hj.len() / 2 + 1;
@@ -1127,6 +1133,11 @@ public final class Lab {
                                 swTried++;
                                 List<Connect.Spot> sps = Connect.onto(level, tgt, fc, sm, 0, am, an);
                                 String w2 = sps.isEmpty() ? "no place" : BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned());
+                                // a part drawn from its file (a panel's tab, a wing, a blind hole): each hole must take a pin or an
+                                // axle some way, from some side; some ways meet its own curved shape, as on the real part
+                                if (meshTarget && w2 == null && (sm.part().equals("2780") || sm.part().equals("3705"))) {
+                                    meshHoleOk.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()));
+                                }
                                 if (w2 != null && tm.part().equals("59443") && (sm.part().equals("43093") || sm.part().equals("6587"))) {
                                     w2 = null;                  // (through an axle joiner: a pin half or a stud's flange can't go into its far half, as real)
                                 }
@@ -1135,7 +1146,11 @@ public final class Lab {
                                     blindFits += w2 == null ? 1 : 0;
                                     continue;
                                 }
+                                if (meshTarget) {
+                                    continue;                   // (counted above)
+                                }
                                 if (w2 != null) {
+                                    swByPart.merge(tm.part() + " (" + w2 + ")", 1, Integer::sum);
                                     swFails++;
                                     if (swBad.length() < 2500) {
                                         swBad.append(" [").append(tm.part()).append(" hole ").append(String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()))
@@ -1153,6 +1168,17 @@ public final class Lab {
                     }
                 }
             }
+            meshHoles.removeAll(meshHoleOk);
+            for (String h : meshHoles) {
+                swFails++;
+                swByPart.merge(h + " (nothing goes in)", 1, Integer::sum);
+                if (swBad.length() < 2500) {
+                    swBad.append(" [").append(h).append(": nothing goes in]");
+                }
+            }
+            StringBuilder byPart = new StringBuilder();
+            swByPart.entrySet().stream().sorted((x1, x2) -> x2.getValue() - x1.getValue()).forEach(e -> byPart.append(" {").append(e.getKey()).append(" x").append(e.getValue()).append('}'));
+            Studworks.LOGGER.info("Lab: Technic misses by piece:{}", byPart);
             check(swFails == 0, "every pin and axle goes into every Technic hole every way, from either side (" + swFails + " of " + swTried + " fail)" + swBad);
         }
         // Every bar piece (bars, pegs), every way, into every bar hole of every piece, from its open side; and every
@@ -1168,7 +1194,7 @@ public final class Lab {
                 if (holes.isEmpty()) {
                     continue;
                 }
-                double px = (90 + 8 * (bAt % 6)) * L, pz = (-70 - 8 * (bAt / 6)) * L, py = gy + 14 * L;
+                double px = (270 + 8 * (bAt % 6)) * L, pz = (-11 - 8 * (bAt / 6)) * L, py = gy + 14 * L;   // (its own ground: the Technic rows grow)
                 bAt++;
                 put(level, tm.part(), 0, px, py, pz, 0);
                 BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
@@ -1211,6 +1237,10 @@ public final class Lab {
                             if (w2 != null && !clip && tm.part().equals("30360") && (sm.part().equals("24855") || sm.part().equals("37695"))) {
                                 w2 = null;                      // (a stem's leaves meet the horizontal cylinder's curve, as real)
                             }
+                            if (w2 != null && !clip && java.util.Set.of("18976", "66727", "30294", "4598", "6064").contains(tm.part())
+                                    && java.util.Set.of("24855", "30153", "33085", "33183", "37695", "6126b", "87747").contains(sm.part())) {
+                                w2 = null;                      // (wave three: a stem's leaves, a banana's curve, a claw, a gem or a flame
+                            }                                   // meets a wheel's tyre, a boulder, a seat's back or a bush's leaves, as real)
                             if (w2 != null && !clip && tm.part().equals("15395")) {
                                 w2 = null;                      // (its open stud sits in a bowl: a stem's or a claw's body meets the bowl, as real)
                             }
@@ -1237,7 +1267,12 @@ public final class Lab {
             Studworks.LOGGER.info("Lab: pieces that fit a clip no way at all:{}", noWay);
             // The known ones are as real: a gem's facets or a stem's leaves against the side clip's plate, a round tile or
             // a claw's blade against the top clip's tile or plate (no turn clears them).
-            check(noWay.toString().equals(" [11476 clip 30153] [11476 clip 37695] [15712 clip 20482] [15712 clip 87747] [44861 clip 87747]"),
+            // Wave three: 12825's top clip as 15712's; a road sign's plate lies 5 behind its clip's bar, so a round tile's disc,
+            // a gem, a stem's leaves or a claw at the bar's end meets it however turned.
+            check(noWay.toString().equals(" [11476 clip 30153] [11476 clip 37695] [12825 clip 20482] [12825 clip 87747] [15210 clip 37695]"
+                    + " [15712 clip 20482] [15712 clip 87747] [30259 clip 20482] [30259 clip 30153] [30259 clip 37695] [30259 clip 87747]"
+                    + " [30261 clip 20482] [30261 clip 24855] [30261 clip 30153] [30261 clip 37695] [30261 clip 87747] [44861 clip 87747]"
+                    + " [65676 clip 37695]"),
                     "every bar, handle and peg fits a clip some way, but for the known real misses:" + noWay);
             check(bFails == 0, "every bar and peg goes into every bar hole every way (" + bFails + " fail)" + bBad);
         }
@@ -1252,7 +1287,7 @@ public final class Lab {
                 if (tops.isEmpty() || !tm.shafts().isEmpty()) {
                     continue;
                 }
-                double px = (140 + 5 * (sAt % 12)) * L, pz = (-11 - 5 * (sAt / 12)) * L, py = gy + 10 * L;
+                double px = (140 + 7 * (sAt % 16)) * L, pz = (-11 - 7 * (sAt / 16)) * L, py = gy + 10 * L;   // (7 apart: a 22-long zipline)
                 sAt++;
                 put(level, tm.part(), 0, px, py, pz, 0);
                 BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
@@ -1312,7 +1347,13 @@ public final class Lab {
             sBad.keySet().removeIf(k -> k.startsWith("15395 stud"));
             // More of them: inverted dishes (rims below their fixing), brackets with a flap below, curved slopes held up at
             // their back, a slope with a fin below, a roof whose studs stand on its slope.
-            java.util.Set<String> real = java.util.Set.of("44375b", "4595", "3961", "4285b", "44375a", "50990b", "6970", "69906", "77180", "77182", "79897");
+            java.util.Set<String> real = java.util.Set.of("44375b", "4595", "3961", "4285b", "44375a", "50990b", "6970", "69906", "77180", "77182", "79897",
+                    "15469", "30293");
+            // Wave three (each measured against the part's solid): petals round a flower's stud (5904, 6901), a stem or leaf
+            // beside it (3741, 6255), a bush's stud deep in its leaves (6064), a recess wall a square plate's corner meets
+            // (73111), an angled plate's bend (79846); a petal base hanging below its holes (15469), a boulder top's sides
+            // reaching down over the bottom (30293).
+            sBad.keySet().removeIf(k -> java.util.Set.of("3741", "5904", "6064", "6255", "6901", "73111", "79846").contains(k.split(" ")[0]) && k.contains(" stud "));
             sBad.keySet().removeIf(k -> real.contains(k.split(" ")[0]) && k.contains(" onto ") || k.startsWith("33215 stud"));
             StringBuilder sb = new StringBuilder();
             sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
@@ -1806,6 +1847,46 @@ public final class Lab {
                 new View("waveb40", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("7527", "47757", "99301", "3755a", "5924", "7825", "6942"))),
                 new View("waveb41", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("27928", "83496", "30208", "30144", "3026", "66787", "2937"))),
                 new View("waveb42", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32084", "69906"))),
+                new View("wavec1", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("60596", "60483", "32039", "92947", "10247", "32526", "60592"))),
+                new View("wavec2", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("30367c", "60594", "73230", "32449", "4085c", "32001", "6019"))),
+                new View("wavec3", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3738", "32124", "60601", "3960", "4345b", "43857", "60484"))),
+                new View("wavec4", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3633", "32009", "32018", "78256", "92410", "4185", "73109"))),
+                new View("wavec5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("12825", "30150", "32348", "2444", "61780", "60593", "32056"))),
+                new View("wavec6", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32271", "43888", "17485", "40379", "60476", "85943", "6629"))),
+                new View("wavec7", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("41669", "2723", "42195", "4175", "57895", "71752", "45590"))),
+                new View("wavec8", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("30044", "11478", "42135", "30350b", "50943", "11609", "60219"))),
+                new View("wavec9", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("90258", "32531", "3823", "76766", "2825", "18575", "35459"))),
+                new View("wavec10", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32072", "60602", "32324", "72454", "32532", "6222", "55982"))),
+                new View("wavec11", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3262", "15332", "32063", "85543", "26599", "32017", "11947"))),
+                new View("wavec12", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("65886", "30046", "15210", "6126a", "11946", "4176", "3741"))),
+                new View("wavec13", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("13564", "60603", "47847", "5264", "2437", "4536"))),
+                new View("wavec14", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32250", "4727", "60583b", "2819", "90195", "6239", "39789"))),
+                new View("wavec15", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("44661", "13971", "30134", "64179", "3172", "3943b", "60208"))),
+                new View("wavec16", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4716", "4738b", "2682", "4151b", "6575", "14720", "32198"))),
+                new View("wavec17", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("15469", "99773", "30093", "38320", "6583", "61903", "3742"))),
+                new View("wavec18", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("74698", "16770", "57783", "60032", "33121", "92926", "29111"))),
+                new View("wavec19", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32065", "64951", "64683", "5904", "61408", "87080", "95347"))),
+                new View("wavec20", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("89523", "64391", "64782", "11127", "87086", "51270", "48267"))),
+                new View("wavec21", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("50949", "2905", "60608", "42205", "33303", "30238"))),
+                new View("wavec22", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("2821", "71708", "79846", "30055", "2397", "32249", "24116"))),
+                new View("wavec23", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("2854", "3649", "30103", "60607", "15458", "30115", "3185"))),
+                new View("wavec24", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32555", "15745", "39793", "65092", "60599", "92583", "2852"))),
+                new View("wavec25", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3857", "64681", "19121", "3811", "64393", "30029", "61345"))),
+                new View("wavec26", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("64448", "56904", "89679", "4868b", "6064", "64847", "64178"))),
+                new View("wavec27", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4728", "23444", "73111", "30248", "64453", "30294", "6070"))),
+                new View("wavec28", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("52036", "60808", "2435", "71682", "80835", "11062", "32498"))),
+                new View("wavec29", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("24119", "43892", "62531", "6585", "30293", "73507", "90981"))),
+                new View("wavec30", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("30285", "44224", "30261", "6901", "40234", "2389"))),
+                new View("wavec31", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("11089", "2387", "21229", "3668", "20309", "35299", "35700"))),
+                new View("wavec32", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4598", "40527", "66727", "2391", "6255", "71709", "62360"))),
+                new View("wavec33", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("18976", "3940b", "30259", "92691", "80286", "87407", "11399"))),
+                new View("wavec34", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32012", "28327", "39794", "6148", "41751", "51239", "65676"))),
+                new View("wavec35", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("42409", "30169", "3565", "4532", "18975", "2744", "80674"))),
+                new View("wavec36", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5565", "3963", "56908", "64450", "67446", "71710", "18970"))),
+                new View("wavec37", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("57520", "2376", "49577", "2850b", "6087", "58846", "60598"))),
+                new View("wavec38", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("11272", "3865", "43121", "3650c", "47406", "64451", "32527"))),
+                new View("wavec39", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6641", "32905", "4862", "45705", "64392", "64682", "32528"))),
+                new View("wavec40", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("14518", "64680", "87611", "6082"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -1893,10 +1974,22 @@ public final class Lab {
             long t0 = System.nanoTime();
             int cellsN = 0, boxesN = 0, worst = 0;
             BlockPos worstAt = null;
-            for (BlockPos cp : BlockPos.betweenClosed(new BlockPos(138, ground + 8, -140), new BlockPos(200, ground + 12, -8))) {
+            java.util.Map<String, Integer> heavy = new java.util.TreeMap<>();
+            java.util.Map<String, Long> slow = new java.util.HashMap<>();
+            for (BlockPos cp : BlockPos.betweenClosed(new BlockPos(138, ground + 8, -440), new BlockPos(250, ground + 12, -8))) {
                 if (level.getBlockEntity(cp) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
                     cell.invalidateShape();
+                    long c0 = System.nanoTime();
                     int n = cell.shape(level).toAabbs().size();
+                    long cus = (System.nanoTime() - c0) / 1000;
+                    for (Piece hp : cell.pieces()) {
+                        slow.merge(Moulds.get(hp.mould()).part(), cus, Long::sum);
+                    }
+                    if (n > 60) {
+                        for (Piece hp : cell.pieces()) {
+                            heavy.merge(Moulds.get(hp.mould()).part(), n, Math::max);
+                        }
+                    }
                     cellsN++;
                     boxesN += n;
                     if (n > worst) {
@@ -1906,6 +1999,8 @@ public final class Lab {
                 }
             }
             Studworks.LOGGER.info("Lab timing: {} cells' shapes built in {} ms, {} boxes, the most {} at {}", cellsN, (System.nanoTime() - t0) / 1_000_000, boxesN, worst, worstAt);
+            Studworks.LOGGER.info("Lab timing: cells over 60 boxes, by piece: {}", heavy);
+            Studworks.LOGGER.info("Lab timing: slowest pieces' cells (us): {}", slow.entrySet().stream().sorted((x1, x2) -> Long.compare(x2.getValue(), x1.getValue())).limit(12).toList());
         }
     }
 
