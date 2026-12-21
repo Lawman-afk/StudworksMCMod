@@ -741,6 +741,8 @@ by the port tools. Every feature goes to every version.
 - Clips: the bar's centre and axis per clip primitive (clip2/clip9 10 out along their -z; clip8/clip11 6 down their
   y, axis their z; clip3/clip6 2 up their y, axis their x; the rest at their origin, axis their y).
 - Cell shapes: a cell of LDraw-drawn pieces over 64 boxes is rebuilt on a coarser grid (1/8 block across, 4 LDU up).
+- Coverage of real sets since 2000: 89.2 % of pieces (from 84.9 %); 18.4 % of sets wholly buildable (from 15.5 %),
+  33.0 % at 95 %+ (from 24.9 %), 77.1 % at 75 %+ (from 69.5 %), median set 90.0 % (from 85.5 %).
 
 ## Decision log
 
