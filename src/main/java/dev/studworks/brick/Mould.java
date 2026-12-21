@@ -88,6 +88,20 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
         return Points.of(this).hollow;
     }
 
+    /**
+     * A pivot (hinges, turntables): where two parts of a pair turn about one another, in the piece's own frame (LDU):
+     * the point on the axis, the axis, the arm (from the point toward the piece's body, square to the axis), its
+     * {@code kind} and the kind it pairs with ({@code mate}), and the room the pair shares round it ({@code reach}
+     * from the axis, {@code half} along it: the two bodies may overlap there).
+     */
+    public record Pivot(float x, float y, float z, float ax, float ay, float az, float rx, float ry, float rz, String kind, String mate,
+                        float reach, float half) {}
+
+    /** The piece's pivots (cached). */
+    public List<Pivot> pivots() {
+        return Points.of(this).pivots;
+    }
+
     /** The piece's bar joints (cached). */
     public List<Grip> grips() {
         return Points.of(this).grips;
@@ -310,7 +324,8 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
 
     /** The connector points of each mould, worked out once. */
     private record Points(List<float[]> studs, List<float[]> holes, List<Stud> all, List<Solid> solids, List<float[]> boxes, float[] bounds,
-                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips, List<Boolean> hollow, List<float[]> studHoles) {
+                          List<Joint> pinHoles, List<Joint> shafts, List<Grip> grips, List<Boolean> hollow, List<float[]> studHoles,
+                          List<Pivot> pivots) {
         private static final java.util.Map<String, Points> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
         static Points of(Mould m) {
@@ -469,7 +484,8 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                 studHoles.add(new float[] {st.x(), st.y(), st.z(), st.nx(), st.ny(), st.nz(), Math.max(0, len - STUD_HEIGHT), depth < 0 ? 1 : 0});
             }
             return new Points(List.copyOf(studs), List.copyOf(holes), List.copyOf(all), List.copyOf(solids), List.copyOf(boxes), b,
-                    List.copyOf(pinHoles), List.copyOf(shafts), List.copyOf(grips), List.copyOf(hollow), List.copyOf(studHoles));
+                    List.copyOf(pinHoles), List.copyOf(shafts), List.copyOf(grips), List.copyOf(hollow), List.copyOf(studHoles),
+                    sh != null && sh.pivots() != null ? List.copyOf(sh.pivots()) : List.of());
         }
     }
 }

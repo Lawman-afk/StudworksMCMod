@@ -493,7 +493,8 @@ public final class Lab {
         for (String part : List.of("6541", "3700", "32000", "3701", "3894", "3702", "2730", "3895", "3703", "18654", "32523", "32316", "32524",
                 "40490", "32525", "41239", "32278", "2780", "6558", "43093", "3704", "4519", "3705", "32073", "3706", "44294", "3707", "3737",
                 "3708", "3713", "59443", "62462", "87994", "30374", "63965", "61252", "60470b", "11476", "60897", "63868", "44861", "15712",
-                "4081b", "48336", "2540", "26047", "60478", "32828", "88072", "35480", "86996", "60475b", "20482")) {
+                "4081b", "48336", "2540", "26047", "60478", "32828", "88072", "35480", "86996", "60475b", "20482", "44301b", "44302a", "44567a",
+                "60471", "30383", "3937", "3938", "6134", "3680", "3679")) {
             int mi = Moulds.byPart(part);
             if (mi < 0) {
                 check(false, "a Technic part is in the catalogue: " + part);
@@ -766,6 +767,46 @@ public final class Lab {
             check(BrickWorld.place(level, new BrickWorld.Placed(c, bar)), "the user's bar goes down as their save had it");
             String clipWhy = BrickWorld.blocked(level, new BrickWorld.Placed(c, clip).owned());
             check(clipWhy == null && BrickWorld.place(level, new BrickWorld.Placed(c, clip)), "the user's clip goes on it as their save had it (" + clipWhy + ")");
+        }
+        // Hinges and turntables (x about 56 to 60): a click hinge pair straight and upright, a hinge brick top on its base, a
+        // turntable top on its base turned 30 degrees; two single fingers don't pair.
+        {
+            double hx = 56 * L, hz = cz + 75, hy = gy + 3 * L;     // (the click hinges in the air, clear of the showcase rows)
+            put(level, "44302a", 4, hx, hy, hz, 0);
+            BrickWorld.Placed two = placedAt(level, hx, hy, hz, "44302a");
+            Connect.Spot one = two == null ? null : fit(level, two, Direction.NORTH, "44301b", 1, 0, new Vector3d(hx, hy + 6, hz - 28.5));
+            BrickWorld.Placed oneP = one == null ? null : placedAt(level, one.x(), one.y(), one.z(), "44301b");
+            boolean straight = oneP != null && oneP.piece().upright() && Math.abs(one.y() - hy) < 0.01 && Math.abs(one.z() - (hz - 57)) < 0.01;
+            check(straight, "a 1-finger hinge plate goes on a 2-finger one end to end, straight and upright"
+                    + (one == null ? why(level, two, Direction.NORTH, "44301b", 0, new Vector3d(hx, hy + 6, hz - 28.5)) : " " + one));
+            boolean singles = false;
+            BrickWorld.Placed oneFinger = oneP;
+            if (oneFinger != null) {
+                for (Connect.Spot sp : Connect.onto(level, oneFinger, Direction.NORTH, Moulds.get(Moulds.byPart("44301b")), 0, new Vector3d(hx, hy + 6, hz - 85.5))) {
+                    singles |= BrickWorld.blocked(level, spotPlaced("44301b", 2, sp).owned()) == null;
+                }
+            }
+            check(!singles, "two single-finger hinge plates don't pair");
+            put(level, "3937", 15, hx + 80, gy, hz, 0);
+            BrickWorld.Placed hBase = placedAt(level, hx + 80, gy, hz, "3937");
+            Connect.Spot hTop = hBase == null ? null : fit(level, hBase, Direction.UP, "3938", 14, 0, new Vector3d(hx + 80, gy + 22, hz));
+            check(hTop != null && Math.abs(hTop.y() - (gy + 16)) < 0.01, "a hinge brick top goes on its base, over the pin" + (hTop == null
+                    ? why(level, hBase, Direction.UP, "3938", 0, new Vector3d(hx + 80, gy + 22, hz)) : " " + hTop));
+            Connect.Spot tilted = null;
+            if (hTop != null) {
+                BrickWorld.Placed topP = placedAt(level, hTop.x(), hTop.y(), hTop.z(), "3938");
+                if (topP != null && level.getBlockEntity(topP.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+                    BrickWorld.remove(level, topP.cell(), owner.pieces().indexOf(topP.piece()));
+                }
+                tilted = fit(level, hBase, Direction.UP, "3938", 14, Math.toRadians(-45), new Vector3d(hx + 80, gy + 22, hz));
+            }
+            check(tilted != null, "the hinge brick top swings 45 degrees on its pin"
+                    + (tilted == null ? why(level, hBase, Direction.UP, "3938", Math.toRadians(-45), new Vector3d(hx + 80, gy + 22, hz)) : ""));
+            put(level, "3680", 1, hx + 160, gy, hz, 0);
+            BrickWorld.Placed turnBase = placedAt(level, hx + 160, gy, hz, "3680");
+            Connect.Spot turnTop = turnBase == null ? null : fit(level, turnBase, Direction.UP, "3679", 4, Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz));
+            check(turnTop != null && Math.abs(turnTop.y() - (gy + 4)) < 0.01, "a turntable top goes on its base, turned 30 degrees" + (turnTop == null
+                    ? why(level, turnBase, Direction.UP, "3679", Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz)) : " " + turnTop));
         }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
@@ -1087,6 +1128,7 @@ public final class Lab {
                 new View("bars", new Vec3(38.6, ground + 1.7, -9.8), 150f, 30f, mc -> hotbar(mc, List.of("61252", "60470b", "60897", "44861", "15712", "4081b", "48336"))),
                 new View("bars_close", new Vec3(37.4, ground + 1.62, -10.4), 170f, 35f, mc -> hotbar(mc, List.of("2540", "26047", "60478", "32828", "88072", "30374", "63965"))),
                 new View("hollow", new Vec3(40.4, ground + 1.62, -10.3), 160f, 30f, mc -> hotbar(mc, List.of("87087", "4733", "3700", "3794b", "35480", "86996", "60475b"))),
+                new View("hinges", new Vec3(57.6, ground + 1.62, -10.1), 150f, 40f, mc -> hotbar(mc, List.of("44301b", "44302a", "44567a", "60471", "30383", "3937", "3679"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

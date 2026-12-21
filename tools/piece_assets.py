@@ -686,7 +686,24 @@ SHAPE_OUTLINES = {
 }
 
 
+# Names for moulds whose item is drawn from their mesh and need no hand-built model (their base model is a plain box).
+NAMES = {
+    "hinge_plate_finger_end": "1x2 Hinge Plate, 1 Finger on End",
+    "hinge_plate_fingers_end": "1x2 Hinge Plate, 2 Fingers on End",
+    "hinge_plate_finger_side": "1x2 Hinge Plate, 1 Finger on Side",
+    "hinge_plate_fingers_side": "1x2 Hinge Plate, 2 Fingers on Side",
+    "hinge_plate_finger_top": "1x2 Hinge Plate, 1 Finger on Top",
+    "hinge_brick_base": "1x2 Hinge Brick Base",
+    "hinge_brick_top": "1x2 Hinge Brick Top",
+    "hinge_brick_top_2x2": "2x2 Hinge Brick Top",
+    "turntable_base": "2x2 Turntable Base",
+    "turntable_top": "2x2 Turntable Top",
+}
+
+
 def mould_name(m):
+    if m["key"] in NAMES:
+        return NAMES[m["key"]]
     if m["key"] in SPECIAL:
         return SPECIAL[m["key"]][0]
     """The mould's English name: "2x4 Plate", "1x2 Jumper Plate", "1x1 Round Brick"."""

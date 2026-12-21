@@ -566,6 +566,17 @@ by the port tools. Every feature goes to every version.
   works only for players in creative): right-click a piece to copy it and all joined to it (the build stays where it
   is); every right-click sets down another copy (R, V as the Lifter); Shift+right-click anywhere clears it.
 
+## As built: hinges and turntables (2026-12-21, 26.3)
+- 10 moulds (211 in all): click hinge plates 1x2 with one or two fingers on the end, the side or the top (7- and
+  9-tooth versions as one), the hinge brick base with its 1x2 and 2x2 tops, the 2x2 turntable base and top.
+- Pivots (Mould.Pivot): a point, an axis, an arm, a kind and its mate (one finger and two, base and top). A held half
+  goes onto the target's mating pivot, straight out by default and upright first; R and Shift+R swing it about the
+  axis (any of 15 degree steps; the real click hinges' teeth not yet), V picks which pivot and which way. The two
+  halves may share the room round the axis; the stud tests don't apply between them.
+- Coverage of real sets since 2000: 68.7 % of pieces; 5.6 % of sets wholly buildable, 8.0 % at 95 %+, 27.7 % at
+  75 %+, 72.5 % at half or more; a typical set 63.9 %. (Sets lacking a few parts can still be built: the book puts a
+  grey stand-in where a missing part goes.)
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -614,3 +625,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | The Build Lifter takes whole models (100,000 pieces, kept with the world); the lowest piece joins first | "The limit should not be that small. I want entire builds to be picked up with it. Also it should default to having the lowest piece be the first" |
 | 2026-12-21 | A creative Build Copier: copies a build, sets down as many copies as wanted, Shift clears | "Can you add a creative version that holds a purple brick in the texture ... place as many copies as it wants? Only being cleared on shift right click" |
 | 2026-12-21 | Pieces drawn in neighbour cells refresh with their owner; a take finds the meant piece or resyncs the client | "some placed bricks are becoming completely unbreakable" |
+| 2026-12-21 | Hinges and turntables as pivots (pairs swing about a shared axis) | "Alright continue please, then give me another percentage of lego sets completable again" |

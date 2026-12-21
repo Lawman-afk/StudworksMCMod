@@ -422,8 +422,70 @@ public final class Connect {
         int clips = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.CLIP).count() * 2;
         int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE || g.kind() == Mould.GripKind.THROUGH).count() * 4;
         int ends = barPiece(m) ? m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2 : 0;
-        return Math.max(Math.max(m.holePoints().size(), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
+        return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
                 Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
+    }
+
+    /** A pivot in the world: its point, axis, arm, kind and mate, and its shared room. */
+    record PivotAt(Vector3d at, Vector3d axis, Vector3d arm, String kind, String mate, double reach, double half) {}
+
+    static List<PivotAt> pivots(BrickWorld.Placed p) {
+        Vector3d o = origin(p);
+        Quaterniond q = turn(p.piece());
+        List<PivotAt> out = new ArrayList<>();
+        for (Mould.Pivot v : p.piece().shape().pivots()) {
+            out.add(new PivotAt(q.transform(new Vector3d(v.x(), v.y(), v.z())).add(o), q.transform(new Vector3d(v.ax(), v.ay(), v.az())),
+                    q.transform(new Vector3d(v.rx(), v.ry(), v.rz())), v.kind(), v.mate(), v.reach(), v.half()));
+        }
+        return out;
+    }
+
+    /**
+     * Hinge and turntable places (DESIGN §7): a held piece's pivot onto a target's pivot it pairs with (one finger into
+     * two, a hinge top onto its base, a turntable top onto its base): on the same axis, at the same point, the held
+     * piece straight out from the target (arms opposite), turned about the axis by the angle keys (R, Shift+R); the
+     * anchor key (V) picks the held pivot and which way along the axis it faces.
+     */
+    private static void hinges(BrickWorld.Placed target, Mould held, double rel, Vector3d aim, int anchor, List<Spot> out) {
+        List<Mould.Pivot> hp = held.pivots();
+        if (hp.isEmpty()) {
+            return;
+        }
+        List<PivotAt> tp = pivots(target);
+        if (tp.isEmpty()) {
+            return;
+        }
+        List<Vector3d> seen = new ArrayList<>();
+        Vector3d up = turn(target.piece()).transform(new Vector3d(0, 1, 0));
+        for (PivotAt t : tp) {
+            // Every held pivot that pairs with this one, each way along the axis: the held piece's axis on the target's,
+            // its arm opposite the target's (straight out); the ways that keep it upright first.
+            List<Object[]> ways = new ArrayList<>();
+            for (Mould.Pivot h : hp) {
+                if (!h.kind().equals(t.mate) || !h.mate().equals(t.kind)) {
+                    continue;
+                }
+                for (int sign : new int[] {1, -1}) {
+                    Vector3d ah = new Vector3d(h.ax(), h.ay(), h.az()), rh = new Vector3d(h.rx(), h.ry(), h.rz());
+                    Vector3d at2 = new Vector3d(t.axis).mul(sign), rt = new Vector3d(t.arm).negate();
+                    org.joml.Matrix3d mh = new org.joml.Matrix3d(ah, rh, new Vector3d(ah).cross(rh));
+                    org.joml.Matrix3d mt = new org.joml.Matrix3d(at2, rt, new Vector3d(at2).cross(rt));
+                    Quaterniond q0 = new Quaterniond().setFromNormalized(new org.joml.Matrix3d(mt).mul(mh.transpose()));
+                    double upright = q0.transform(new Vector3d(0, 1, 0)).dot(up);
+                    ways.add(new Object[] {h, q0, upright});
+                }
+            }
+            ways.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
+            for (int w = 0; w < ways.size(); w++) {
+                if (anchor >= 0 && w != Math.floorMod(anchor, ways.size())) {
+                    continue;
+                }
+                Mould.Pivot h = (Mould.Pivot) ways.get(w)[0];
+                Quaterniond q = new Quaterniond().rotateAxis(rel, t.axis.x, t.axis.y, t.axis.z).mul((Quaterniond) ways.get(w)[1]);
+                Vector3d at = new Vector3d(t.at).sub(q.transform(new Vector3d(h.x(), h.y(), h.z())));
+                put(out, seen, at, q, t.at.distance(aim) + w * 0.01, t.at);
+            }
+        }
     }
 
     /**
@@ -432,6 +494,17 @@ public final class Connect {
      */
     public static List<Vector3d[]> barJoins(BrickWorld.Placed a, BrickWorld.Placed b) {
         List<Vector3d[]> out = new ArrayList<>();
+        // Pivots that pair, on one axis at one point: the room round them is shared.
+        if (!a.piece().shape().pivots().isEmpty() && !b.piece().shape().pivots().isEmpty()) {
+            for (PivotAt pa : pivots(a)) {
+                for (PivotAt pb : pivots(b)) {
+                    if (pa.kind.equals(pb.mate) && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
+                        double half = Math.max(pa.half, pb.half), reach = Math.max(pa.reach, pb.reach);
+                        out.add(new Vector3d[] {new Vector3d(pa.at), new Vector3d(pa.axis), new Vector3d(-half, half, reach)});
+                    }
+                }
+            }
+        }
         if (a.piece().shape().grips().isEmpty() || b.piece().shape().grips().isEmpty()) {
             return out;
         }
@@ -543,6 +616,7 @@ public final class Connect {
         List<Spot> out = new ArrayList<>();
         technic(level, target, face, held, rel, aim, anchor, out);
         bars(target, face, held, rel, aim, anchor, out);
+        hinges(target, held, rel, aim, anchor, out);
         Piece t = target.piece();
         Quaterniond qt = turn(t);
         Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
@@ -741,6 +815,9 @@ public final class Connect {
                 if (!pBox.intersects(around)) {
                     continue;
                 }
+                if (!pp.shape().pivots().isEmpty() && !hp.shape().pivots().isEmpty() && barJoins(h, p).stream().anyMatch(j -> j[2].z > 0)) {
+                    continue;                                   // (a hinge's two halves: the real parts are shaped to clear there)
+                }
                 List<Obb> pBody = Obb.of(p);
                 for (int i = 0; i < hStuds.size(); i++) {
                     if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)) {
@@ -772,7 +849,7 @@ public final class Connect {
             Vector3d rel = new Vector3d(c).sub(j[0]);
             double along = rel.dot(j[1]);
             double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
-            if (along >= j[2].x && along <= j[2].y && off < 9) {
+            if (along >= j[2].x && along <= j[2].y && off < (j[2].z > 0 ? j[2].z : 9)) {
                 return true;
             }
         }

@@ -10,7 +10,7 @@ Last updated: 2026-12-20 (step 3 first pass)
 | §13 step 1: brick cells, first moulds, snap placing, chunk-mesh drawing, collision | first pass done (2026-12-20): 33 moulds, 10 colours, placing/taking/turning by hand with a ghost, seams, walking on pieces; Lab 9/9 checks; 5,000 pieces cost no measurable frame time. Done since: no gaps (the user's look), the game's outline hidden on cells, studs under other cells' pieces hidden, a destroyed cell drops every piece in it (Lab 10/10). Still to do: click sounds |
 | §13 step 2: LDraw import, Instruction Book, steps, ghost, callout | first pass done (2026-12-20): LDraw .ldr/.mpd and Studio .io read, sub-models, the book (import, base, steps, ghosts, callout, snapping), 64 colours with transparent ones; Lab 19/19. Not yet tried: real OMR/Studio files (the user's), the Bin handing out pieces (step 3) |
 | §13 step 3: Brick Press, Plastic, palette, Brick Bin | first pass done (2026-12-20): Plastic (dried kelp, other mods' via tag), dye mixes per colour, batch costs by size, the Press (screen, x10/shift-max, hoppers), the Bin (stock by count, takes pieces/plastic/dyes, creative takes anything, gives a step's pieces making batches; G key within 16 blocks), first-pass textures; Lab 27/27. Art pass after the user's look |
-| §13 step 4: off-grid connectors | jumpers, round pieces, turning on one stud, angle and stud rules, side studs, brackets, Technic (pins, axles, beams), clips and bars done; hinges to come |
+| §13 step 4: off-grid connectors | jumpers, round pieces, turning on one stud, angle and stud rules, side studs, brackets, Technic (pins, axles, beams), clips and bars, hinges and turntables done |
 | §13 step 5: catalogue, compat checks, ports, Lab world | — |
 | Scales, miniatures, player shrinking (DESIGN §3) | — |
 | Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
@@ -39,3 +39,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: Build Lifter: whole models (kept with the world, sent in parts), lowest piece first; Lab 82 of 82.
 - 2026-12-21: creative Build Copier (copies, sets down again and again, Shift clears); Lab 83 of 83.
 - 2026-12-21: stuck pieces: neighbour cells redraw when an owner's pieces change; takes find the meant piece; out-of-step views resync; the user's Brick Lab is never replaced (fresh one beside it); Lab 87 of 87.
+- 2026-12-21: hinges and turntables (10 moulds, 211); 68.7 % of set pieces, 5.6 % of sets wholly buildable; Lab 92 of 92.

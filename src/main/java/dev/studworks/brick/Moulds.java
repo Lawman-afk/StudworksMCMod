@@ -227,7 +227,18 @@ public final class Moulds {
             new Mould("35480", "plate_1x2_rounded", Kind.PLATE, 2, 1, 1),
             new Mould("86996", "plate_1x1x2", Kind.PLATE, 1, 1, 2),
             new Mould("60475b", "brick_1x1_clip_vertical", Kind.BRICK, 1, 1, 3, "60475a", "60475"),
-            new Mould("20482", "tile_round_1x1_bar", Kind.TILE, 1, 1, 1));
+            new Mould("20482", "tile_round_1x1_bar", Kind.TILE, 1, 1, 1),
+            // Hinges and turntables (2026-12-21; shapes in MouldShapes)
+            new Mould("44301b", "hinge_plate_finger_end", Kind.PLATE, 1, 2, 1, "44301a", "44301"),
+            new Mould("44302a", "hinge_plate_fingers_end", Kind.PLATE, 1, 2, 1, "44302b", "44302", "54657"),
+            new Mould("44567a", "hinge_plate_finger_side", Kind.PLATE, 2, 1, 1, "44567b", "44567"),
+            new Mould("60471", "hinge_plate_fingers_side", Kind.PLATE, 2, 1, 1, "50340"),
+            new Mould("30383", "hinge_plate_finger_top", Kind.PLATE, 1, 2, 1),
+            new Mould("3937", "hinge_brick_base", Kind.BRICK, 2, 1, 3),
+            new Mould("3938", "hinge_brick_top", Kind.PLATE, 2, 1, 1),
+            new Mould("6134", "hinge_brick_top_2x2", Kind.PLATE, 2, 2, 1),
+            new Mould("3680", "turntable_base", Kind.PLATE, 2, 2, 1),
+            new Mould("3679", "turntable_top", Kind.PLATE, 2, 2, 1));
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 

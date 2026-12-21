@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/hinge_plate_fingers_side",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "hinge_plate_fingers_side"
+    }
+  }
+}

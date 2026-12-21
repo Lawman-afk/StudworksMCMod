@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/turntable_base",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "turntable_base"
+    }
+  }
+}

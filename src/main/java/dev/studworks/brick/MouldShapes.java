@@ -23,14 +23,20 @@ import dev.studworks.brick.Mould.Stud;
 public final class MouldShapes {
     /** A shape: solids, studs, holes ({x, z} pairs) and LDraw origin ({x, y, z}); null for the mould's usual. */
     public record Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
-                        @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ, @Nullable List<Grip> grips) {
+                        @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ, @Nullable List<Grip> grips,
+                        @Nullable List<Mould.Pivot> pivots) {
+        public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
+                     @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ, @Nullable List<Grip> grips) {
+            this(solids, studs, holes, ldrawOrigin, pinHoles, shafts, ldrawAlongZ, grips, null);
+        }
+
         public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin) {
-            this(solids, studs, holes, ldrawOrigin, null, null, false, null);
+            this(solids, studs, holes, ldrawOrigin, null, null, false, null, null);
         }
 
         public Shape(@Nullable List<Solid> solids, @Nullable List<Stud> studs, @Nullable List<float[]> holes, float @Nullable [] ldrawOrigin,
                      @Nullable List<Joint> pinHoles, @Nullable List<Joint> shafts, boolean ldrawAlongZ) {
-            this(solids, studs, holes, ldrawOrigin, pinHoles, shafts, ldrawAlongZ, null);
+            this(solids, studs, holes, ldrawOrigin, pinHoles, shafts, ldrawAlongZ, null, null);
         }
     }
 
@@ -195,9 +201,109 @@ public final class MouldShapes {
             Map.entry("plate_1x2_rounded", new Shape(List.of(Solid.upright(0, 8, stadiumX(20, 10))), null, null, null)),
             Map.entry("brick_1x1_clip_vertical", clipped(1, 1, 24, false, List.of(ringY(0, 12, 18, 7.4f)), 0)),
             Map.entry("tile_round_1x1_bar", new Shape(List.of(Solid.cone(0, 8, 10, 10), Solid.cone(8, 16, 4, 4)), List.of(), null, null, null, null, false,
-                    List.of(new Grip(0, 12, 0, 0, 1, 0, GripKind.BAR, 8, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, 8, false)))));
+                    List.of(new Grip(0, 12, 0, 0, 1, 0, GripKind.BAR, 8, false), new Grip(0, 0, 0, 0, -1, 0, GripKind.HOLE, 8, false)))),
+            // Hinges and turntables (LDraw files read 2026-12-21): a pivot each half of a pair shares. The click hinges'
+            // fingers turn about an axis across them (one finger goes between two); end and top hinges are modelled along
+            // z (LDraw has them along x: ldrawAlongZ).
+            Map.entry("hinge_plate_finger_end", fingerHinge(false, 0)),
+            Map.entry("hinge_plate_fingers_end", fingerHinge(true, 0)),
+            Map.entry("hinge_plate_finger_side", fingerHinge(false, 1)),
+            Map.entry("hinge_plate_fingers_side", fingerHinge(true, 1)),
+            Map.entry("hinge_plate_finger_top", fingerHinge(false, 2)),
+            Map.entry("hinge_brick_base", hingeBrickBase()),
+            Map.entry("hinge_brick_top", hingeBrickTop(false)),
+            Map.entry("hinge_brick_top_2x2", hingeBrickTop(true)),
+            Map.entry("turntable_base", turntableBase()),
+            Map.entry("turntable_top", turntableTop()));
 
     private MouldShapes() {}
+
+    /** A round knuckle along x from x0 to x1 about (y, z), radius r. */
+    private static Solid knuckle(float x0, float x1, float y, float z, float r) {
+        float[] c = circle(r, 16);
+        for (int i = 0; i < c.length; i += 2) {
+            c[i] += z;
+            c[i + 1] += y;
+        }
+        return new Solid(x0, x1, c);
+    }
+
+    /**
+     * A 1x2 click hinge plate: one finger (between |x| 4.4) or two ({@code two}: |x| 4.6 to 10), turning about x.
+     * {@code where} 0: on its end (plate along z, the knuckle 28.5 past its middle, 6 up); 1: on its side (the knuckle
+     * 19 out from its middle, 6 up); 2: one finger standing on top over one stud (13 up), one stud left.
+     */
+    private static Shape fingerHinge(boolean two, int where) {
+        List<Solid> solids = new java.util.ArrayList<>();
+        float py, pz, armY = 0, armZ = 0;
+        float hz = where == 1 ? 10 : 20;
+        solids.add(Solid.box(where == 1 ? -20 : -10, 0, -hz, where == 1 ? 20 : 10, 8, hz));
+        if (where == 0) {
+            py = 6;
+            pz = -28.5f;
+            armZ = 1;
+        } else if (where == 1) {
+            py = 6;
+            pz = 19;
+            armZ = -1;
+        } else {
+            py = 13;
+            pz = -10;
+            armY = -1;
+        }
+        float[][] spans = two ? new float[][] {{-10, -4.6f}, {4.6f, 10}} : new float[][] {{-4.4f, 4.4f}};
+        for (float[] sp : spans) {
+            solids.add(knuckle(sp[0], sp[1], py, pz, 6));
+            if (where == 0) {
+                solids.add(Solid.box(sp[0], 1, pz + 4, sp[1], 8, -20));
+            } else if (where == 1) {
+                solids.add(Solid.box(sp[0], 1, 10, sp[1], 8, pz - 4));
+            } else {
+                solids.add(Solid.box(sp[0], 8, pz - 4, sp[1], py, pz + 4));
+            }
+        }
+        List<Stud> studs = where == 2 ? List.of(new Stud(0, 8, 10, 0, 1, 0)) : null;
+        String kind = two ? "f2" : "f1";
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, py, pz, 1, 0, 0, 0, armY, armZ, kind, two ? "f1" : "f2", 8, 11));
+        return new Shape(solids, studs, null, null, null, null, where != 1, null, pivots);
+    }
+
+    /** The hinge brick base (3937): a low 1x2 brick, two raised ends, a pin along x between them, 14 up; no studs. */
+    private static Shape hingeBrickBase() {
+        List<Solid> solids = List.of(Solid.box(-20, 0, -10, 20, 12, 10), Solid.box(-20, 12, -10, -14, 22, 10), Solid.box(14, 12, -10, 20, 22, 10),
+                knuckle(-14, 14, 14, 0, 3));
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 14, 0, 1, 0, 0, 0, -1, 0, "brick_base", "brick_top", 11, 21));
+        return new Shape(solids, List.of(), null, null, null, null, false, null, pivots);
+    }
+
+    /** A hinge brick top (3938; 6134 the 2x2): a plate with a knuckle under it, 2 below its underside, round the base's pin. */
+    private static Shape hingeBrickTop(boolean wide) {
+        float kz = wide ? 10 : 0;
+        List<Solid> solids = List.of(Solid.box(-20, 0, wide ? -20 : -10, 20, 8, wide ? 20 : 10), knuckle(-12, 12, -2, kz, 6));
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, -2, kz, 1, 0, 0, 0, 1, 0, "brick_top", "brick_base", 11, 21));
+        return new Shape(solids, null, List.of(), wide ? new float[] {0, 8, 10} : null, null, null, false, null, pivots);
+    }
+
+    /** The 2x2 turntable base (3680): a plate 4 thick with a rim round the top's recess; the top turns on it, 4 up. */
+    private static Shape turntableBase() {
+        List<Solid> solids = List.of(Solid.box(-20, 0, -20, 20, 4, 20), Solid.box(-20, 4, -20, 20, 8, -17.5f), Solid.box(-20, 4, 17.5f, 20, 8, 20),
+                Solid.box(-20, 4, -17.5f, -17.5f, 8, 17.5f), Solid.box(17.5f, 4, -17.5f, 20, 8, 17.5f));
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 4, 0, 0, 1, 0, 1, 0, 0, "table_base", "table_top", 21, 5));
+        return new Shape(solids, List.of(), null, null, null, null, false, null, pivots);
+    }
+
+    /** The 2x2 turntable top (3679): a plate 35 across and 4 thick, four studs, a pin under it into the base. */
+    private static Shape turntableTop() {
+        List<Solid> solids = List.of(Solid.box(-17.5f, 0, -17.5f, 17.5f, 4, 17.5f), Solid.cone(-4, 0, 3.5f, 3.5f));
+        List<Stud> studs = new java.util.ArrayList<>();
+        for (float x : new float[] {-10, 10}) {
+            for (float z : new float[] {-10, 10}) {
+                studs.add(new Stud(x, 4, z, 0, 1, 0));
+            }
+        }
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 0, 0, 0, 1, 0, -1, 0, 0, "table_top", "table_base", 21, 5));
+        return new Shape(solids, studs, List.of(), new float[] {0, 4, 0}, null, null, false, null, pivots);
+    }
 
     /** An outline seen from above ((x, z) pairs) {@code hw} half long along x with round ends of radius {@code r}. */
     private static float[] stadiumX(float hw, float r) {

@@ -145,7 +145,7 @@ public final class BrickWorld {
             org.joml.Vector3d rel = new org.joml.Vector3d(c).sub(j[0]);
             double along = rel.dot(j[1]);
             double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
-            if (along >= j[2].x && along <= j[2].y && off < 9) {
+            if (along >= j[2].x && along <= j[2].y && off < (j[2].z > 0 ? j[2].z : 9)) {
                 return true;
             }
         }

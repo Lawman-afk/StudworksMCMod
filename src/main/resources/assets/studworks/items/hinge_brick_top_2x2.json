@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/hinge_brick_top_2x2",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "hinge_brick_top_2x2"
+    }
+  }
+}
