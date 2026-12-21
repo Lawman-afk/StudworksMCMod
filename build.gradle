@@ -73,6 +73,8 @@ neoForge {
             client()
             programArguments.addAll '--width', shotSize[0], '--height', shotSize[1]
             systemProperty 'studworks.lab', 'true'
+            // -PlabViews=checks (no picture-only views: about a minute), or names (those pictures too); default all
+            systemProperty 'studworks.labViews', (project.findProperty('labViews') ?: 'all').toString()
         }
 
         // The mod page's pictures (devworld/Showcase, main only, left out of the jar): a normally generated world.

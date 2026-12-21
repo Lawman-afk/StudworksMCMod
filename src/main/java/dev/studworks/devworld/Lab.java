@@ -69,7 +69,14 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(value = Dist.CLIENT, modid = Studworks.MODID)
 public final class Lab {
     private static final boolean ENABLED = Boolean.getBoolean("studworks.lab");
-    private static final int SETTLE = 200, EACH = 60;
+    private static final int SETTLE = 200, EACH = 60, QUICK = 16;
+    private static int viewIndex = -1, viewLeft;
+
+    /** Whether a view is photographed this run (-PlabViews: all of them, or those named). */
+    private static boolean photo(View v) {
+        String want = System.getProperty("studworks.labViews", "all");
+        return want.equals("all") || Set.of(want.split(",")).contains(v.name());
+    }
     private static final int L = 80;                            // LDU in a block at the default scale
 
     private record View(String name, Vec3 eye, float yaw, float pitch, Consumer<Minecraft> setup) {}
@@ -77,6 +84,8 @@ public final class Lab {
     private static boolean worldMade, built;
     private static int waited, shot, ground;
     private static List<View> views = List.of();
+    /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
+    private static final Set<String> PICTURES = Set.of("wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -146,33 +155,36 @@ public final class Lab {
         if (++waited < SETTLE) {
             return;
         }
-        int t = ++shot;
-        if (t % EACH == EACH - 5 && t / EACH >= 1 && t / EACH - 1 < views.size()) {
-            fps.add(views.get(t / EACH - 1).name() + " " + mc.getFps() + " fps");
-        }
-        if (t % EACH != 0) {
+        // One view at a time: a picture's view waits for the world to draw (3 s); a view only a check needs, a moment.
+        if (viewLeft > 0) {
+            viewLeft--;
+            if (viewLeft == 5 && viewIndex < views.size() && photo(views.get(viewIndex))) {
+                fps.add(views.get(viewIndex).name() + " " + mc.getFps() + " fps");
+            }
             return;
         }
-        int step = t / EACH;
-        if (step > 1 && step - 2 < views.size()) {
-            View v = views.get(step - 2);
+        if (viewIndex >= 0 && viewIndex < views.size() && photo(views.get(viewIndex))) {
+            View v = views.get(viewIndex);
             Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.gameRenderer.mainRenderTarget(), 1,
                     msg -> Studworks.LOGGER.info("Lab: {}", msg.getString()));
         }
-        if (step - 1 < views.size()) {
-            View v = views.get(step - 1);
+        viewIndex++;
+        if (viewIndex < views.size()) {
+            View v = views.get(viewIndex);
             server.execute(() -> {
                 ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
                 p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
             });
             v.setup().accept(mc);
+            viewLeft = photo(v) ? EACH : QUICK;
             return;
         }
-        if (step - 1 == views.size()) {
+        if (viewIndex == views.size()) {
             server.execute(() -> finish(server.overworld()));
+            viewLeft = 2;
             return;
         }
-        if (step - 1 > views.size() + 1) {
+        if (viewIndex > views.size()) {
             Studworks.LOGGER.info("Lab built");
             mc.stop();
         }
@@ -1018,6 +1030,8 @@ public final class Lab {
             check(crt != null && fit(level, crt, Direction.UP, "33183", 2, 0, new Vector3d(ex + 300, ey + 48, ez)) != null,
                     "a carrot top goes into a carrot" + (crt == null ? " (no carrot)" : why(level, crt, Direction.UP, "33183", 0, new Vector3d(ex + 300, ey + 48, ez))));
         }
+        put(level, "26604", 1, 74 * L, gy + 104, -9 * L, 0);             // (the 1x1 with studs on two sides, close up at eye height, and turned)
+        put(level, "26604", 1, 74 * L - 40, gy + 104, -9 * L, 2);
         // See-through colours (2026-12-21): each colour as a 2x4 brick with a 1x2 slope and a round plate on it, in
         // front of a white wall, and a white plate under each (to see the colour through).
         {
@@ -1599,6 +1613,7 @@ public final class Lab {
                 new View("batch5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6091", "24201", "47457", "32803", "4871", "99206", "18980"))),
                 new View("batch5b", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32013", "6536", "32140", "6632", "11090", "2817", "3709b"))),
                 new View("batch5c", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("29120", "49307", "98283", "87552", "6231", "26604", "22385"))),
+                new View("sidestuds", new Vec3(74.35, ground + 1.62, -8.45), 150f, 22f, mc -> hotbar(mc, List.of("26604"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -1642,6 +1657,13 @@ public final class Lab {
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0));
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                 }));
+        // -PlabViews: "all" (every view), "checks" (only the views checks need: no picture-only ones), or names (those
+        // pictures and the views checks need): a run for the checks takes a minute, not four (2026-12-22).
+        String want = System.getProperty("studworks.labViews", "all");
+        if (!want.equals("all")) {
+            Set<String> wanted = Set.of(want.split(","));
+            views = views.stream().filter(v -> !PICTURES.contains(v.name()) || wanted.contains(v.name())).toList();
+        }
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
     }
 

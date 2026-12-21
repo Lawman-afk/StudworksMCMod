@@ -150,7 +150,9 @@ public final class PieceMesher {
             c.solids = null;
             inset = inset0;
         }
-        float r = Mould.STUD_DIAMETER / 2f - inset;
+        // On a piece drawn from its LDraw file the face's hole for a stud is cut 16-sided; a 12-sided stud as wide left
+        // slivers round its foot (after the user's look: gaps round a 1x1's side studs): a hair wider covers them.
+        float r = (dev.studworks.brick.Meshes.of(m.key()) != null ? 6.25f : Mould.STUD_DIAMETER / 2f) - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
         List<Boolean> hollow = m.hollowStuds();
@@ -163,7 +165,7 @@ public final class PieceMesher {
                 continue;
             }
             if (hollow.get(si)) {
-                c.sideStud(st, r, inset, true);                 // (an open stud: a tube a bar goes into)
+                c.sideStud(st, r, inset, true, dev.studworks.brick.Meshes.of(m.key()) != null);   // (an open stud: a tube a bar goes into)
             } else if (st.onTop()) {
                 c.stud(st.x(), st.y() - inset, st.y() + Mould.STUD_HEIGHT - inset, st.z(), r);
             } else {
@@ -618,6 +620,15 @@ public final class PieceMesher {
 
         /** A stud pointing any way; {@code hollow}: open at its end (a ring, its inside and a floor below). */
         void sideStud(Mould.Stud st, float r, float inset, boolean hollow) {
+            sideStud(st, r, inset, hollow, false);
+        }
+
+        /**
+         * {@code pocket}: a piece drawn from its LDraw file, whose face has only a hole under an open stud: its hole goes on
+         * a little into the body to a floor (seen through, the brick's open inside and the ground under it looked like
+         * gaps; after the user's look).
+         */
+        void sideStud(Mould.Stud st, float r, float inset, boolean hollow, boolean pocket) {
             float nx = st.nx(), ny = st.ny(), nz = st.nz();
             // Two directions across the stud: a = n x up (or x for an up stud), b = n x a.
             float ax, ay, az;
@@ -646,7 +657,7 @@ public final class PieceMesher {
                         ax * mx + bx * ms, ay * mx + by * ms, az * mx + bz * ms);
             }
             if (hollow) {
-                float ri = Mould.BAR_RADIUS + 0.1f, fl = b0;          // (the floor is the face it stands on)
+                float ri = Mould.BAR_RADIUS + 0.1f, fl = pocket ? b0 - Mould.HOLLOW_DEPTH : b0;   // (the floor: the face it stands on, or the pocket's)
                 for (int k = 0; k < SIDES; k++) {
                     float c0 = COS[k], s0 = SIN[k], c1 = COS[k + 1], s1 = SIN[k + 1];
                     float mx = (c0 + c1) / 2, ms = (s0 + s1) / 2;
@@ -661,6 +672,11 @@ public final class PieceMesher {
                     quad(i0[0] + nx * fl, i0[1] + ny * fl, i0[2] + nz * fl, i1[0] + nx * fl, i1[1] + ny * fl, i1[2] + nz * fl,
                             i1[0] + nx * b1, i1[1] + ny * b1, i1[2] + nz * b1, i0[0] + nx * b1, i0[1] + ny * b1, i0[2] + nz * b1,
                             -(ax * mx + bx * ms), -(ay * mx + by * ms), -(az * mx + bz * ms));
+                    if (pocket) {
+                        // the pocket's floor, facing out
+                        quad(st.x() + nx * fl, st.y() + ny * fl, st.z() + nz * fl, i0[0] + nx * fl, i0[1] + ny * fl, i0[2] + nz * fl,
+                                i1[0] + nx * fl, i1[1] + ny * fl, i1[2] + nz * fl, i1[0] + nx * fl, i1[1] + ny * fl, i1[2] + nz * fl, nx, ny, nz);
+                    }
                 }
                 return;
             }

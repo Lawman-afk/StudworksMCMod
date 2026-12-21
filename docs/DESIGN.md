@@ -670,6 +670,14 @@ by the port tools. Every feature goes to every version.
   Technic blind holes need only some way in.
 - Coverage: 78.5 % of pieces, 12.0 % of sets wholly buildable, 17.1 % at 95 %+, 56.0 % at 75 %+, a typical set 77.4 %.
 
+## As built: test runs and stud gaps (2026-12-22, 26.3)
+- The Lab's checks (7,400 pieces, every sweep: about 90,000 placements) take about 7 seconds; a run's time went on
+  its 74 pictures, 3 s each. `-PlabViews=checks` runs only the views checks need, each for a moment (about 70 s a
+  run, not 4.5 minutes); `-PlabViews=a,b` also takes those pictures; default all. `Lab.PICTURES` lists the
+  picture-only views: a new one goes there.
+- Pieces drawn from LDraw files: their studs a hair wider (6.25, as the files cut the face's hole 16-sided) and an
+  open stud's hole a 6 deep pocket with a floor (the brick's open inside showed through as gaps; after the user's look).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -731,3 +739,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Inside faces of see-through pieces set 0.5 LDU in | "They are now flickering like crazy" |
 | 2026-12-22 | Studs into round Technic holes; joint sweeps in the Lab | "The technic axle 3 with stud ... doesnt give you all possible inserted lengths for both directions. You really need to be checking for this stuff." |
 | 2026-12-22 | Joints read from LDraw primitives; studs on a piece's whole grid; 28 more parts | "alright, continue development then please" |
+| 2026-12-22 | Faster test runs (checks only); gaps round side studs closed | "theres small gaps in the 1x1 with studs on two sides. Also that really long checking process you do, how ineffiecent is it right now?" |
