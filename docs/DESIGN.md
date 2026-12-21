@@ -569,6 +569,10 @@ by the port tools. Every feature goes to every version.
 ## As built: hinges and turntables (2026-12-21, 26.3)
 - 10 moulds (211 in all): click hinge plates 1x2 with one or two fingers on the end, the side or the top (7- and
   9-tooth versions as one), the hinge brick base with its 1x2 and 2x2 tops, the 2x2 turntable base and top.
+- Redrawn from slices of their part files after the user's look (the first hinge brick clipped into itself, the square
+  turntable top cut through its base): the hinge brick base is a slab, a back wall and two end cheeks with sockets;
+  the top is a plate 2 thick with pins at its ends in those sockets and a tongue down the middle; together one brick
+  high; it swings away from the wall, not through it. The turntable base has a round recess, the top is a round disc.
 - Pivots (Mould.Pivot): a point, an axis, an arm, a kind and its mate (one finger and two, base and top). A held half
   goes onto the target's mating pivot, straight out by default and upright first; R and Shift+R swing it about the
   axis (any of 15 degree steps; the real click hinges' teeth not yet), V picks which pivot and which way. The two
@@ -626,3 +630,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | A creative Build Copier: copies a build, sets down as many copies as wanted, Shift clears | "Can you add a creative version that holds a purple brick in the texture ... place as many copies as it wants? Only being cleared on shift right click" |
 | 2026-12-21 | Pieces drawn in neighbour cells refresh with their owner; a take finds the meant piece or resyncs the client | "some placed bricks are becoming completely unbreakable" |
 | 2026-12-21 | Hinges and turntables as pivots (pairs swing about a shared axis) | "Alright continue please, then give me another percentage of lego sets completable again" |
+| 2026-12-21 | Hinge brick and turntable redrawn as the real parts (separate parts; pins in sockets; a round top in a round recess) | "The hinge clips into itself a lot ... isnt the turnable piece supposed to be a circle" |
