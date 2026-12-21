@@ -641,6 +641,18 @@ by the port tools. Every feature goes to every version.
   through, tinted again: the depth real trans pieces have. Icons use the same opacity. The inside faces sit 0.5 LDU
   in from the outside (on the face, they lay on a touching piece's face and flickered: after the user's look).
 
+## As built: joint sweeps (2026-12-22, 26.3)
+- A stud fits a round Technic hole, as on the real parts: a pin's or axle's studs (the axle 3 with stud, the half
+  pin) are ways into round holes too (after the shaft ways; V), and a stud in a round hole counts as seated
+  (`Connect.inPinHole`, in `clash` and `studsHit`).
+- Two pieces may overlap where the overlap lies wholly in their bar join (`BrickWorld.overlapInJoin`): a peg in an
+  open stud of a piece whose body is one big box. A bar's end partly in a clip is joined there.
+- Pegs in clips: shorter than a clip, held at their outer end; longer, centred. The cherries' stem is a ring for
+  clips, not a peg.
+- The Lab sweeps every joint: every pin and axle, every way, into every Technic hole of every piece from both sides
+  (37k tries; the axle joiner's far half is the only real miss); every bar and peg, every way, into every bar hole;
+  every bar, handle and peg into every clip some way, with every turn (five real misses pinned by name).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -700,3 +712,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Pegs go into clips either way round | "being able to place something like the fire in a handle clip in either direction, instead of locked to one" |
 | 2026-12-21 | See-through colours: each its own opacity, inside faces drawn | "Is there a way to make the trans colours look more like the real lego colours?" |
 | 2026-12-21 | Inside faces of see-through pieces set 0.5 LDU in | "They are now flickering like crazy" |
+| 2026-12-22 | Studs into round Technic holes; joint sweeps in the Lab | "The technic axle 3 with stud ... doesnt give you all possible inserted lengths for both directions. You really need to be checking for this stuff." |

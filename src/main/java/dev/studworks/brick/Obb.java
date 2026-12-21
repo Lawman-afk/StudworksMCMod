@@ -27,6 +27,21 @@ public final class Obb {
         return o;
     }
 
+    /** The box square to the world round it: {minX, minY, minZ, maxX, maxY, maxZ} (blocks). */
+    public double[] bounds() {
+        double[] out = new double[6];
+        double[] c = {cx, cy, cz};
+        for (int k = 0; k < 3; k++) {
+            double r = 0;
+            for (int i = 0; i < 3; i++) {
+                r += half[i] * Math.abs(axis[i][k]);
+            }
+            out[k] = c[k] - r;
+            out[k + 3] = c[k] + r;
+        }
+        return out;
+    }
+
     /** Its middle (blocks). */
     public org.joml.Vector3d centre() {
         return new org.joml.Vector3d(cx, cy, cz);

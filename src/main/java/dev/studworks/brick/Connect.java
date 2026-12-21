@@ -136,8 +136,27 @@ public final class Connect {
                 // either end can go in: the anchor key steps through every segment both ways (after the user's look:
                 // an axle pin's round end could not go in). Unanchored, the most standing out comes first.
                 List<int[]> ways = shaftWays(shafts.size());
+                List<Mould.Stud> ends = held.allStuds();
+                int all = ways.size() + ends.size();
+                // Its studs (an axle with a stud, a half pin: their stud ends) into a round hole, the rest standing out
+                // (a stud fits a pin hole, as on the real parts; after the user's look: only the axle end went in).
+                for (int k = 0; k < ends.size() && !h.cross; k++) {
+                    int w = ways.size() + k;
+                    if (anchor >= 0 && w != Math.floorMod(anchor, all)) {
+                        continue;
+                    }
+                    Mould.Stud st = ends.get(k);
+                    Vector3d into = new Vector3d(faceN).negate();
+                    Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(st.nx(), st.ny(), st.nz(), into.x, into.y, into.z));
+                    Vector3d mouth = new Vector3d(faceN).mul(h.len / 2).add(h.at);
+                    if (new Vector3d(mouth).sub(h.at).dot(faceN) < 0) {
+                        mouth = new Vector3d(faceN).mul(-h.len / 2).add(h.at);
+                    }
+                    Vector3d at = new Vector3d(mouth).sub(q.transform(new Vector3d(st.x(), st.y(), st.z())));
+                    put(out, seen, at, q, across(new Vector3d(h.at).sub(aim), faceN) + w * 0.01, h.at);
+                }
                 for (int w = 0; w < ways.size(); w++) {
-                    if (anchor >= 0 && w != Math.floorMod(anchor, ways.size())) {
+                    if (anchor >= 0 && w != Math.floorMod(anchor, all)) {
                         continue;
                     }
                     int j = ways.get(w)[0], dir = ways.get(w)[1];
@@ -209,7 +228,7 @@ public final class Connect {
     }
 
     /** Whether a mould is a bar alone (its ends free to go into bar holes). */
-    static boolean barPiece(Mould m) {
+    public static boolean barPiece(Mould m) {
         return !m.grips().isEmpty() && m.allStuds().isEmpty() && m.grips().stream().allMatch(g -> g.kind() == Mould.GripKind.BAR);
     }
 
@@ -383,7 +402,7 @@ public final class Connect {
      * A bar piece's ends that are ends of the piece (along the bar's own axis: a bar standing along y, a horn's along
      * z), as {grip, which end (1 or -1)}.
      */
-    private static List<double[]> realEnds(Mould held) {
+    public static List<double[]> realEnds(Mould held) {
         List<double[]> ends = new ArrayList<>();
         float[] bb = held.bounds();
         List<Mould.Grip> hg = held.grips();
@@ -459,8 +478,14 @@ public final class Connect {
             if (g.kind() != Mould.GripKind.BAR) {
                 continue;
             }
-            double room = Math.max(0, g.len() / 2 - Mould.CLIP_WIDTH / 2);
+            double room = peg(held) ? 0 : Math.max(0, g.len() / 2 - Mould.CLIP_WIDTH / 2);
             List<Double> offs = new ArrayList<>(List.of(0.0));
+            if (peg(held) && g.len() < Mould.CLIP_WIDTH + 1) {
+                // A peg shorter than a clip: the clip's edge half a unit off its collar, out over the peg's free end (a
+                // gem's, 6 long: centred, the clip went into the gem; after the user's look, 2026-12-21).
+                double free = realEnds(held).getFirst()[1];
+                offs.set(0, free * (Mould.CLIP_WIDTH / 2 + 0.5 - g.len() / 2));
+            }
             for (double o = 10; o <= room + 1e-6; o += 10) {
                 offs.add(o);
                 offs.add(-o);
@@ -500,7 +525,7 @@ public final class Connect {
         int clips = clipGroups(m).size() * 2;
         int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE || g.kind() == Mould.GripKind.THROUGH).count() * 4;
         int ends = !barPiece(m) ? 0 : peg(m) ? 4 : m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2;
-        return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), m.pinHoles().size()), Math.max(m.shafts().size() * 2,
+        return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), m.pinHoles().size()), Math.max(m.shafts().isEmpty() ? 0 : m.shafts().size() * 2 + m.allStuds().size(),
                 Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
     }
 
@@ -605,8 +630,8 @@ public final class Connect {
                     }
                     double lo, hi;
                     if (h.kind == Mould.GripKind.CLIP) {
-                        if (Math.abs(along) > bar.len / 2 + 0.5) {
-                            continue;
+                        if (Math.abs(along) > bar.len / 2 + Mould.CLIP_WIDTH / 2 + 0.5) {
+                            continue;                           // (a bar's end partly in a clip, as through a flag's two: still joined there)
                         }
                         lo = -Mould.CLIP_WIDTH / 2 - 1;
                         hi = Mould.CLIP_WIDTH / 2 + 1;
@@ -908,7 +933,8 @@ public final class Connect {
                 }
                 List<Obb> pBody = Obb.of(p);
                 for (int i = 0; i < hStuds.size(); i++) {
-                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)) {
+                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)
+                            && !inPinHole(hStuds.get(i), p)) {
                         return "studs";
                     }
                 }
@@ -918,7 +944,8 @@ public final class Connect {
                     hBody = Obb.of(h);
                 }
                 for (int i = 0; i < pStuds.size(); i++) {
-                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)) {
+                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)
+                            && !inPinHole(pStuds.get(i), h)) {
                         return "studs";
                     }
                 }
@@ -928,6 +955,28 @@ public final class Connect {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether a stud sits in a round Technic hole of {@code p} (a stud fits a pin hole, as on the real parts: the axle 3
+     * with stud's end, after the user's look): on the hole's axis, pointing along it, all of it within the hole.
+     */
+    private static boolean inPinHole(Point stud, BrickWorld.Placed p) {
+        if (p.piece().shape().pinHoles().isEmpty()) {
+            return false;
+        }
+        for (Axis h : joints(p, p.piece().shape().pinHoles())) {
+            if (h.cross || Math.abs(stud.n.dot(h.axis)) < 0.999) {
+                continue;
+            }
+            Vector3d rel = new Vector3d(stud.at).sub(h.at);
+            double along = rel.dot(h.axis), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+            double tip = along + Mould.STUD_HEIGHT * stud.n.dot(h.axis);
+            if (off < TOL && Math.abs(along) <= h.len / 2 + TOL && Math.abs(tip) <= h.len / 2 + TOL) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a stud is a hollow one a bar of the other piece goes into (its middle within the bar's join). */
@@ -1054,6 +1103,9 @@ public final class Connect {
 
     /** Whether a stud is clear of a piece's underside (pointing another way, off its plane or beside it), or in a hole. */
     private static boolean seated(Point stud, BrickWorld.Placed p) {
+        if (inPinHole(stud, p)) {
+            return true;                                        // (a stud in a round Technic hole: it fits there)
+        }
         Quaterniond q = turn(p.piece());
         Vector3d up = q.transform(new Vector3d(0, 1, 0));
         if (stud.n.dot(up) < 0.999) {

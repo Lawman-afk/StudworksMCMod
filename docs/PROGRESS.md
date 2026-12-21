@@ -50,3 +50,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: pegs (flame, horns, stems) go into clips either way round; Lab 112 of 112.
 - 2026-12-21: see-through colours: per-colour opacity in the tint's alpha, inside faces drawn; Lab view trans, trans_wide; Lab 112 of 112.
 - 2026-12-21: see-through inside faces set 0.5 LDU in (flicker against touching pieces); Lab 112 of 112.
+- 2026-12-22: studs into round Technic holes (axle 3 with stud, half pin); overlap allowed inside a bar join; joint sweeps (Technic every way every hole, bar holes, clips); Lab 115 of 115.

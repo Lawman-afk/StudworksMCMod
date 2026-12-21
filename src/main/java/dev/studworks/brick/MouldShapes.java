@@ -273,7 +273,7 @@ public final class MouldShapes {
             Map.entry("flame_small_pin", mesh(List.of(), List.of(), new float[] {0f, 5f, 0f}, List.of(new Grip(0f, 5f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
             Map.entry("carrot_top", mesh(List.of(), List.of(), new float[] {0f, 0f, 0f}, List.of(new Grip(0f, 12.5f, 0f, 0, 1, 0, GripKind.BAR, 25f, false)), null)),
             Map.entry("carrot", mesh(List.of(), List.of(), new float[] {0f, 48f, 0f}, List.of(new Grip(0f, 6f, 0f, 0, 1, 0, GripKind.BAR, 12f, false), new Grip(0f, 48f, 0f, 0, 1, 0, GripKind.HOLE, 6f, false)), null)),
-            Map.entry("cherries", mesh(List.of(), List.of(), new float[] {0f, 11f, 0f}, List.of(new Grip(0f, 6f, 0f, 0, 1, 0, GripKind.BAR, 10f, false)), null)),
+            Map.entry("cherries", mesh(List.of(), List.of(), new float[] {0f, 11f, 0f}, List.of(new Grip(0f, 6f, 0f, 0, 1, 0, GripKind.BAR, 9f, false)), null)),   // (a ring clips grip, no peg: its ends short of the part's)
             Map.entry("stem_3_leaves", mesh(List.of(), List.of(), new float[] {0f, 0f, 0f}, List.of(new Grip(0f, 11f, 0f, 0, 1, 0, GripKind.BAR, 22f, false)), null)),
             Map.entry("flower_stem", mesh(List.of(), List.of(), new float[] {0f, 20f, 0f}, List.of(new Grip(0f, 4f, 0f, 0, 1, 0, GripKind.BAR, 8f, false)), null)),
             Map.entry("dog_bone", mesh(List.of(), List.of(), new float[] {0f, 19.3f, 0f}, List.of(new Grip(0f, 19.3f, 0f, 0, 1, 0, GripKind.BAR, 16f, false)), null)),

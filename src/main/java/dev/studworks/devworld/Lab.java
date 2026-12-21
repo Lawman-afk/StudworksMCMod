@@ -1042,6 +1042,149 @@ public final class Lab {
                 k++;
             }
         }
+        // Every pin and axle, every way (each segment in the hole, either way round), into every Technic hole of every
+        // piece, from either side: each must fit, but a round segment in an axle hole (after the user's look,
+        // 2026-12-21: the axle 3 with stud missed some).
+        {
+            StringBuilder swBad = new StringBuilder();
+            int swTried = 0, swFails = 0, swAt = 0;
+            for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
+                dev.studworks.brick.Mould tm = Moulds.get(ti);
+                if (tm.pinHoles().isEmpty()) {
+                    continue;
+                }
+                double px = (90 + 8 * (swAt % 6)) * L, pz = (-11 - 8 * (swAt / 6)) * L, py = gy + 8 * L;
+                swAt++;
+                put(level, tm.part(), 0, px, py, pz, 0);
+                BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
+                if (tgt == null) {
+                    swBad.append(" [").append(tm.part()).append(" not placed]");
+                    swFails++;
+                    continue;
+                }
+                for (dev.studworks.brick.Mould.Joint hj : tm.pinHoles()) {
+                    for (int sg : new int[] {1, -1}) {
+                        Direction fc = Direction.getApproximateNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
+                        double reach = hj.len() / 2 + 1;
+                        Vector3d am = new Vector3d(px + hj.x() + hj.ax() * reach * sg, py + hj.y() + hj.ay() * reach * sg, pz + hj.z() + hj.az() * reach * sg);
+                        boolean inside = false;                 // (a hole's end inside the piece, as between a joiner's halves: no way in there)
+                        for (float[] bx : tm.boxes()) {
+                            double lx = am.x - px, ly = am.y - py, lz = am.z - pz;
+                            inside |= lx > bx[0] + 0.5 && lx < bx[3] - 0.5 && ly > bx[1] + 0.5 && ly < bx[4] - 0.5 && lz > bx[2] + 0.5 && lz < bx[5] - 0.5;
+                        }
+                        if (inside) {
+                            continue;
+                        }
+                        for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
+                            dev.studworks.brick.Mould sm = Moulds.get(mi2);
+                            if (sm.shafts().isEmpty()) {
+                                continue;
+                            }
+                            List<int[]> ways = Connect.shaftWays(sm.shafts().size());
+                            for (int an = 0; an < ways.size() + sm.allStuds().size(); an++) {
+                                if (an < ways.size() ? hj.cross() && !sm.shafts().get(ways.get(an)[0]).cross() : hj.cross()) {
+                                    continue;                   // (a pin's round segment, or a stud, in an axle hole)
+                                }
+                                swTried++;
+                                List<Connect.Spot> sps = Connect.onto(level, tgt, fc, sm, 0, am, an);
+                                String w2 = sps.isEmpty() ? "no place" : BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned());
+                                if (w2 != null && tm.part().equals("59443") && (sm.part().equals("43093") || sm.part().equals("6587"))) {
+                                    w2 = null;                  // (through an axle joiner: a pin half or a stud's flange can't go into its far half, as real)
+                                }
+                                if (w2 != null) {
+                                    swFails++;
+                                    if (swBad.length() < 2500) {
+                                        swBad.append(" [").append(tm.part()).append(" hole ").append(String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()))
+                                                .append(sg > 0 ? "+" : "-").append(' ').append(sm.part()).append(" way ").append(an).append(": ").append(w2).append(']');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            check(swFails == 0, "every pin and axle goes into every Technic hole every way, from either side (" + swFails + " of " + swTried + " fail)" + swBad);
+        }
+        // Every bar piece (bars, pegs), every way, into every bar hole of every piece, from its open side; and every
+        // piece with a bar or handle into every clip, every way: each must fit (the sweep the user asked for, 2026-12-21).
+        {
+            StringBuilder bBad = new StringBuilder();
+            java.util.Map<String, Integer> bPairs = new java.util.TreeMap<>(), clipFit = new java.util.TreeMap<>();
+            int bTried = 0, bFails = 0, bAt = 0;
+            for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
+                dev.studworks.brick.Mould tm = Moulds.get(ti);
+                List<dev.studworks.brick.Mould.Grip> holes = tm.grips().stream().filter(g -> g.kind() == dev.studworks.brick.Mould.GripKind.HOLE
+                        || g.kind() == dev.studworks.brick.Mould.GripKind.THROUGH || g.kind() == dev.studworks.brick.Mould.GripKind.CLIP).toList();
+                if (holes.isEmpty()) {
+                    continue;
+                }
+                double px = (90 + 8 * (bAt % 6)) * L, pz = (-70 - 8 * (bAt / 6)) * L, py = gy + 14 * L;
+                bAt++;
+                put(level, tm.part(), 0, px, py, pz, 0);
+                BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
+                if (tgt == null) {
+                    if (tm.shafts().isEmpty()) {                // (a pin or axle never stands alone in the air)
+                        bBad.append(" [").append(tm.part()).append(" not placed: ").append(BrickWorld.blocked(level, BrickWorld.at(ti, 0, px, py, pz, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE).owned())).append(']');
+                        bFails++;
+                    }
+                    continue;
+                }
+                for (dev.studworks.brick.Mould.Grip g : holes) {
+                    boolean clip = g.kind() == dev.studworks.brick.Mould.GripKind.CLIP;
+                    Direction fc = Direction.getApproximateNearest(g.ax(), g.ay(), g.az());
+                    Vector3d am = new Vector3d(px + g.x() + (clip ? 0 : g.ax() * 2), py + g.y() + (clip ? 0 : g.ay() * 2), pz + g.z() + (clip ? 0 : g.az() * 2));
+                    for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
+                        dev.studworks.brick.Mould sm = Moulds.get(mi2);
+                        boolean bar = Connect.barPiece(sm);
+                        boolean handle = sm.grips().stream().anyMatch(gg -> gg.kind() == dev.studworks.brick.Mould.GripKind.BAR);
+                        if (clip ? !handle : !bar || Connect.realEnds(sm).isEmpty()) {
+                            continue;                           // (into a hole only a bar with a free end: not a bone's or a handle's middle)
+                        }
+                        int ways = Connect.anchorCount(sm);
+                        for (int an = 0; an < ways; an++) {
+                            bTried++;
+                            List<Connect.Spot> sps = new java.util.ArrayList<>();
+                            for (Direction d : clip ? Direction.values() : new Direction[] {fc}) {
+                                for (int deg : clip ? new int[] {0, 90, 180, 270} : new int[] {0}) {     // (in a clip, R turns it about the bar)
+                                    sps.addAll(Connect.onto(level, tgt, d, sm, Math.toRadians(deg), am, an));
+                                }
+                            }
+                            String w2 = "no place";
+                            for (Connect.Spot sp : sps) {
+                                String why3 = BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned());
+                                if (why3 == null) {
+                                    w2 = null;
+                                    break;
+                                }
+                                w2 = why3;
+                            }
+                            if (w2 != null && !clip) {
+                                bFails++;
+                                bPairs.merge(tm.part() + " hole " + sm.part() + " (" + w2 + ")", 1, Integer::sum);
+                            }
+                            if (clip) {
+                                // In a clip some ways are truly blocked (a handle plate turned back into the clip's plate, a
+                                // gem's facets or a stem's leaves against it): each piece must fit at least one way.
+                                clipFit.merge(tm.part() + " clip " + sm.part(), w2 == null ? 1 : 0, Integer::sum);
+                            }
+                        }
+                    }
+                }
+            }
+            bPairs.forEach((k, v) -> bBad.append(" [").append(k).append(" x").append(v).append(']'));
+            StringBuilder noWay = new StringBuilder();
+            clipFit.forEach((k, v) -> {
+                if (v == 0) {
+                    noWay.append(" [").append(k).append(']');
+                }
+            });
+            Studworks.LOGGER.info("Lab: pieces that fit a clip no way at all:{}", noWay);
+            // The known ones are as real: a gem's facets or a stem's leaves against the side clip's plate, a round tile or
+            // a claw's blade against the top clip's tile or plate (no turn clears them).
+            check(noWay.toString().equals(" [11476 clip 30153] [11476 clip 37695] [15712 clip 20482] [15712 clip 87747] [44861 clip 87747]"),
+                    "every bar, handle and peg fits a clip some way, but for the known real misses:" + noWay);
+            check(bFails == 0, "every bar and peg goes into every bar hole every way (" + bFails + " fail)" + bBad);
+        }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
             // take_copy view's aim.
@@ -1071,7 +1214,9 @@ public final class Lab {
     /** The piece of this part whose origin is at (x, y, z) (a bar standing in a brick shares the brick's origin). */
     private static BrickWorld.Placed placedAt(ServerLevel level, double x, double y, double z, String part) {
         int mi = Moulds.byPart(part);
-        for (BrickWorld.Placed p : BrickWorld.piecesIn(level, BlockPos.containing(x / L, (y + 1) / L, z / L))) {
+        // (the cell that owns a piece holds its lowest corner: for a long one, as a fish, maybe a neighbour)
+        for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(x / L - 1, (y + 1) / L - 1, z / L - 1), BlockPos.containing(x / L + 1, (y + 1) / L, z / L + 1)))
+        for (BrickWorld.Placed p : BrickWorld.piecesIn(level, at.immutable())) {
             double px = p.cell().getX() * (double) L + p.piece().x(), py = p.cell().getY() * (double) L + p.piece().y(),
                     pz = p.cell().getZ() * (double) L + p.piece().z();
             if (p.piece().mould() == mi && Math.abs(px - x) < 0.01 && Math.abs(py - y) < 0.01 && Math.abs(pz - z) < 0.01) {

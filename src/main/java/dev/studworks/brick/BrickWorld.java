@@ -127,9 +127,41 @@ public final class BrickWorld {
                 if (bShaft && Connect.seated(b, j, a) || inJoin(bBoxes.get(j), joins, l)) {
                     continue;
                 }
-                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY)) {
+                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY) && !overlapInJoin(aBoxes.get(i), bBoxes.get(j), joins, l)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether where two boxes overlap lies wholly where the pieces join by a bar: a peg in the open stud of a piece
+     * whose body is one big box (leaves, a long brick), whose middle is far from the stud (after the user's look,
+     * 2026-12-21: a flame or a horn went into no stud of those).
+     */
+    private static boolean overlapInJoin(Obb a, Obb b, List<org.joml.Vector3d[]> joins, double l) {
+        if (joins.isEmpty()) {
+            return false;
+        }
+        double[] p = a.bounds(), q = b.bounds();
+        double[] lo = new double[3], hi = new double[3];
+        for (int k = 0; k < 3; k++) {
+            lo[k] = Math.max(p[k], q[k]) * l;
+            hi[k] = Math.min(p[k + 3], q[k + 3]) * l;
+        }
+        for (org.joml.Vector3d[] j : joins) {
+            double r = j[2].z > 0 ? j[2].z : 9;
+            boolean all = true;
+            for (int c = 0; c < 8 && all; c++) {
+                org.joml.Vector3d corner = new org.joml.Vector3d((c & 1) == 0 ? lo[0] : hi[0], (c & 2) == 0 ? lo[1] : hi[1], (c & 4) == 0 ? lo[2] : hi[2]);
+                org.joml.Vector3d rel = corner.sub(j[0]);
+                double along = rel.dot(j[1]);
+                double off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
+                all = along >= j[2].x - 1 && along <= j[2].y + 1 && off <= r;
+            }
+            if (all) {
+                return true;
             }
         }
         return false;
