@@ -874,6 +874,52 @@ public final class Connect {
         return out;
     }
 
+    /** A joint a piece turns on: a point on the axis, the axis, and the piece it turns against. */
+    public record TurnJoint(Vector3d at, Vector3d axis, BrickWorld.Placed partner) {}
+
+    /**
+     * The joint a placed piece turns on, if any (for turning by hand, DESIGN §7): a hinge's or turntable's pivot paired
+     * with another's, a bar in a clip or a bar hole (or a clip or holed piece on a bar), a pin or axle in a Technic hole.
+     * Studs don't turn. The first found.
+     */
+    public static @Nullable TurnJoint turnJoint(BlockGetter level, BrickWorld.Placed p) {
+        AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
+        java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (BlockPos pos : BrickWorld.cells(around)) {
+            for (BrickWorld.Placed q : BrickWorld.piecesIn(level, pos)) {
+                if (q.piece() == p.piece() || !done.add(q.piece())) {
+                    continue;
+                }
+                for (PivotAt pa : pivots(p)) {
+                    for (PivotAt pb : pivots(q)) {
+                        if (pa.kind.equals(pb.mate) && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
+                            return new TurnJoint(pa.at, pa.axis, q);
+                        }
+                    }
+                }
+                for (Vector3d[] j : barJoins(p, q)) {
+                    if (j[2].z == 0) {
+                        return new TurnJoint(j[0], j[1], q);
+                    }
+                }
+                List<Mould.Joint> ps = p.piece().shape().shafts(), qs = q.piece().shape().shafts();
+                for (int i = 0; i < ps.size(); i++) {
+                    if (seated(p, i, q)) {
+                        Axis a = joints(p, List.of(ps.get(i))).getFirst();
+                        return new TurnJoint(a.at, a.axis, q);
+                    }
+                }
+                for (int i = 0; i < qs.size(); i++) {
+                    if (seated(q, i, p)) {
+                        Axis a = joints(q, List.of(qs.get(i))).getFirst();
+                        return new TurnJoint(a.at, a.axis, q);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * Whether two placed pieces are joined: a stud of one in a hole of the other, a pin's or axle's segment of one in
      * a Technic hole of the other, or a bar of one in a clip or bar hole of the other (the Build Lifter's chains).

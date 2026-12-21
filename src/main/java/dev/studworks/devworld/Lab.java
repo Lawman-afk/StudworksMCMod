@@ -805,11 +805,33 @@ public final class Lab {
                 check(!intoWall, "the hinge brick top can't swing back through its base's wall");
                 tilted = fit(level, hBase, Direction.UP, "3938", 14, Math.toRadians(45), new Vector3d(hx + 80, gy + 22, hz));
             }
+            // Turning by hand (an empty hand's right-click): the swung top turns 15 more; a turntable top turns; a brick on studs doesn't.
+            if (tilted != null) {
+                BrickWorld.Placed swung = placedAt(level, tilted.x(), tilted.y(), tilted.z(), "3938");
+                String whySwing = swung == null ? "missing" : dev.studworks.network.SWNetwork.turn(level, swung, Math.toRadians(15));
+                check(whySwing == null, "turning by hand swings the hinge brick top 15 degrees more (" + whySwing + ")");
+            }
             check(tilted != null, "the hinge brick top swings 45 degrees on its pin"
                     + (tilted == null ? why(level, hBase, Direction.UP, "3938", Math.toRadians(45), new Vector3d(hx + 80, gy + 22, hz)) : ""));
             put(level, "3680", 1, hx + 160, gy, hz, 0);
             BrickWorld.Placed turnBase = placedAt(level, hx + 160, gy, hz, "3680");
             Connect.Spot turnTop = turnBase == null ? null : fit(level, turnBase, Direction.UP, "3679", 4, Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz));
+            if (turnTop != null) {
+                BrickWorld.Placed tp = placedAt(level, turnTop.x(), turnTop.y(), turnTop.z(), "3679");
+                Connect.Spot rider = tp == null ? null : fit(level, tp, Direction.UP, "3003", 2, 0, new Vector3d(hx + 160, gy + 8, hz));
+                BrickWorld.Placed before = rider == null ? null : placedAt(level, rider.x(), rider.y(), rider.z(), "3003");
+                double yaw0 = before == null ? 0 : Math.toDegrees(before.piece().yaw());
+                String whyTurn = tp == null || before == null ? "nothing to turn" : dev.studworks.network.SWNetwork.turn(level, tp, Math.toRadians(15));
+                BrickWorld.Placed after = rider == null ? null : placedAt(level, rider.x(), rider.y(), rider.z(), "3003");
+                double turned = after == null ? 0 : Math.toDegrees(after.piece().yaw()) - yaw0;
+                check(whyTurn == null && after != null && Math.abs(Math.abs(turned) - 15) < 0.5,
+                        "turning the turntable top by hand takes the 2x2 brick on it round too, 15 degrees (" + whyTurn + ", " + turned + ")");
+                put(level, "3005", 5, hx + 240, gy, hz, 0);
+                put(level, "3005", 6, hx + 240, gy + 24, hz, 0);
+                BrickWorld.Placed stacked = placedAt(level, hx + 240, gy + 24, hz, "3005");
+                check(stacked != null && "none".equals(dev.studworks.network.SWNetwork.turn(level, stacked, Math.toRadians(15))),
+                        "a brick on studs doesn't turn by hand");
+            }
             check(turnTop != null && Math.abs(turnTop.y() - (gy + 4)) < 0.01, "a turntable top goes on its base, turned 30 degrees" + (turnTop == null
                     ? why(level, turnBase, Direction.UP, "3679", Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz)) : " " + turnTop));
         }

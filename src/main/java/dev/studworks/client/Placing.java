@@ -348,6 +348,16 @@ public final class Placing {
             }
             return;
         }
+        if (event.isUseItem() && pieceHand(mc) == null && mc.player.getMainHandItem().isEmpty()) {
+            // An empty hand turns a piece on its joint (a hinge, a turntable, a bar, a pin): 15 degrees, Shift the other way.
+            PieceRay.Hit hit = PieceRay.look(mc.player);
+            if (hit != null) {
+                event.setCanceled(true);
+                event.setSwingHand(true);
+                ClientPacketDistributor.sendToServer(new SWNetwork.Turn(hit.owner(), hit.index(), hit.piece(), mc.hasShiftDown() ? -1 : 1));
+            }
+            return;
+        }
         if (event.isUseItem()) {
             InteractionHand hand = pieceHand(mc);
             if (hand == null) {

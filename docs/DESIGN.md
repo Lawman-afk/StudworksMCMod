@@ -581,6 +581,15 @@ by the port tools. Every feature goes to every version.
   75 %+, 72.5 % at half or more; a typical set 63.9 %. (Sets lacking a few parts can still be built: the book puts a
   grey stand-in where a missing part goes.)
 
+## As built: turning by hand (2026-12-21, 26.3)
+- Right-click a piece with an empty hand (and no piece in the other hand): it turns 15 degrees on its joint (Shift the
+  other way): a hinge's or turntable's pivot, a bar in a clip or bar hole, a clip or holed piece on a bar, a pin or
+  axle in a Technic hole. Everything built on its side turns with it. The side resting on the ground or a block
+  stays; with both or neither resting, the clicked side turns unless it is the bigger. It doesn't turn if that side is
+  held to the other some other way too, or if anything would be in the way (a message says which). Studs don't turn.
+- The hinge brick top's pins and arms, and the turntable top's pin, sit a hair inside the base (faces exactly on one
+  another flickered).
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -631,3 +640,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Pieces drawn in neighbour cells refresh with their owner; a take finds the meant piece or resyncs the client | "some placed bricks are becoming completely unbreakable" |
 | 2026-12-21 | Hinges and turntables as pivots (pairs swing about a shared axis) | "Alright continue please, then give me another percentage of lego sets completable again" |
 | 2026-12-21 | Hinge brick and turntable redrawn as the real parts (separate parts; pins in sockets; a round top in a round recess) | "The hinge clips into itself a lot ... isnt the turnable piece supposed to be a circle" |
+| 2026-12-21 | An empty hand turns jointed pieces 15 degrees, with what is built on them; flicker fixed | "lets make it so that right clicking these kinds of parts with an empty hand ... will adjust its rotation by the same 15 degree incraments" |

@@ -39,6 +39,7 @@ public final class SWNetwork {
             registrar.playToServer(Place.TYPE, Place.CODEC, Place::handle);
             registrar.playToServer(Take.TYPE, Take.CODEC, Take::handle);
             registrar.playToServer(Resync.TYPE, Resync.CODEC, Resync::handle);
+            registrar.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle);
             registrar.playToServer(Lift.TYPE, Lift.CODEC, Lift::handle);
             registrar.playToServer(SetDown.TYPE, SetDown.CODEC, SetDown::handle);
             registrar.playToServer(Unload.TYPE, Unload.CODEC, Unload::handle);
@@ -400,5 +401,118 @@ public final class SWNetwork {
             }
             return dev.studworks.brick.Assembly.STREAM_CODEC.decode(io.netty.buffer.Unpooled.wrappedBuffer(out.toByteArray()));
         }
+    }
+
+    /**
+     * Turn a piece on its joint by 15 degrees ({@code way} 1 or -1; DESIGN §7): the piece and everything built on its
+     * side (all joined to it but not through the piece it turns against) swing about the joint's axis together, if all
+     * of it fits where it would go; else nothing moves.
+     */
+    public record Turn(BlockPos owner, int index, Piece piece, int way) implements CustomPacketPayload {
+        public static final Type<Turn> TYPE = payloadType("turn");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Turn> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Turn::owner, ByteBufCodecs.VAR_INT, Turn::index, Piece.STREAM_CODEC.cast(), Turn::piece,
+                ByteBufCodecs.VAR_INT, Turn::way, Turn::new);
+        /** One turn's step: Shift+R's. */
+        public static final double STEP = Math.toRadians(15);
+
+        @Override
+        public Type<Turn> type() {
+            return TYPE;
+        }
+
+        static void handle(Turn p, IPayloadContext context) {
+            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+                return;
+            }
+            Level level = player.level();
+            if (!(level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell)) {
+                return;
+            }
+            int index = cell.pieces().indexOf(p.piece);
+            if (index < 0) {
+                resend(player, new BrickWorld.Placed(p.owner, p.piece));
+                return;
+            }
+            BrickWorld.Placed start = new BrickWorld.Placed(p.owner, cell.pieces().get(index));
+            if (!inReach(player, start.box()) || !level.mayInteract(player, p.owner)) {
+                return;
+            }
+            String why = turn(level, start, p.way >= 0 ? STEP : -STEP);
+            if (why != null) {
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.turn." + why));
+                return;
+            }
+            AABB box = start.box();
+            level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.3f, 2.0f);
+        }
+    }
+
+    /** Whether any of these pieces rests on a block (not a piece): its underside on something solid just below it. */
+    private static boolean resting(Level level, List<BrickWorld.Placed> side) {
+        for (BrickWorld.Placed g : side) {
+            AABB b = g.box();
+            AABB under = new AABB(b.minX + 0.01, b.minY - 0.002, b.minZ + 0.01, b.maxX - 0.01, b.minY - 0.0005, b.maxZ - 0.01);   // (touching: a hair)
+            for (BlockPos pos : BrickWorld.cells(under)) {
+                var state = level.getBlockState(pos);
+                if (!state.isAir() && !state.is(dev.studworks.registry.SWRegistry.CELL.get()) && !state.getCollisionShape(level, pos).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Turns a piece on its joint by {@code angle} with everything on its side; null if done, else why not ("none", "locked", "blocked"). */
+    public static @org.jspecify.annotations.Nullable String turn(Level level, BrickWorld.Placed start, double angle) {
+        dev.studworks.brick.Connect.TurnJoint joint = dev.studworks.brick.Connect.turnJoint(level, start);
+        if (joint == null) {
+            return "none";
+        }
+        // The two sides of the joint; the smaller one turns (clicking a hinge's base doesn't swing the whole model round it).
+        java.util.Set<Piece> stopA = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        stopA.add(joint.partner().piece());
+        List<BrickWorld.Placed> sideA = dev.studworks.brick.Assembly.connected(level, start, dev.studworks.brick.Assembly.MAX, stopA);
+        java.util.Set<Piece> stopB = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        stopB.add(start.piece());
+        List<BrickWorld.Placed> sideB = dev.studworks.brick.Assembly.connected(level, joint.partner(), sideA.size() + 1, stopB);
+        // The side resting on the ground (or any block) stays; with both or neither resting, the clicked side turns unless
+        // it is the bigger (clicking a hinge's base doesn't swing the whole model round it).
+        boolean restA = resting(level, sideA), restB = resting(level, sideB);
+        boolean b = restA != restB ? restA : sideB.size() < sideA.size();
+        List<BrickWorld.Placed> group = b ? sideB : sideA;
+        BrickWorld.Placed own = b ? joint.partner() : start, other = b ? start : joint.partner();
+        if (b) {
+            angle = -angle;
+        }
+        for (BrickWorld.Placed g : group) {
+            if (g.piece() != own.piece() && dev.studworks.brick.Connect.joined(g, other)) {
+                return "locked";                                // (held to the other side some other way too)
+            }
+        }
+        org.joml.Quaterniond r = new org.joml.Quaterniond().rotationAxis(angle, joint.axis().x, joint.axis().y, joint.axis().z);
+        List<BrickWorld.Placed> moved = new java.util.ArrayList<>(group.size());
+        for (BrickWorld.Placed g : group) {
+            int l = g.piece().lduPerBlock();
+            org.joml.Vector3d o = new org.joml.Vector3d(g.cell().getX() * (double) l + g.piece().x(), g.cell().getY() * (double) l + g.piece().y(),
+                    g.cell().getZ() * (double) l + g.piece().z());
+            org.joml.Vector3d to = r.transform(o.sub(joint.at())).add(joint.at());
+            org.joml.Quaterniond q = new org.joml.Quaterniond(r).mul(new org.joml.Quaterniond(g.piece().qx(), g.piece().qy(), g.piece().qz(), g.piece().qw())).normalize();
+            moved.add(BrickWorld.at(g.piece().mould(), g.piece().colour(), to.x, to.y, to.z,
+                    new org.joml.Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), g.piece().scale()));
+        }
+        for (BrickWorld.Placed g : group) {
+            if (level.getBlockEntity(g.cell()) instanceof BrickCellBlockEntity owner) {
+                int i = owner.pieces().indexOf(g.piece());
+                if (i >= 0) {
+                    BrickWorld.remove(level, g.cell(), i);
+                }
+            }
+        }
+        if (BrickWorld.placeAll(level, moved)) {
+            return null;
+        }
+        BrickWorld.placeAll(level, group);                      // (back as it was)
+        return "blocked";
     }
 }

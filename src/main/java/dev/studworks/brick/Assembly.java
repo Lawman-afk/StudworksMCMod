@@ -60,6 +60,11 @@ public record Assembly(List<Piece> parts) {
 
     /** As {@link #connected(BlockGetter, BrickWorld.Placed)}, at most {@code max} (a preview stops early). */
     public static List<BrickWorld.Placed> connected(BlockGetter level, BrickWorld.Placed start, int max) {
+        return connected(level, start, max, Set.of());
+    }
+
+    /** As {@link #connected(BlockGetter, BrickWorld.Placed, int)}, never through the pieces in {@code stop}. */
+    public static List<BrickWorld.Placed> connected(BlockGetter level, BrickWorld.Placed start, int max, Set<Piece> stop) {
         List<BrickWorld.Placed> out = new ArrayList<>();
         Set<Piece> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         ArrayDeque<BrickWorld.Placed> queue = new ArrayDeque<>();
@@ -71,7 +76,7 @@ public record Assembly(List<Piece> parts) {
             AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
             for (BlockPos pos : BrickWorld.cells(around)) {
                 for (BrickWorld.Placed q : BrickWorld.piecesIn(level, pos)) {
-                    if (seen.contains(q.piece()) || !q.box().intersects(around)) {
+                    if (seen.contains(q.piece()) || stop.contains(q.piece()) || !q.box().intersects(around)) {
                         continue;
                     }
                     if (Connect.joined(p, q)) {

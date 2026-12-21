@@ -288,8 +288,9 @@ public final class MouldShapes {
         float kz = wide ? 10 : 0, py = -7.75f;
         List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, wide ? -20 : -10, 20, 2, wide ? 20 : 10),
                 Solid.box(-12, -6, kz - 2, 12, 0, kz + 2),
-                Solid.box(-20, py, kz - 3, -15, 0, kz + 3), Solid.box(15, py, kz - 3, 20, 0, kz + 3),
-                knuckle(-20, -15, py, kz, 3.75f), knuckle(15, 20, py, kz, 3.75f)));
+                Solid.box(-19.8f, py, kz - 3, -15.2f, 0, kz + 3), Solid.box(15.2f, py, kz - 3, 19.8f, 0, kz + 3),
+                knuckle(-19.8f, -15.2f, py, kz, 3.75f), knuckle(15.2f, 19.8f, py, kz, 3.75f)));
+        // (the arms and pins a hair inside the base's cheeks: faces exactly on one another flickered, after the user's look)
         List<Stud> studs = new java.util.ArrayList<>();
         for (float x : new float[] {-10, 10}) {
             for (float z : wide ? new float[] {-10, 10} : new float[] {0}) {
@@ -343,7 +344,7 @@ public final class MouldShapes {
 
     /** The 2x2 turntable top (3679): a round disc (radius 17.5) 4 thick in the base's recess, four studs, a pin under it. */
     private static Shape turntableTop() {
-        List<Solid> solids = List.of(Solid.cone(0, 4, 17.5f, 17.5f), Solid.cone(-4, 0, 3.5f, 3.5f));
+        List<Solid> solids = List.of(Solid.cone(0, 4, 17.5f, 17.5f), Solid.cone(-3.8f, 0, 3.5f, 3.5f));   // (the pin short of the base's underside: no flicker)
         List<Stud> studs = new java.util.ArrayList<>();
         for (float x : new float[] {-10, 10}) {
             for (float z : new float[] {-10, 10}) {
