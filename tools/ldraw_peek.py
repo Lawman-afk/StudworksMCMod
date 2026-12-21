@@ -108,14 +108,15 @@ def main():
     ident = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     for part in parts:
         tris = []
-        flatten(cache, part + ".dat", ident, (0, 0, 0), tris)
+        for one in part.split("+"):                     # "a+b": parts drawn together at the same origin (a pair as assembled)
+            flatten(cache, one + ".dat", ident, (0, 0, 0), tris)
         if not tris:
             print(part, "no geometry")
             continue
         ps = [p for t in tris for p in t]
         lo = [min(p[i] for p in ps) for i in range(3)]
         hi = [max(p[i] for p in ps) for i in range(3)]
-        title = fetch(cache, part + ".dat").splitlines()[0][2:].strip()
+        title = " + ".join(fetch(cache, one + ".dat").splitlines()[0][2:].strip() for one in part.split("+"))
         print(part, title, "x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f" % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
         sheet = Image.new("RGB", (1080, 380), (255, 255, 255))
         for i, view in enumerate(("front", "side", "top")):

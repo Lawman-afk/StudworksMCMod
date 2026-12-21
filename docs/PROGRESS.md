@@ -40,3 +40,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-21: creative Build Copier (copies, sets down again and again, Shift clears); Lab 83 of 83.
 - 2026-12-21: stuck pieces: neighbour cells redraw when an owner's pieces change; takes find the meant piece; out-of-step views resync; the user's Brick Lab is never replaced (fresh one beside it); Lab 87 of 87.
 - 2026-12-21: hinges and turntables (10 moulds, 211); 68.7 % of set pieces, 5.6 % of sets wholly buildable; Lab 92 of 92.
+- 2026-12-21: hinge brick and turntable redrawn from part-file slices; Lab 93 of 93.

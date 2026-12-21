@@ -790,7 +790,7 @@ public final class Lab {
             put(level, "3937", 15, hx + 80, gy, hz, 0);
             BrickWorld.Placed hBase = placedAt(level, hx + 80, gy, hz, "3937");
             Connect.Spot hTop = hBase == null ? null : fit(level, hBase, Direction.UP, "3938", 14, 0, new Vector3d(hx + 80, gy + 22, hz));
-            check(hTop != null && Math.abs(hTop.y() - (gy + 16)) < 0.01, "a hinge brick top goes on its base, over the pin" + (hTop == null
+            check(hTop != null && Math.abs(hTop.y() - (gy + 22)) < 0.01, "a hinge brick top goes on its base, flush on it, its pins in the base's sockets" + (hTop == null
                     ? why(level, hBase, Direction.UP, "3938", 0, new Vector3d(hx + 80, gy + 22, hz)) : " " + hTop));
             Connect.Spot tilted = null;
             if (hTop != null) {
@@ -798,10 +798,15 @@ public final class Lab {
                 if (topP != null && level.getBlockEntity(topP.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
                     BrickWorld.remove(level, topP.cell(), owner.pieces().indexOf(topP.piece()));
                 }
-                tilted = fit(level, hBase, Direction.UP, "3938", 14, Math.toRadians(-45), new Vector3d(hx + 80, gy + 22, hz));
+                boolean intoWall = false;
+                for (Connect.Spot sp : Connect.onto(level, hBase, Direction.UP, Moulds.get(Moulds.byPart("3938")), Math.toRadians(-60), new Vector3d(hx + 80, gy + 22, hz))) {
+                    intoWall |= BrickWorld.blocked(level, spotPlaced("3938", 14, sp).owned()) == null;
+                }
+                check(!intoWall, "the hinge brick top can't swing back through its base's wall");
+                tilted = fit(level, hBase, Direction.UP, "3938", 14, Math.toRadians(45), new Vector3d(hx + 80, gy + 22, hz));
             }
             check(tilted != null, "the hinge brick top swings 45 degrees on its pin"
-                    + (tilted == null ? why(level, hBase, Direction.UP, "3938", Math.toRadians(-45), new Vector3d(hx + 80, gy + 22, hz)) : ""));
+                    + (tilted == null ? why(level, hBase, Direction.UP, "3938", Math.toRadians(45), new Vector3d(hx + 80, gy + 22, hz)) : ""));
             put(level, "3680", 1, hx + 160, gy, hz, 0);
             BrickWorld.Placed turnBase = placedAt(level, hx + 160, gy, hz, "3680");
             Connect.Spot turnTop = turnBase == null ? null : fit(level, turnBase, Direction.UP, "3679", 4, Math.toRadians(30), new Vector3d(hx + 160, gy + 8, hz));

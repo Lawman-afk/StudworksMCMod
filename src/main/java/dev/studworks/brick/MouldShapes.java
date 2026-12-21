@@ -268,42 +268,92 @@ public final class MouldShapes {
         return new Shape(solids, studs, null, null, null, null, where != 1, null, pivots);
     }
 
-    /** The hinge brick base (3937): a low 1x2 brick, two raised ends, a pin along x between them, 14 up; no studs. */
+    /**
+     * The hinge brick base (3937), as its part file has it (sliced 2026-12-21, after the user's look: the first drawing
+     * clipped into its top): a slab 8 high, a wall along its back up to 22, and at each end a cheek holding the top's
+     * pin in a socket 14.25 up. With its top it is one brick high. No studs.
+     */
     private static Shape hingeBrickBase() {
-        List<Solid> solids = List.of(Solid.box(-20, 0, -10, 20, 12, 10), Solid.box(-20, 12, -10, -14, 22, 10), Solid.box(14, 12, -10, 20, 22, 10),
-                knuckle(-14, 14, 14, 0, 3));
-        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 14, 0, 1, 0, 0, 0, -1, 0, "brick_base", "brick_top", 11, 21));
+        List<Solid> solids = List.of(Solid.box(-20, 0, -10, 20, 8, 10), Solid.box(-20, 8, -10, 20, 22, -7),
+                Solid.box(-20, 8, -7, -15, 14.25f, 5), Solid.box(15, 8, -7, 20, 14.25f, 5));
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 14.25f, 0, 1, 0, 0, 0, -1, 0, "brick_base", "brick_top", 6, 21));
         return new Shape(solids, List.of(), null, null, null, null, false, null, pivots);
     }
 
-    /** A hinge brick top (3938; 6134 the 2x2): a plate with a knuckle under it, 2 below its underside, round the base's pin. */
+    /**
+     * A hinge brick top (3938; 6134 the 2x2): a plate 2 thick (it lies flush on the base's wall, the pair one brick
+     * high), a pin at each end in the base's sockets 7.75 below its underside, on arms, and a tongue down the middle.
+     */
     private static Shape hingeBrickTop(boolean wide) {
-        float kz = wide ? 10 : 0;
-        List<Solid> solids = List.of(Solid.box(-20, 0, wide ? -20 : -10, 20, 8, wide ? 20 : 10), knuckle(-12, 12, -2, kz, 6));
-        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, -2, kz, 1, 0, 0, 0, 1, 0, "brick_top", "brick_base", 11, 21));
-        return new Shape(solids, null, List.of(), wide ? new float[] {0, 8, 10} : null, null, null, false, null, pivots);
+        float kz = wide ? 10 : 0, py = -7.75f;
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, wide ? -20 : -10, 20, 2, wide ? 20 : 10),
+                Solid.box(-12, -6, kz - 2, 12, 0, kz + 2),
+                Solid.box(-20, py, kz - 3, -15, 0, kz + 3), Solid.box(15, py, kz - 3, 20, 0, kz + 3),
+                knuckle(-20, -15, py, kz, 3.75f), knuckle(15, 20, py, kz, 3.75f)));
+        List<Stud> studs = new java.util.ArrayList<>();
+        for (float x : new float[] {-10, 10}) {
+            for (float z : wide ? new float[] {-10, 10} : new float[] {0}) {
+                studs.add(new Stud(x, 2, z, 0, 1, 0));
+            }
+        }
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, py, kz, 1, 0, 0, 0, 1, 0, "brick_top", "brick_base", 6, 21));
+        return new Shape(solids, studs, List.of(), new float[] {0, 2, wide ? 10 : 0}, null, null, false, null, pivots);
     }
 
-    /** The 2x2 turntable base (3680): a plate 4 thick with a rim round the top's recess; the top turns on it, 4 up. */
+    /**
+     * The 2x2 turntable base (3680): a plate 4 thick, then a rim round a round recess (radius 17.6) the top turns in; 4
+     * up. The rim is square outside and round inside, as sectors (each convex).
+     */
     private static Shape turntableBase() {
-        List<Solid> solids = List.of(Solid.box(-20, 0, -20, 20, 4, 20), Solid.box(-20, 4, -20, 20, 8, -17.5f), Solid.box(-20, 4, 17.5f, 20, 8, 20),
-                Solid.box(-20, 4, -17.5f, -17.5f, 8, 17.5f), Solid.box(17.5f, 4, -17.5f, 20, 8, 17.5f));
-        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 4, 0, 0, 1, 0, 1, 0, 0, "table_base", "table_top", 21, 5));
+        List<Solid> solids = new java.util.ArrayList<>(List.of(Solid.box(-20, 0, -20, 20, 4, 20)));
+        float r = 17.6f;
+        int n = 16;
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+            float[] in0 = {(float) (r * Math.cos(a0)), (float) (r * Math.sin(a0))}, in1 = {(float) (r * Math.cos(a1)), (float) (r * Math.sin(a1))};
+            float[] out0 = squareHit(a0, 20), out1 = squareHit(a1, 20);
+            List<Float> xz = new java.util.ArrayList<>(List.of(in0[0], in0[1], out0[0], out0[1]));
+            // a square's corner between the two rays
+            double am = (a0 + a1) / 2;
+            float cx = Math.signum((float) Math.cos(am)) * 20, cz = Math.signum((float) Math.sin(am)) * 20;
+            double ac = Math.atan2(cz, cx);
+            if (ac < 0) {
+                ac += Math.PI * 2;
+            }
+            if (ac > a0 + 1e-6 && ac < a1 - 1e-6) {
+                xz.add(cx);
+                xz.add(cz);
+            }
+            xz.addAll(List.of(out1[0], out1[1], in1[0], in1[1]));
+            float[] o = new float[xz.size()];
+            for (int k = 0; k < o.length; k++) {
+                o[k] = xz.get(k);
+            }
+            solids.add(Solid.upright(4, 8, o));
+        }
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 4, 0, 0, 1, 0, 1, 0, 0, "table_base", "table_top", 5, 5));
         return new Shape(solids, List.of(), null, null, null, null, false, null, pivots);
     }
 
-    /** The 2x2 turntable top (3679): a plate 35 across and 4 thick, four studs, a pin under it into the base. */
+    /** Where a ray from the middle at angle a leaves a square of half size h ((x, z)). */
+    private static float[] squareHit(double a, float h) {
+        double c = Math.cos(a), sn = Math.sin(a), t = h / Math.max(Math.abs(c), Math.abs(sn));
+        return new float[] {(float) (c * t), (float) (sn * t)};
+    }
+
+    /** The 2x2 turntable top (3679): a round disc (radius 17.5) 4 thick in the base's recess, four studs, a pin under it. */
     private static Shape turntableTop() {
-        List<Solid> solids = List.of(Solid.box(-17.5f, 0, -17.5f, 17.5f, 4, 17.5f), Solid.cone(-4, 0, 3.5f, 3.5f));
+        List<Solid> solids = List.of(Solid.cone(0, 4, 17.5f, 17.5f), Solid.cone(-4, 0, 3.5f, 3.5f));
         List<Stud> studs = new java.util.ArrayList<>();
         for (float x : new float[] {-10, 10}) {
             for (float z : new float[] {-10, 10}) {
                 studs.add(new Stud(x, 4, z, 0, 1, 0));
             }
         }
-        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 0, 0, 0, 1, 0, -1, 0, 0, "table_top", "table_base", 21, 5));
+        List<Mould.Pivot> pivots = List.of(new Mould.Pivot(0, 0, 0, 0, 1, 0, -1, 0, 0, "table_top", "table_base", 5, 5));
         return new Shape(solids, studs, List.of(), new float[] {0, 4, 0}, null, null, false, null, pivots);
     }
+
 
     /** An outline seen from above ((x, z) pairs) {@code hw} half long along x with round ends of radius {@code r}. */
     private static float[] stadiumX(float hw, float r) {
