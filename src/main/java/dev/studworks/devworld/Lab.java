@@ -1018,6 +1018,30 @@ public final class Lab {
             check(crt != null && fit(level, crt, Direction.UP, "33183", 2, 0, new Vector3d(ex + 300, ey + 48, ez)) != null,
                     "a carrot top goes into a carrot" + (crt == null ? " (no carrot)" : why(level, crt, Direction.UP, "33183", 0, new Vector3d(ex + 300, ey + 48, ez))));
         }
+        // See-through colours (2026-12-21): each colour as a 2x4 brick with a 1x2 slope and a round plate on it, in
+        // front of a white wall, and a white plate under each (to see the colour through).
+        {
+            double tx0 = 76 * L, tz0 = -11 * L;
+            int white = Palette.byLdraw(15);
+            for (int i = 0; i < 6; i++) {
+                put(level, "3001", white, tx0 - 20 + i * 100, gy, tz0 - 60, 0);
+                put(level, "3001", white, tx0 - 20 + i * 100, gy + 24, tz0 - 60, 0);
+                put(level, "3001", white, tx0 - 20 + i * 100, gy + 48, tz0 - 60, 0);
+            }
+            int k = 0;
+            for (Palette.Colour c : Palette.ALL) {
+                if (!c.transparent()) {
+                    continue;
+                }
+                int ci = Palette.ALL.indexOf(c);
+                double px = tx0 + k * 60;
+                put(level, "3001", ci, px, gy, tz0, 1);
+                put(level, "3040b", ci, px - 10, gy + 24, tz0 - 10, 0);
+                put(level, "4073", ci, px + 10, gy + 24, tz0 + 30, 0);
+                put(level, "3024", ci, px - 10, gy + 24, tz0 + 30, 0);
+                k++;
+            }
+        }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
             // take_copy view's aim.
@@ -1343,6 +1367,8 @@ public final class Lab {
                 new View("batch3b", new Vec3(63.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4274", "32028", "15672", "2877", "3176", "28192", "41677"))),
                 new View("deco", new Vec3(69.0, ground + 2.4, -9.4), 180f, 32f, mc -> hotbar(mc, List.of("2423", "30153", "11055", "64648", "33320", "6126b", "2489"))),
                 new View("deco2", new Vec3(69.0, ground + 1.8, -11.6), 180f, 30f, mc -> hotbar(mc, List.of("33051", "33085", "89522", "87747", "30176", "2417", "3829c01"))),
+                new View("trans", new Vec3(79.4, ground + 1.3, -9.0), 180f, 22f, mc -> {}),
+                new View("trans_wide", new Vec3(79.0, ground + 2.0, -6.8), 180f, 24f, mc -> {}),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),

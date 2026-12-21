@@ -12,6 +12,26 @@ public final class Palette {
         Colour(String key, int ldraw, int rgb) {
             this(key, ldraw, rgb, false);
         }
+
+        /**
+         * How much light the plastic stops (0..255): solid colours all of it; see-through ones as the real plastic,
+         * from trans-clear's glass to trans-dark-blue's and smoke's deep tint (after the user's look, 2026-12-21: one
+         * milky amount for every colour).
+         */
+        public int opacity() {
+            if (!transparent) {
+                return 255;
+            }
+            return switch (ldraw) {
+                case 47 -> 85;                                  // clear
+                case 41 -> 115;                                 // light blue
+                case 46, 35 -> 140;                             // yellow, bright green
+                case 57 -> 160;                                 // orange
+                case 36, 34 -> 175;                             // red, green
+                case 33, 40 -> 190;                             // dark blue, smoke (black)
+                default -> 150;
+            };
+        }
     }
 
     public static final List<Colour> ALL = List.of(

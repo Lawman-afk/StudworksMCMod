@@ -34,14 +34,14 @@ public class StudworksClient {
         modBus.addListener((RegisterColorHandlersEvent.BlockTintSources e) -> {
             List<BlockTintSource> palette = new ArrayList<>();
             for (Palette.Colour c : Palette.ALL) {
-                palette.add(BlockTintSources.constant(0xFF000000 | c.rgb()));
+                palette.add(BlockTintSources.constant(c.opacity() << 24 | c.rgb()));      // (the alpha: see-through ones' tint)
             }
             // Then every colour at each seam shade (PieceMesher.SHADES, one palette's length apart).
             for (float k : PieceMesher.SHADES) {
                 for (Palette.Colour c : Palette.ALL) {
                     int r = Math.min(255, (int) (((c.rgb() >> 16) & 0xFF) * k)), g = Math.min(255, (int) (((c.rgb() >> 8) & 0xFF) * k)),
                             b = Math.min(255, (int) ((c.rgb() & 0xFF) * k));
-                    palette.add(BlockTintSources.constant(0xFF000000 | r << 16 | g << 8 | b));
+                    palette.add(BlockTintSources.constant(c.opacity() << 24 | r << 16 | g << 8 | b));
                 }
             }
             e.register(palette, SWRegistry.CELL.get());

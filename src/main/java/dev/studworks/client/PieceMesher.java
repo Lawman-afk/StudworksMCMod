@@ -188,6 +188,8 @@ public final class PieceMesher {
         private final Quaternionfc q;
         private final float s;
         private final int colour;
+        /** A see-through piece: its faces drawn from inside too. */
+        private final boolean seeThrough;
         /** The colour index the next quad gets (the piece's, or its seam shade). */
         private int colourNow;
         private final Vector3f a = new Vector3f(), b = new Vector3f(), c = new Vector3f(), d = new Vector3f(), n = new Vector3f();
@@ -198,6 +200,7 @@ public final class PieceMesher {
             this.q = p.rotation();
             this.s = 1f / p.lduPerBlock();
             this.colour = p.colour();
+            this.seeThrough = dev.studworks.brick.Palette.get(p.colour()).transparent();
             this.colourNow = colour;
         }
 
@@ -315,6 +318,12 @@ public final class PieceMesher {
             n.set(nx, ny, nz);
             q.transform(n).normalize();
             sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+            if (seeThrough) {
+                // See-through plastic shows its far walls, tubes and studs from inside, tinted again: the depth real
+                // trans pieces have (after the user's look: they looked like a thin film).
+                n.negate();
+                sink.quad(a, d, c, b, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+            }
         }
 
         /**

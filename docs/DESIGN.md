@@ -633,6 +633,13 @@ by the port tools. Every feature goes to every version.
   barrel) and put each face in the cell on its solid side. Pieces are read and meshed once while the game loads,
   off the main thread (the first banana or frog put down stalled).
 
+## As built: see-through colours (2026-12-21, 26.3)
+- Each see-through colour stops as much light as the real plastic (`Palette.Colour.opacity`: trans-clear 85,
+  light blue 115, yellow and bright green 140, orange 160, red and green 175, dark blue and smoke 190), carried as
+  the alpha of its tint (Minecraft multiplies a tint's alpha into the face's); the trans texture is opaque white.
+- See-through pieces draw their faces from inside too, so their far walls, tubes and the studs under them show
+  through, tinted again: the depth real trans pieces have. Icons use the same opacity.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -690,3 +697,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-21 | Decorative parts drawn from their own LDraw geometry (meshes), credited | "the most common cosmetic pieces, the kinds that don't serve to build structures" |
 | 2026-12-21 | Flags: both clips on the bar, V which way up; pegs: V four facings; flush in thin holes; faces drawn once; load-time warm-up | "The flags v and r options only allow for one postion in the upright version..." |
 | 2026-12-21 | Pegs go into clips either way round | "being able to place something like the fire in a handle clip in either direction, instead of locked to one" |
+| 2026-12-21 | See-through colours: each its own opacity, inside faces drawn | "Is there a way to make the trans colours look more like the real lego colours?" |

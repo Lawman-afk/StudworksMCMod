@@ -54,7 +54,7 @@ public final class PieceItemRenderer implements SpecialModelRenderer<Integer> {
             return;
         }
         Palette.Colour c = Palette.get(colour == null ? 0 : colour);
-        int argb = (c.transparent() ? 0xA0000000 : 0xFF000000) | c.rgb();
+        int argb = c.opacity() << 24 | c.rgb();
         RenderType type = c.transparent() ? RenderTypes.entityTranslucent(TEXTURE) : RenderTypes.entitySolid(TEXTURE);
         float[] q = mesh(mould);
         collector.submitCustomGeometry(poseStack, type, (pose, buffer) -> {
