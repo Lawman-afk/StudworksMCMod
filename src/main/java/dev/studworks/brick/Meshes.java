@@ -22,7 +22,7 @@ public final class Meshes {
      * Triangles (9 floats each: three corners) seen from one side, wound counter-clockwise from outside; triangles seen
      * from both sides (from files without LDraw's back-face marks); boxes {x0, y0, z0, x1, y1, z1}. LDU, the piece's frame.
      */
-    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes, @Nullable Joints joints) {}
+    public record Mesh(float[] tris, float[] twoSided, List<float[]> boxes, @Nullable Joints joints, float[] hidden) {}
 
     /**
      * The joints the tool read from the part's LDraw primitives (piece frame, LDU): its LDraw origin's height; studs
@@ -61,11 +61,15 @@ public final class Meshes {
             boxes.add(floats(d, 6));
         }
         Joints joints = null;
+        float[] hidden = new float[0];
         if (d.remaining() >= 4) {
             float oy = d.getFloat();
             joints = new Joints(oy, list(d, 6), list(d, 3), list(d, 8), list(d, 6));
         }
-        return Optional.of(new Mesh(one, two, List.copyOf(boxes), joints));
+        if (d.remaining() >= 4) {
+            hidden = floats(d, d.getInt() * 9);               // (the underside's tubes: not drawn, part of its true solid)
+        }
+        return Optional.of(new Mesh(one, two, List.copyOf(boxes), joints, hidden));
     }
 
     private static List<float[]> list(ByteBuffer d, int each) {

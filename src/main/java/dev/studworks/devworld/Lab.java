@@ -71,6 +71,8 @@ public final class Lab {
     private static final boolean ENABLED = Boolean.getBoolean("studworks.lab");
     private static final int SETTLE = 200, EACH = 60, QUICK = 16;
     private static int viewIndex = -1, viewLeft;
+    /** Set when the server has built the world and run its checks. */
+    private static volatile boolean serverBuilt;
 
     /** Whether a view is photographed this run (-PlabViews: all of them, or those named). */
     private static boolean photo(View v) {
@@ -85,7 +87,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
+    private static final Set<String> PICTURES = Set.of("waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -152,8 +154,8 @@ public final class Lab {
             server.execute(() -> build(server.overworld()));
             return;
         }
-        if (++waited < SETTLE) {
-            return;
+        if (!serverBuilt || ++waited < SETTLE) {
+            return;                                             // (the build and its sweeps first: with many pieces they outlast the wait)
         }
         // One view at a time: a picture's view waits for the world to draw (3 s); a view only a check needs, a moment.
         if (viewLeft > 0) {
@@ -1192,6 +1194,9 @@ public final class Lab {
                                 }
                                 w2 = why3;
                             }
+                            if (w2 != null && !clip && tm.part().equals("30360") && (sm.part().equals("24855") || sm.part().equals("37695"))) {
+                                w2 = null;                      // (a stem's leaves meet the horizontal cylinder's curve, as real)
+                            }
                             if (w2 != null && !clip && tm.part().equals("15395")) {
                                 w2 = null;                      // (its open stud sits in a bowl: a stem's or a claw's body meets the bowl, as real)
                             }
@@ -1268,10 +1273,15 @@ public final class Lab {
                 }
                 sTried++;
                 boolean ok = false;
-                for (Connect.Spot sp : Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 8, bz6))) {
-                    if (BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null) {
-                        ok = true;
-                        break;
+                // aimed at each of the plate's studs (a long arch's foot reaches a stud only from near it)
+                for (int ai = 0; ai < 6 && !ok; ai++) {
+                    for (int ak = 0; ak < 6 && !ok; ak++) {
+                        for (Connect.Spot sp : Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6 - 50 + 20 * ai, by6 + 8, bz6 - 50 + 20 * ak))) {
+                            if (BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null) {
+                                ok = true;
+                                break;
+                            }
+                        }
                     }
                 }
                 if (!ok) {
@@ -1285,11 +1295,105 @@ public final class Lab {
             // underside (neither sits on a flat plate).
             sBad.remove("32607 stud 0,8,0");
             sBad.remove("32828 stud 0,8,0");
-            sBad.remove("15395 stud 0,8,-0");
-            sBad.keySet().removeIf(k -> k.startsWith("44375b onto") || k.startsWith("4595 onto"));
+            sBad.keySet().removeIf(k -> k.startsWith("15395 stud"));
+            // More of them: inverted dishes (rims below their fixing), brackets with a flap below, curved slopes held up at
+            // their back, a slope with a fin below, a roof whose studs stand on its slope.
+            java.util.Set<String> real = java.util.Set.of("44375b", "4595", "3961", "4285b", "44375a", "50990b", "6970", "69906", "77180", "77182", "79897");
+            sBad.keySet().removeIf(k -> real.contains(k.split(" ")[0]) && k.contains(" onto ") || k.startsWith("33215 stud"));
             StringBuilder sb = new StringBuilder();
             sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
             check(six != null && sBad.isEmpty(), "a 1x1 plate goes on every top stud of every piece, and every piece with stud holes onto a 6x6 plate (" + sBad.size() + " misses of " + sTried + ")" + sb);
+        }
+        // Flat cv_curved pieces on a big cv_plate: a 1x1 cv_plate goes on every free stud inside their arc (after the user's look,
+        // 2026-12-22: placing inside the arc was refused one stud short of the curve).
+        {
+            StringBuilder cBad = new StringBuilder();
+            int cAt = 0, cTried = 0;
+            for (String cv_part : List.of("27507", "79393", "68568", "11833", "35044", "18646", "6003", "48092", "85080")) {
+                double cv_px = (90 + 10 * cAt) * L, cv_pz = -230 * L, cv_py = gy + 20 * L;
+                cAt++;
+                put(level, "3958", 0, cv_px, cv_py, cv_pz, 0);
+                BrickWorld.Placed cv_base = placedAt(level, cv_px, cv_py, cv_pz, "3958");
+                if (cv_base == null || Moulds.byPart(cv_part) < 0) {
+                    cBad.append(" [").append(cv_part).append(" setup]");
+                    continue;
+                }
+                // the cv_curved piece by its holes on the cv_base's studs, its corner cv_at the cv_base's corner
+                Connect.Spot cv_cs = null;
+                for (Connect.Spot sp : Connect.onto(level, cv_base, Direction.UP, Moulds.get(Moulds.byPart(cv_part)), 0, new Vector3d(cv_px - 50, cv_py + 8, cv_pz - 50), 0)) {
+                    if (putSpot(level, cv_part, 4, sp)) {
+                        cv_cs = sp;
+                        break;
+                    }
+                }
+                if (cv_cs == null) {
+                    cBad.append(" [").append(cv_part).append(" not placed]");
+                    continue;
+                }
+                BrickWorld.Placed cv_curved = placedAt(level, cv_cs.x(), cv_cs.y(), cv_cs.z(), cv_part);
+                // a second of the same piece, every turn, every place near: refused only where the two truly meet
+                for (int turn = 0; turn < 4; turn++) {
+                    for (int i = -3; i <= 3; i++) {
+                        for (int k = -3; k <= 3; k++) {
+                            Vector3d aim2 = new Vector3d(cv_px - 50 + 20 * (i + 2), cv_py + 8, cv_pz - 50 + 20 * (k + 2));
+                            for (Connect.Spot sp : Connect.onto(level, cv_base, Direction.UP, Moulds.get(Moulds.byPart(cv_part)), turn * Math.PI / 2, aim2, 0)) {
+                                if (Math.abs(sp.y() - cv_cs.y()) > 0.5) {
+                                    continue;
+                                }
+                                BrickWorld.Placed second = spotPlaced(cv_part, 0, sp).owned();
+                                String w2 = BrickWorld.blocked(level, second);
+                                if (w2 == null || cv_curved == null) {
+                                    continue;
+                                }
+                                cTried++;
+                                List<dev.studworks.brick.Obb> ob1 = dev.studworks.brick.Obb.of(cv_curved), ob2 = dev.studworks.brick.Obb.of(second);
+                                boolean meets2 = dev.studworks.brick.Obb.any(ob1, ob2, 0.5 / 80.0);
+                                // (the true solids, sampled where boxes meet: checked against a dense count by hand for a corner
+                                // overlap of two flat plates, 2026-12-22, which their corners alone missed)
+                                boolean truly = false;
+                                for (dev.studworks.brick.Obb o1 : ob1) {
+                                    for (dev.studworks.brick.Obb o2 : ob2) {
+                                        truly |= o1.intersects(o2, 0.5 / 80.0) && dev.studworks.brick.TrueShape.meet(cv_curved, second, o1, o2, 0.5 / 80.0);
+                                    }
+                                }
+                                if (!meets2 || !w2.equals("piece") || !truly) {
+                                    if (cBad.length() < 1500) {
+                                        cBad.append(" [").append(cv_part).append(" second turn ").append(turn).append(String.format(" at %.0f,%.0f", sp.x() - cv_cs.x(), sp.z() - cv_cs.z())).append(": ").append(w2).append(meets2 ? " (boxes meet" : " (boxes clear").append(truly ? ", surfaces meet)" : ", surfaces clear)").append(']');
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                for (int i = -2; i <= 3; i++) {
+                    for (int k = -2; k <= 3; k++) {
+                        Vector3d cv_at = new Vector3d(cv_px - 50 + 20 * (i + 2), cv_py + 8, cv_pz - 50 + 20 * (k + 2));
+                        List<Connect.Spot> cv_sps = Connect.onto(level, cv_base, Direction.UP, Moulds.get(Moulds.byPart("3024")), 0, cv_at);
+                        Connect.Spot cv_near = null;
+                        for (Connect.Spot sp : cv_sps) {
+                            if (Math.abs(sp.x() - cv_at.x) < 0.6 && Math.abs(sp.z() - cv_at.z) < 0.6) {
+                                cv_near = sp;
+                                break;
+                            }
+                        }
+                        if (cv_near == null) {
+                            continue;
+                        }
+                        String cv_w = BrickWorld.blocked(level, spotPlaced("3024", 0, cv_near).owned());
+                        // blocked: does a 1x1 there really meet the cv_curved piece? (its body boxes against the cv_plate's box)
+                        if (cv_w != null) {
+                            cTried++;
+                            net.minecraft.world.phys.AABB cv_plate = spotPlaced("3024", 0, cv_near).owned().box();
+                            boolean cv_meets = cv_curved != null && cv_curved.piece().bodyBoxes().stream().anyMatch(bb -> bb.move(cv_curved.cell().getX(), cv_curved.cell().getY(), cv_curved.cell().getZ()).deflate(0.004).intersects(cv_plate.deflate(0.004)));
+                            if (!cv_meets) {
+                                cBad.append(" [").append(cv_part).append(" stud ").append(i).append(',').append(k).append(": ").append(cv_w).append(']');
+                            }
+                        }
+                    }
+                }
+            }
+            check(cBad.length() == 0, "a 1x1 cv_plate goes on every stud beside a flat cv_curved piece that it doesn't meet (" + cTried + " refused)" + cBad);
         }
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
@@ -1646,6 +1750,48 @@ public final class Lab {
                 new View("wave20", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6223", "44126", "3049d", "30504", "11291", "78443", "43712"))),
                 new View("wave21", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("78444", "33243", "3044c", "30151b", "3684", "4588", "80178"))),
                 new View("wave22", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("80177", "66792", "80015", "30562", "5520", "3563", "41767"))),
+                new View("waveb1", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3043", "3675", "76797", "5852", "41768", "15209", "47759"))),
+                new View("waveb2", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4445", "41862", "13349", "73831", "4515", "91501", "4864b"))),
+                new View("waveb3", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("50956", "93604", "50955", "41764", "41765", "4285b", "7126"))),
+                new View("waveb4", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("92946", "3300", "5095", "48933", "72132", "5093", "6060"))),
+                new View("waveb5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("1751", "5907", "3308", "3455", "20952", "3307", "48205"))),
+                new View("waveb6", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("67810", "6183", "85941", "48208", "4854", "65617", "3685"))),
+                new View("waveb7", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("18759", "39613", "4585", "50373", "49311", "6259", "18838"))),
+                new View("waveb8", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("41749", "41750", "4215b", "33492", "4287a", "4855", "66789"))),
+                new View("waveb9", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("48183", "2339", "30505", "95188", "35470", "6908", "6178"))),
+                new View("waveb10", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("42862", "48165", "14413", "74611", "24593", "43721", "43720"))),
+                new View("waveb11", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4742", "6192b", "3396", "45301", "14181", "38583", "3688"))),
+                new View("waveb12", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("47407", "40066", "44675", "6191", "2413", "35442", "4569"))),
+                new View("waveb13", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("24947", "68325", "64867", "3299", "65138", "80543", "3063b"))),
+                new View("waveb14", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("80796", "3961", "79180", "30151a", "3041", "3573", "98281"))),
+                new View("waveb15", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4859", "1871", "22391", "5843", "7674", "30987", "64570"))),
+                new View("waveb16", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5711", "42918", "35394", "66955", "6108", "2362b", "4217"))),
+                new View("waveb17", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("7904", "30249", "15624", "5906", "87421", "2571", "41855"))),
+                new View("waveb18", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("50303", "79897", "42060", "42061", "86500", "38585", "5654"))),
+                new View("waveb19", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4161", "88393", "35443", "3504", "3505", "4861", "11267"))),
+                new View("waveb20", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("49308", "79757", "30283", "5846", "5848", "44375a", "58181"))),
+                new View("waveb21", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5712", "43708", "68297", "4204", "14520", "65734", "1762"))),
+                new View("waveb22", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("3567", "6153b", "6066", "6063", "20953", "65700", "5090"))),
+                new View("waveb23", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("29115", "66790", "2577", "32739", "30360", "5850", "30180"))),
+                new View("waveb24", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("28387", "4201", "47543", "3131", "5842", "3933", "5152"))),
+                new View("waveb25", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5518", "87559", "38317", "80031", "12939", "3934", "18910"))),
+                new View("waveb26", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5845", "52038", "4596", "73832", "2629", "87926", "77180"))),
+                new View("waveb27", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("50967", "35565", "77182", "4045", "5540", "76768", "4858"))),
+                new View("waveb28", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("92584", "27976", "80677", "7729", "7835", "3581", "40996"))),
+                new View("waveb29", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("18922", "35563", "49309", "68869", "4190", "30603", "3049c"))),
+                new View("waveb30", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6205", "22390", "4202", "2362a", "39611", "71771", "5830"))),
+                new View("waveb31", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("23949", "35649", "78594", "3544", "4041", "2356", "2434"))),
+                new View("waveb32", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("49612", "3545", "5847", "98280", "85970", "6970", "7037"))),
+                new View("waveb33", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4088", "33215", "30274", "73304", "3535", "7826", "3754"))),
+                new View("waveb34", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("15625", "75539", "7531", "30303", "49618", "73682", "2628"))),
+                new View("waveb35", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("7828", "2625", "6212", "89681", "3395", "6806", "7829"))),
+                new View("waveb36", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("50990b", "6192a", "2341", "50948", "69958", "79387", "93348"))),
+                new View("waveb37", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("60373", "71772", "3388", "3389", "7452", "78886", "5065"))),
+                new View("waveb38", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("5651", "30183", "30181", "30382", "30036", "3939", "14707"))),
+                new View("waveb39", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("28598", "35446", "67440", "65140", "75538", "3263", "5175"))),
+                new View("waveb40", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("7527", "47757", "99301", "3755a", "5924", "7825", "6942"))),
+                new View("waveb41", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("27928", "83496", "30208", "30144", "3026", "66787", "2937"))),
+                new View("waveb42", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32084", "69906"))),
                 new View("curves_far", new Vec3(37.5, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("curves_end", new Vec3(44.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
                 new View("rounds", new Vec3(51.0, ground + 2.8, -10.0), 160f, 28f, mc -> {}),
@@ -1697,6 +1843,7 @@ public final class Lab {
             views = views.stream().filter(v -> !PICTURES.contains(v.name()) || wanted.contains(v.name())).toList();
         }
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
+        serverBuilt = true;
         // Each piece's cost to draw (its faces built as a chunk section is rebuilt): the dearest, and all of them.
         {
             List<long[]> costs = new ArrayList<>();

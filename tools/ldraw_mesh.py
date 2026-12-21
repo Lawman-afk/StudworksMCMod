@@ -25,6 +25,8 @@ import ldraw_peek as lp  # noqa: E402
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "studworks", "meshes")
 STUDS = ("stud.dat", "stud2.dat", "stud2a.dat", "stud6.dat", "stud6a.dat", "stud10.dat", "stud13.dat", "stud15.dat", "stud17a.dat",
          "studp01.dat", "studel.dat", "studline.dat", "stud12.dat", "stud16.dat", "stud18a.dat", "stud20.dat", "stud22.dat", "stud22a.dat")
+SKIP_TUBES = True
+HIDDEN = []
 NOTE = ("stud", "clip", "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger", "axl2hol", "axl2ho", "axl3hol", "connhol")
 
 
@@ -69,6 +71,11 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
             inv = invert ^ invert_next ^ (det([a[0:3], a[3:6], a[6:9]]) < 0)
             invert_next = False
             if base in STUDS:
+                continue
+            if SKIP_TUBES and tris is not HIDDEN and (base.startswith("stud4") or base.startswith("stud3")):
+                # the underside's tubes: kept apart, not drawn (most of a big plate's faces), but counted for the part's
+                # bottom, its stud holes and its true solid
+                walk(cache, sub, mm, tt, HIDDEN, [], depth + 1, inv, cert)
                 continue
             walk(cache, sub, mm, tt, tris, notes, depth + 1, inv, cert)
         elif f[0] in ("3", "4") and len(f) >= 11:
@@ -179,6 +186,24 @@ TUBES_POST = ("stud3.dat", "stud3a.dat")
 HOLE_RINGS = ("peghole.dat", "npeghole.dat", "beamhole.dat", "peghole2.dat")   # (connhole marks a hole's middle: not a ring)
 
 
+def room(x, z, tris):
+    """Whether a stud fits up into the underside at (x, z): no face crosses the stud's space there (from 0.5 up to 4)."""
+    for t in tris:
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
+        d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+        if abs(d) < 1e-9:
+            continue
+        w1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d
+        w2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d
+        w3 = 1 - w1 - w2
+        if w1 < 0 or w2 < 0 or w3 < 0:
+            continue
+        y = w1 * ay + w2 * by + w3 * cy
+        if 0.5 < y < 4:
+            return False
+    return True
+
+
 def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
     """The part's joints from its LDraw primitives, in the mod's frame: studs {x, y, z, nx, ny, nz}; stud holes
     {x, z, y} (around each underside tube: a wide one has four, a 1-wide post two along the part's length; none found
@@ -246,7 +271,10 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
                 break
         else:
             merged.append(t)
-    if not holes and not merged and not clips and bottom:
+    tubes_found = bool(holes)
+    raised = any(h[2] > 0.5 for h in holes)
+    if (not merged and not clips or holes) and bottom:
+        # (with tubes too: an arch's legs have flat undersides, its tubes are under its raised middle)
         # No tube to go by: the stud grid of the underside's flat part, from its edge (a 1x2 brick without its tube;
         # an inverted curve's flat end only).
         # cells on the stud grid (lined up with the part's studs, or its underside's edge), each with the underside
@@ -259,8 +287,23 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
             for z in [oz + 20 * k for k in range(-12, 13)]:
                 if not (blo[0] - 10 < x < bhi[0] + 10 and blo[1] - 10 < z < bhi[1] + 10):
                     continue
-                if any(abs(p[0] - x) < 9.5 and abs(p[2] - z) < 10.5 or abs(p[0] - x) < 10.5 and abs(p[2] - z) < 9.5 for p in bottom):
-                    holes.append((round(x, 2), round(z, 2), 0.0))
+                if tubes_found and not room(x, z, joints.tris):
+                    continue                                    # (no room for a stud there: a dish's rim, a solid end)
+                if not tubes_found:
+                    if any(abs(p[0] - x) < 9.5 and abs(p[2] - z) < 10.5 or abs(p[0] - x) < 10.5 and abs(p[2] - z) < 9.5 for p in bottom):
+                        holes.append((round(x, 2), round(z, 2), 0.0))
+                else:
+                    # beside tubes, a cell walled round on three sides at least (an arch's leg, a brick's end), not a
+                    # thin rim crossing it (an inverted dish's)
+                    sides = 0
+                    for ax, sg in ((0, -1), (0, 1), (2, -1), (2, 1)):
+                        other = 2 if ax == 0 else 0
+                        c = x if ax == 0 else z
+                        oc = z if ax == 0 else x
+                        if any(abs(p[ax] - (c + sg * 10)) < 2 and abs(p[other] - oc) < 8 for p in bottom):
+                            sides += 1
+                    if sides >= (4 if raised else 3):   # (beside raised tubes, as a dish's or an arch's: walled round, an arch's leg)
+                        holes.append((round(x, 2), round(z, 2), 0.0))
     if bottom_all is not None:
         # each hole at the underside's height in its cell (a 2/3 plate's tubes start high; studs still come in from
         # below), and only where the underside is (round a tube at a dome's tip, the tube itself)
@@ -297,11 +340,13 @@ def main():
     for arg in sys.argv[2:]:
         part, key = arg.split("=")
         tris, notes = [], []
+        HIDDEN.clear()
         walk(cache, part + ".dat", ident, (0, 0, 0), tris, notes)
+        hidden_raw = list(HIDDEN)
         if not tris:
             print(part, "no geometry")
             continue
-        ybot = max(p[1] for t, _ in tris for p in t)
+        ybot = max(p[1] for t, _ in tris + hidden_raw for p in t)
         # LDraw (x, y down, z) to the mod's frame: x, bottom - y, -z
         # (LDraw's y points down: turning it up and z about is a turn, so the winding holds; which way "counter-
         # clockwise from outside" faces in this frame is found once, by the sign of the volume the faces enclose)
@@ -313,6 +358,9 @@ def main():
                 vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
         if vol < 0:
             conv = [([t[0], t[2], t[1]], two) for t, two in conv]
+        hid = [[(p[0], ybot - p[1], -p[2]) for p in t] for t, two in hidden_raw if not two]
+        if vol < 0:
+            hid = [[t[0], t[2], t[1]] for t in hid]
         one = [t for t, two in conv if not two]
         both = [t for t, two in conv if two]
         flat = one + both
@@ -320,9 +368,19 @@ def main():
         lo = [min(p[i] for t in flat for p in t) for i in range(3)]
         hi = [max(p[i] for t in flat for p in t) for i in range(3)]
         # the underside's points (the corners of faces lying on it), for stud holes where no tube says
-        bottom = [p for t in flat for p in t if p[1] < 1.5]
+        bottom = [p for t in flat + hid for p in t if p[1] < 1.5]
+        # along the underside's edges every 2 LDU (a leg's underside is one face: its corners alone miss its sides)
+        for t in flat + hid:
+            for i in range(3):
+                pa, pb = t[i], t[(i + 1) % 3]
+                if pa[1] < 1.5 and pb[1] < 1.5:
+                    n = int(math.dist(pa, pb) // 2)
+                    for k in range(1, n):
+                        f = k / n
+                        bottom.append(tuple(pa[c] + (pb[c] - pa[c]) * f for c in range(3)))
+        joints.tris = flat + hid
         # every corner low in the part (below its middle), for each hole's height
-        low = [p for t in flat for p in t if p[1] < (lo[1] + hi[1]) / 2]
+        low = [p for t in flat + hid for p in t if p[1] < (lo[1] + hi[1]) / 2]
         studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom, low)
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
             f.write(b"SWM2")
@@ -340,6 +398,10 @@ def main():
                 f.write(struct.pack(">i", len(group)))
                 for g in group:
                     f.write(struct.pack(">%df" % n, *g))
+            # the hidden faces (the underside's tubes): for the true solid only
+            f.write(struct.pack(">i", len(hid)))
+            for t in hid:
+                f.write(struct.pack(">9f", *(c for p in t for c in p)))
         title = lp.fetch(cache, part + ".dat").splitlines()[0][2:].strip()
         print("== %s %s -> %s: %d one-sided + %d two-sided triangles (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
               % (part, title, key, len(one), len(both), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))

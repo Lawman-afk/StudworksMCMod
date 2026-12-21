@@ -697,6 +697,23 @@ by the port tools. Every feature goes to every version.
   14,016 boxes before, 36 ms and 5,583 boxes after, the most 48. The Lab logs both timings (drawing every piece;
   the cells' shapes).
 
+## As built: wave two, true shapes, lighter meshes (2026-12-22, 26.3)
+- Wave two: 289 more plain stud pieces (737 moulds); the plain rectangles among both waves (the 6x24 plate, the
+  8x16 brick and the like) are built as boxes (their files had thousands of faces).
+- True shapes: where boxes of a piece drawn from its LDraw file meet another's, `TrueShape` tests points there (its
+  corners and face middles, a grid through the meeting) against the true solids (a ray's crossings of their faces):
+  two curved pieces fitted along one arc no longer meet by their boxes' steps (after the user's look: a second
+  macaroni inside the first was refused). Studs against such a piece the same. Checked by hand (dense sampling)
+  for a corner overlap of two cutout plates, which is real.
+- Meshes leave the underside's tubes undrawn (kept in the file as hidden faces: the part's bottom, its stud holes
+  and its true solid count them): drawing every piece once 607,550 quads before, 392,838 after; the heaviest
+  13,660 to 5,864.
+- The joint reader: stud holes also on the underside's grid beside tubes (an arch's legs: cells walled on three
+  sides, four beside raised tubes, with room for a stud), along faces' edges, not only their corners.
+- The Lab's client waits for the server's build before its views (with 737 pieces the build outlasted the wait).
+  Item model stand-ins clamped to Minecraft's -16..32.
+- Coverage: 84.9 % of pieces, 15.5 % of sets wholly buildable, 24.9 % at 95 %+, 69.5 % at 75 %+, a typical set 85.5 %.
+
 ## Decision log
 
 | Date | Decision | The user's words |
@@ -761,3 +778,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Faster test runs (checks only); gaps round side studs closed | "theres small gaps in the 1x1 with studs on two sides. Also that really long checking process you do, how ineffiecent is it right now?" |
 | 2026-12-22 | A wave of 155 plain stud pieces from their LDraw files | "lets do another large wave of pieces ... weird shapes of a normal studd piece" |
 | 2026-12-22 | LDraw-drawn pieces' collision boxes snapped in the cell shape | "Im noticing a bit of lag when im flying around the bricks" |
+| 2026-12-22 | Wave two (289 pieces); true shapes where boxes of LDraw-drawn pieces meet; tubes undrawn | "lets do the 330 more plain stud pieces ... flat curve pieces ... prevented placement of another on the inner side of their arc" |

@@ -934,7 +934,8 @@ public final class Connect {
                 List<Obb> pBody = Obb.of(p);
                 for (int i = 0; i < hStuds.size(); i++) {
                     if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)
-                            && !inPinHole(hStuds.get(i), p) && !clearOfShafts(hStuds.get(i), p)) {
+                            && !inPinHole(hStuds.get(i), p) && !clearOfShafts(hStuds.get(i), p)
+                            && (!TrueShape.of(p) || TrueShape.studInside(p, worldLdu(hStuds.get(i).at, p, h), hStuds.get(i).n, PLAY))) {
                         return "studs";
                     }
                 }
@@ -945,7 +946,8 @@ public final class Connect {
                 }
                 for (int i = 0; i < pStuds.size(); i++) {
                     if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)
-                            && !inPinHole(pStuds.get(i), h) && !clearOfShafts(pStuds.get(i), h)) {
+                            && !inPinHole(pStuds.get(i), h) && !clearOfShafts(pStuds.get(i), h)
+                            && (!TrueShape.of(h) || TrueShape.studInside(h, worldLdu(pStuds.get(i).at, h, p), pStuds.get(i).n, PLAY))) {
                         return "studs";
                     }
                 }
@@ -1020,6 +1022,11 @@ public final class Connect {
             }
         }
         return false;
+    }
+
+    /** A stud's point (world LDU at the stud's piece's scale) as world LDU at the body's scale. */
+    private static Vector3d worldLdu(Vector3d at, BrickWorld.Placed body, BrickWorld.Placed studs) {
+        return new Vector3d(at).mul(body.piece().lduPerBlock() / (double) studs.piece().lduPerBlock());
     }
 
     /** Whether a stud is a hollow one a bar of the other piece goes into (its middle within the bar's join). */

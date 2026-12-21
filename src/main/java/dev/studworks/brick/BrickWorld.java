@@ -115,7 +115,8 @@ public final class BrickWorld {
     private static boolean overlap(Placed a, List<Obb> aBoxes, Placed b, List<Obb> bBoxes) {
         boolean aShaft = !a.piece().shape().shafts().isEmpty(), bShaft = !b.piece().shape().shafts().isEmpty();
         List<org.joml.Vector3d[]> joins = Connect.barJoins(a, b);
-        if (!aShaft && !bShaft && joins.isEmpty()) {
+        boolean trueShape = TrueShape.of(a) || TrueShape.of(b);
+        if (!aShaft && !bShaft && joins.isEmpty() && !trueShape) {
             return Obb.any(aBoxes, bBoxes, PLAY);
         }
         double l = a.piece().lduPerBlock();
@@ -127,8 +128,9 @@ public final class BrickWorld {
                 if (bShaft && Connect.seated(b, j, a) || inJoin(bBoxes.get(j), joins, l)) {
                     continue;
                 }
-                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY) && !overlapInJoin(aBoxes.get(i), bBoxes.get(j), joins, l)) {
-                    return true;
+                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY) && !overlapInJoin(aBoxes.get(i), bBoxes.get(j), joins, l)
+                        && (!trueShape || TrueShape.meet(a, b, aBoxes.get(i), bBoxes.get(j), PLAY))) {
+                    return true;                                // (a piece drawn from its file: its true shape there decides)
                 }
             }
         }
