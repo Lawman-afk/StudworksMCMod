@@ -8,6 +8,9 @@ import java.util.List;
  * only ever added at the end.
  */
 public final class Palette {
+    /** Every amount {@link Colour#opacity} gives a transparent colour: each has its texture, plastic_trans_(amount). */
+    public static final List<Integer> OPACITIES = List.of(85, 115, 140, 150, 160, 175, 190);
+
     public record Colour(String key, int ldraw, int rgb, boolean transparent) {
         Colour(String key, int ldraw, int rgb) {
             this(key, ldraw, rgb, false);
@@ -18,7 +21,7 @@ public final class Palette {
          * from trans-clear's glass to trans-dark-blue's and smoke's deep tint (after the user's look, 2026-12-21: one
          * milky amount for every colour).
          */
-        public int opacity() {
+        public int opacity() {                                  // (one of OPACITIES)
             if (!transparent) {
                 return 255;
             }

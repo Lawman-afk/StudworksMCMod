@@ -1646,7 +1646,8 @@ def main():
     # Plain white plastic: the colour comes from the tint, the shading from the light.
     png(ASSETS / "textures/block/plastic.png", 16, (255, 255, 255, 255))
     # Transparent plastic: the same white, see-through (the tint gives the colour).
-    png(ASSETS / "textures/block/plastic_trans.png", 16, (255, 255, 255, 255))   # (each colour's own see-through amount is its tint's alpha: Palette.opacity)
+    for a in (85, 115, 140, 150, 160, 175, 190):   # Palette.OPACITIES: in the texture, for shader packs leave a tint's alpha out
+        png(ASSETS / f"textures/block/plastic_trans_{a}.png", 16, (255, 255, 255, a))
     lang = {
         "itemGroup.studworks": "Studworks",
         "item.studworks.piece": "%1$s %2$s",

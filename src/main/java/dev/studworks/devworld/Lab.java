@@ -2592,7 +2592,8 @@ public final class Lab {
                 new View("deco", new Vec3(69.0, ground + 2.4, -9.4), 180f, 32f, mc -> hotbar(mc, List.of("2423", "30153", "11055", "64648", "33320", "6126b", "2489"))),
                 new View("deco2", new Vec3(69.0, ground + 1.8, -11.6), 180f, 30f, mc -> hotbar(mc, List.of("33051", "33085", "89522", "87747", "30176", "2417", "3829c01"))),
                 new View("trans", new Vec3(79.4, ground + 1.3, -9.0), 180f, 22f, mc -> {}),
-                new View("trans_wide", new Vec3(79.0, ground + 2.0, -6.8), 180f, 24f, mc -> {}),
+                new View("trans_wide", new Vec3(79.0, ground + 2.0, -6.8), 180f, 24f, mc -> transHotbar(mc, true)),
+                new View("trans_done", new Vec3(79.0, ground + 2.0, -6.8), 180f, 24f, mc -> transHotbar(mc, false)),
                 new View("batch5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6091", "24201", "47457", "32803", "4871", "99206", "18980"))),
                 new View("batch5b", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32013", "6536", "32140", "6632", "11090", "2817", "3709b"))),
                 new View("batch5c", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("29120", "49307", "98283", "87552", "6231", "26604", "22385"))),
@@ -2796,7 +2797,11 @@ public final class Lab {
         // pictures and the views checks need): a run for the checks takes a minute, not four (2026-12-22).
         String want = System.getProperty("studworks.labViews", "all");
         if (!want.equals("all")) {
+            boolean only = want.startsWith("only,");             // ("only,trans,trans_wide": those pictures and nothing else, its checks no matter)
             Set<String> wanted = Set.of(want.split(","));
+            if (only) {
+                views = views.stream().filter(v -> wanted.contains(v.name())).toList();
+            }
             views = views.stream().filter(v -> !PICTURES.contains(v.name()) || wanted.contains(v.name())).toList();
         }
         Studworks.LOGGER.info("Lab: {} pieces placed", pieceCount);
@@ -3176,6 +3181,22 @@ public final class Lab {
         } catch (ReflectiveOperationException e) {
             Studworks.LOGGER.warn("Lab: could not choose a creative tab", e);
         }
+    }
+
+    /** See-through pieces in the hand and the hotbar. */
+    private static void transHotbar(Minecraft mc, boolean have) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        List<Integer> clear = java.util.stream.IntStream.range(0, dev.studworks.brick.Palette.ALL.size())
+                .filter(i -> dev.studworks.brick.Palette.get(i).transparent()).boxed().toList();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            for (int i = 0; i < 9; i++) {
+                if (i != BOOK_SLOT) {
+                    p.getInventory().setItem(i, have ? PieceItem.stack(Moulds.byPart("3001"), clear.get(i % clear.size()), 1)
+                            : net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            }
+        });
     }
 
     private static void hotbar(Minecraft mc, List<String> parts) {

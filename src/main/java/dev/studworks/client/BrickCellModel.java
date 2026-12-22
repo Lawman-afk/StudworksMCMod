@@ -40,7 +40,11 @@ import org.joml.Vector3f;
 public final class BrickCellModel {
     public static final Identifier TYPE = Identifier.fromNamespaceAndPath(Studworks.MODID, "brick_cell");
     public static final Identifier PLASTIC = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
-    public static final Identifier PLASTIC_TRANS = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans");
+
+    /** The texture of a see-through amount (Palette.OPACITIES). It is in the texture: Complementary and other shader packs leave out a tint's alpha. */
+    static Identifier trans(int opacity) {
+        return Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans_" + opacity);
+    }
 
     private BrickCellModel() {}
 
@@ -59,12 +63,15 @@ public final class BrickCellModel {
 
         @Override
         public BlockStateModel bake(ModelBaker baker) {
-            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()),
-                    baker.materials().get(new Material(PLASTIC_TRANS, true), () -> TYPE.toString()));
+            java.util.Map<Integer, Material.Baked> clear = new java.util.HashMap<>();
+            for (int o : dev.studworks.brick.Palette.OPACITIES) {
+                clear.put(o, baker.materials().get(new Material(trans(o), true), () -> TYPE.toString()));
+            }
+            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()), java.util.Map.copyOf(clear));
         }
     }
 
-    public record Baked(Material.Baked plastic, Material.Baked clear) implements DynamicBlockStateModel {
+    public record Baked(Material.Baked plastic, java.util.Map<Integer, Material.Baked> clear) implements DynamicBlockStateModel {
         @Override
         public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
             ModelData data = level.getModelData(pos);
@@ -96,17 +103,19 @@ public final class BrickCellModel {
     }
 
     /** The pieces as baked quads. */
-    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, Material.Baked plastic, Material.Baked clear) {
+    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, Material.Baked plastic,
+            java.util.Map<Integer, Material.Baked> clear) {
         List<BakedQuad> out = new ArrayList<>();
         // (one material a colour and one normal a direction, shared by all their faces)
         java.util.Map<Integer, BakedQuad.MaterialInfo> materials = new java.util.HashMap<>();
         java.util.Map<Integer, BakedNormals> normals = new java.util.HashMap<>();
-        long[] uv = {middle(plastic), middle(clear)};
         PieceMesher.Sink sink = (a, b, c, d, n, facing, colour) -> {
-            boolean trans = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET).transparent();
-            BakedQuad.MaterialInfo m = materials.computeIfAbsent(colour, k -> BakedQuad.MaterialInfo.of(trans ? clear : plastic,
+            dev.studworks.brick.Palette.Colour is = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET);
+            boolean trans = is.transparent();
+            Material.Baked texture = trans ? clear.get(is.opacity()) : plastic;
+            BakedQuad.MaterialInfo m = materials.computeIfAbsent(colour, k -> BakedQuad.MaterialInfo.of(texture,
                     trans ? Transparency.TRANSLUCENT : Transparency.NONE, k, null, 0, false));
-            long at = uv[trans ? 1 : 0];
+            long at = middle(texture);
             out.add(new BakedQuad(new Vector3f(a), new Vector3f(b), new Vector3f(c), new Vector3f(d), at, at, at, at, facing, m,
                     normals.computeIfAbsent(BakedNormals.pack(n), BakedNormals::of), BakedColors.DEFAULT));
         };
