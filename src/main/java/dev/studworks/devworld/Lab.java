@@ -2338,7 +2338,7 @@ public final class Lab {
     private static void build(ServerLevel level) {
         var commands = level.getServer().getCommands();
         var source = level.getServer().createCommandSourceStack().withSuppressedOutput();
-        for (String c : List.of("gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "time set 6000",
+        for (String c : List.of("gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false", "time set 6000",
                 "weather clear")) {
             commands.performPrefixedCommand(source, c);
         }

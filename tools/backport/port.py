@@ -952,6 +952,8 @@ FILE_FIXES: dict[str, list] = {
         swap("        SWRegistry.register(modBus);\n", "        SWRegistry.register(modBus);\n        dev.studworks.port.transfer.Capabilities.register(modBus);\n"),
     ],
     "src/main/java/dev/studworks/devworld/Lab.java": [
+        swap('"gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false"',
+             '"gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false"'),
         resub(r"\n[^\n]*inactivityFpsLimit\(\)[^\n]*", ""),
         resub(r"\.getInventory\(\)\.setSelectedSlot\(([^;]+)\);", r".getInventory().selected = \1;"),
         swap("SignText.Mutable text = sign.getText(SignTextSlot.FRONT).asMutable();", "SignText text = sign.getText(true);"),
