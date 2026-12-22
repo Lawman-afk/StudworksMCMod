@@ -218,6 +218,7 @@ public final class Lab {
         check(stands(level, "ground", 8) && stands(level, "on", 8) && Connect.joined(HAND_SIZES.get("ground"), HAND_SIZES.get("on")) && stands(level, "mini", 32),
                 "a brick put on the ground takes the size chosen, one put on it takes the brick's size, whatever is chosen (" + HAND_SIZES + ")");
         check(stands(level, "grown", 2), "a lifted build set down at twice its size stands there at that size");
+        check(besideResult.isEmpty(), "a 1x1 goes right beside another on the ground, all round, at every size: " + besideResult);
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
         check(takeCopy.startsWith("taken"), "a piece of a build set down turned (as the Copier does) can be taken: " + takeCopy);
@@ -633,6 +634,11 @@ public final class Lab {
     /** One house at every size (z 24..), sizes that join only their own kind, and a set of 3,000 pieces in one block. */
     private static void sizes(ServerLevel level, double gy) {
         sign(level, -61, ground, 23, "One house at", "all six sizes", "(B changes the", "size you place)");
+        for (int k = 0; k < Piece.SCALES.size(); k++) {         // (for the "beside" view: a 1x1 on the block's studs)
+            int s = Piece.SCALES.get(k);
+            double off = (Math.min(s / 2, 5) + 0.5) / s;
+            BrickWorld.place(level, BrickWorld.at(Moulds.byPart("3005"), 1, (-52 + 2.0 * k + off) * 20 * s, ground * 20.0 * s, (-5 + off) * 20 * s, new org.joml.Quaternionf(), s));
+        }
         StringBuilder bad = new StringBuilder();
         // every size: a brick on a brick, a pin in a beam's hole, a hinge that turns
         for (int s : Piece.SCALES) {
@@ -795,6 +801,70 @@ public final class Lab {
         check(cut.isEmpty(), "big pieces' shares by block add up to the whole piece:" + cut);
     }
 
+    /**
+     * A 1x1 brick (and plate) beside another on the ground, at every size, from near and far: aimed at the ground of each
+     * of the 8 places round it, and at points up its two near sides. Each must go right there, on the ground.
+     */
+    private static void beside(Minecraft mc) {
+        StringBuilder bad = new StringBuilder();
+        int tried = 0, oldMissed = 0, wrong = 0;
+        double y0 = ground;
+        for (int k = 0; k < Piece.SCALES.size(); k++) {
+            int s = Piece.SCALES.get(k), l = 20 * s;
+            double stud = 1.0 / s, off = (Math.min(s / 2, 5) + 0.5) / s, cx = -52 + 2.0 * k + off, cz = -5 + off;
+            for (double[] stand : new double[][] {{0.5, -0.6}, {-1.3, -2.0}, {0.2, -3.2}}) {
+                Vec3 eye = new Vec3(cx + stand[0], y0 + mc.player.getEyeHeight(), cz - stud + stand[1]);
+                mc.player.snapTo(eye.x, y0, eye.z);
+                for (String part : new String[] {"3005", "3024"}) {
+                    double tall = part.equals("3005") ? 24.0 / l : 8.0 / l;
+                    List<Vec3[]> aims = new ArrayList<>();       // what to look at, and where the piece should go
+                    for (int i = -1; i <= 1; i++) {
+                        for (int j = -1; j <= 1; j++) {
+                            for (double[] in : new double[][] {{0, 0}, {-i * 0.4, -j * 0.4}}) {
+                                if (i != 0 || j != 0) {
+                                    aims.add(new Vec3[] {new Vec3(cx + (i + in[0]) * stud, y0, cz + (j + in[1]) * stud), new Vec3(cx + i * stud, y0, cz + j * stud)});
+                                }
+                            }
+                        }
+                    }
+                    for (double up : new double[] {0.1, 0.3, 0.5, 0.7, 0.9}) {
+                        aims.add(new Vec3[] {new Vec3(cx, y0 + up * Math.min(tall, 24.0 / l), cz - stud / 2), new Vec3(cx, y0, cz - stud)});
+                    }
+                    for (Vec3[] a : aims) {
+                        Vec3 d = a[0].subtract(eye);
+                        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+                        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
+                        boolean ground = a[0].y == y0;
+                        if (d.length() > mc.player.blockInteractionRange() - 0.1 || ground && dev.studworks.brick.PieceRay.look(mc.player) != null) {
+                            continue;                           // (out of reach, or hidden behind the brick)
+                        }
+                        if (!ground && s < 16) {
+                            continue;                           // (a big one's side takes the height aimed at, as it always has)
+                        }
+                        tried++;
+                        for (boolean old : new boolean[] {true, false}) {
+                            BrickWorld.Placed p = Placing.wouldGo(mc, Moulds.byPart(part), s, old);
+                            net.minecraft.world.phys.AABB b = p == null ? null : p.box();
+                            boolean right = b != null && Math.abs(b.getCenter().x - a[1].x) < stud * 0.05 && Math.abs(b.getCenter().z - a[1].z) < stud * 0.05 && Math.abs(b.minY - y0) < stud * 0.05;
+                            if (!right && old) {
+                                oldMissed++;
+                            } else if (!right) {
+                                wrong++;
+                                if (bad.length() < 700) {
+                                    bad.append(" [").append(part).append(" at ").append(s).append(" from ").append(stand[1]).append(ground ? " ground " : " side ")
+                                            .append(a[1].subtract(cx, y0, cz).scale(s)).append(" -> ").append(b == null ? "none" : b.getCenter().subtract(cx, y0, cz).scale(s)).append(']');
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Studworks.LOGGER.info("Lab: placing beside a 1x1: {} aims, {} missed by the game's own ray, {} now", tried, oldMissed, wrong);
+        besideResult = tried > 150 && wrong == 0 ? "" : tried + " aims, " + wrong + " wrong" + bad;
+    }
+
+    private static String besideResult = "not run";
     private static BlockPos miniAt;
     /** What the size views put down by aiming, as a right-click does. */
     private static final java.util.Map<String, BrickWorld.Placed> HAND_SIZES = new java.util.HashMap<>();
@@ -2282,6 +2352,7 @@ public final class Lab {
                     HAND_SIZES.put("grown", Placing.setDownNow(mc));
                     Placing.setSize(4);
                 }),
+                new View("beside", new Vec3(-45, ground, -8), 0f, 60f, Lab::beside),
                 new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
                 new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)),

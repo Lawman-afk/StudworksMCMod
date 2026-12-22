@@ -67,8 +67,8 @@ blocks is one scale number, which is what makes the size scalable.
 (Shift+B the other way) for the held piece, the lifted build and a set whose base isn't placed yet. There is no
 separate Model Shrinker: the Build Lifter does it (lift, B, set down; every part keeps its place in LDU). A held piece
 takes the size of the piece it clicks onto; a lifted build keeps its own and stands on pieces of any other size. Not
-built yet: the player's own size and "Fit to build". Plastic costs the same at every size: a piece carries no size, so
-its price can't know where it will go (a cost by volume would need pieces to keep one; the user's to say).
+built yet: the player's own size and "Fit to build". Plastic costs the same at every size, for good (the user, 2026-12-22: "Let's not
+worry about the plastic cost, thats mainly there for substance, not for restriction").
 
 **Scalable size (the user's suggestion, 2026-12-20: "What about making the size scalable?").** Proposed:
 - **Each build has its own scale**, picked from fixed steps:
@@ -825,3 +825,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Only the fresh Brick Lab is kept in the test instance | "I dont need the worlds saved. Just the fresh one everytime." |
 | 2026-12-22 | Two halves of a hinge, ball joint or door stop where their true solids meet (HingeSolid), not a turn early; doors open outward only; clipped-in panes never turn | "A lot of the hinge ones stop short of how far they can move ... And the mail box one collides into itself" |
 | 2026-12-22 | Sizes: B for the held piece, the lifted build and a set's base, 1 to 32 studs a block; sizes never join; the Build Lifter is the Model Shrinker; big pieces drawn block by block, miniatures without their hidden faces | "the next step is the scaling of pieces/builds up and down to the sizes mentioned earlier" |
+| 2026-12-22 | Aiming lets the ray through brick cells to the ground beside a piece; on miniatures a side aim keeps to the layer aimed at; Plastic costs the same at every size | "the 1x1 brick at the smallest scale the placing was really bad and wouldnt let me place right next to it on the same layer. Let's not worry about the plastic cost" |

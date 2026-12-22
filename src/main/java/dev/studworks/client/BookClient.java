@@ -219,7 +219,8 @@ public final class BookClient {
 
     /** The block a model's base goes in for the aim: the space in front of the face aimed at. */
     private static @Nullable BlockPos aimedBase(Minecraft mc) {
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        BlockHitResult hit = Placing.surface(mc);
+        if (hit.getType() == HitResult.Type.BLOCK) {
             return hit.getBlockPos().relative(hit.getDirection());
         }
         return null;

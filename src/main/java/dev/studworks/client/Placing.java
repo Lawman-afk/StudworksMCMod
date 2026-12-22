@@ -325,9 +325,7 @@ public final class Placing {
             }
             a = sized;
         }
-        if (!(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
-            return;
-        }
+        BlockHitResult hr = surface(mc);
         if (a != buildOf || ++buildAge > 10) {
             BUILD_FITS.clear();
             buildOf = a;
@@ -459,6 +457,12 @@ public final class Placing {
         }
     }
 
+    /** The block's face the player looks at within reach, past any brick cells (a miss: none). */
+    static BlockHitResult surface(Minecraft mc) {
+        Vec3 eye = mc.player.getEyePosition();
+        return PieceRay.past(mc.player, eye, eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange())), net.minecraft.world.level.ClipContext.Block.OUTLINE);
+    }
+
     /**
      * Where the held piece goes for the player's aim: measured from a cell, snapped to the studs of what is aimed at.
      * Sets {@link #fits}.
@@ -467,9 +471,10 @@ public final class Placing {
         fits = false;
         pin = null;
         if (!(held.getItem() instanceof PieceItem item) || mc.player == null || mc.level == null
-                || !(mc.hitResult instanceof BlockHitResult hr) || hr.getType() != HitResult.Type.BLOCK) {
+                || mc.player.isSpectator()) {
             return null;
         }
+        BlockHitResult hr = surface(mc);
         BrickWorld.Placed snapped = BookClient.snap(mc, held);
         if (snapped != null) {
             fits = BrickWorld.blocked(mc.level, snapped.owned()) == null;
@@ -500,7 +505,11 @@ public final class Placing {
                 scale = ph.piece().scale();
             }
         }
+        if (ph == null && under == null && hr.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
         int l = Mould.STUD * scale;
+        boolean mini = scale >= 16;
         if (ph != null) {
             // On a piece's studs (top or side) or under it: a stud of one in a hole of the other, the nearest place that fits.
             Vec3 p = ph.point().scale(l);
@@ -557,10 +566,10 @@ public final class Placing {
             switch (ph.face()) {
                 case UP -> y = ty1;
                 case DOWN -> y = ty0 - h;
-                case EAST -> { x = tx1 + hx; y = snapY(p.y, ty0, h); }
-                case WEST -> { x = tx0 - hx; y = snapY(p.y, ty0, h); }
-                case SOUTH -> { z = tz1 + hz; y = snapY(p.y, ty0, h); }
-                case NORTH -> { z = tz0 - hz; y = snapY(p.y, ty0, h); }
+                case EAST -> { x = tx1 + hx; y = snapY(p.y, ty0, h, mini); }
+                case WEST -> { x = tx0 - hx; y = snapY(p.y, ty0, h, mini); }
+                case SOUTH -> { z = tz1 + hz; y = snapY(p.y, ty0, h, mini); }
+                case NORTH -> { z = tz0 - hz; y = snapY(p.y, ty0, h, mini); }
             }
         } else {
             Vec3 p = (under != null ? under.point() : hr.getLocation()).scale(l);
@@ -577,10 +586,10 @@ public final class Placing {
             switch (face) {
                 case UP -> y = p.y;
                 case DOWN -> y = p.y - h;
-                case EAST -> { x = p.x + hx; y = snapY(p.y, bottom, h); }
-                case WEST -> { x = p.x - hx; y = snapY(p.y, bottom, h); }
-                case SOUTH -> { z = p.z + hz; y = snapY(p.y, bottom, h); }
-                case NORTH -> { z = p.z - hz; y = snapY(p.y, bottom, h); }
+                case EAST -> { x = p.x + hx; y = snapY(p.y, bottom, h, mini); }
+                case WEST -> { x = p.x - hx; y = snapY(p.y, bottom, h, mini); }
+                case SOUTH -> { z = p.z + hz; y = snapY(p.y, bottom, h, mini); }
+                case NORTH -> { z = p.z - hz; y = snapY(p.y, bottom, h, mini); }
             }
         }
         BrickWorld.Placed placed = at(mouldIndex, colour, x, y, z, yaw, scale);
@@ -592,6 +601,23 @@ public final class Placing {
             if (ok.test(onStuds)) {
                 placed = onStuds;
                 fits = true;
+            }
+        }
+        if (!fits && mini && !side) {
+            // A miniature's stud is a few pixels: a place taken gives way to the free one next to it nearest the aim.
+            Vec3 p = (ph != null ? ph.point() : under != null ? under.point() : hr.getLocation()).scale(l);
+            double best = Double.MAX_VALUE;
+            BrickWorld.Placed near = placed;
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
+                    double nx = x + i * Mould.STUD, nz = z + j * Mould.STUD, d = (nx - p.x) * (nx - p.x) + (nz - p.z) * (nz - p.z);
+                    BrickWorld.Placed tryAt = at(mouldIndex, colour, nx, near.cell().getY() * (double) l + near.piece().y(), nz, yaw, scale);
+                    if (d < best && ok.test(tryAt)) {
+                        best = d;
+                        placed = tryAt;
+                        fits = true;
+                    }
+                }
             }
         }
         if (!fits && side) {
@@ -662,6 +688,13 @@ public final class Placing {
         return buildRef;
     }
 
+    /** Dev check (devworld.Lab): where a piece would go from here at a size, and if it fits; {@code old}: aimed by the game's own ray. */
+    public static BrickWorld.@Nullable Placed wouldGo(Minecraft mc, int mould, int scale, boolean old) {
+        BlockHitResult hr = old && mc.player.pick(mc.player.blockInteractionRange(), 1f, false) instanceof BlockHitResult b ? b : surface(mc);
+        BrickWorld.Placed at = aimFor(mc, hr, mould, 0, p -> BrickWorld.blocked(mc.level, p.owned()) == null, -1, false, scale, false);
+        return fits ? at : null;
+    }
+
     /** Dev check (devworld.Lab): whether the held piece fits where the aim puts it now. */
     public static boolean fitsNow(Minecraft mc) {
         InteractionHand hand = pieceHand(mc);
@@ -673,8 +706,14 @@ public final class Placing {
         return base + Math.round((v - base) / Mould.STUD) * (double) Mould.STUD;
     }
 
-    /** A height on the plate grid from {@code base}, the piece's middle nearest the aim. */
-    private static double snapY(double aimY, double base, double h) {
+    /**
+     * A height on the plate grid from {@code base}, the piece's middle nearest the aim. On a miniature the layer aimed at
+     * instead, counted in the piece's own heights: a third of its side is too few pixels to choose by.
+     */
+    private static double snapY(double aimY, double base, double h, boolean mini) {
+        if (mini) {
+            return base + Math.floor((aimY - base) / h + 1e-4) * h;
+        }
         return base + Math.round((aimY - base - h / 2) / Mould.PLATE) * (double) Mould.PLATE;
     }
 

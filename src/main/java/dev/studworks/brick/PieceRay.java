@@ -43,8 +43,8 @@ public final class PieceRay {
     public static @Nullable Hit along(BlockGetter level, Vec3 from, Vec3 to, net.minecraft.world.entity.@Nullable Entity who) {
         double len = from.distanceTo(to);
         if (who != null) {
-            BlockHitResult block = who.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, who));
-            if (block.getType() == HitResult.Type.BLOCK && !level.getBlockState(block.getBlockPos()).is(dev.studworks.registry.SWRegistry.CELL.get())) {
+            BlockHitResult block = past(who, from, to, ClipContext.Block.COLLIDER);
+            if (block.getType() == HitResult.Type.BLOCK) {
                 len = Math.min(len, from.distanceTo(block.getLocation()) + 0.01);
             }
         }
@@ -66,6 +66,20 @@ public final class PieceRay {
             }
         }
         return best;
+    }
+
+    /**
+     * What a ray meets with every brick cell let through: the ground beside a piece. A cell's own shape is rounded out to
+     * sixteenths of a block, twice as wide as a 1x1 at 32 studs a block, so the ground right next to one could not be
+     * aimed at (after the user's word, 2026-12-22); the pieces themselves are met by {@link #along}.
+     */
+    public static BlockHitResult past(net.minecraft.world.entity.Entity who, Vec3 from, Vec3 to, ClipContext.Block shape) {
+        return who.level().clip(new ClipContext(from, to, shape, ClipContext.Fluid.NONE, who) {
+            @Override
+            public net.minecraft.world.phys.shapes.VoxelShape getBlockShape(net.minecraft.world.level.block.state.BlockState state, BlockGetter level, BlockPos pos) {
+                return state.is(dev.studworks.registry.SWRegistry.CELL.get()) ? net.minecraft.world.phys.shapes.Shapes.empty() : super.getBlockShape(state, level, pos);
+            }
+        });
     }
 
     /** The nearest piece in the cell at {@code pos} that the ray from {@code from} to {@code to} meets, or null. */
