@@ -149,6 +149,8 @@ public final class Showcase {
                 p.getAbilities().flying = true;
                 p.onUpdateAbilities();
                 p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
+                // (what the last scene dropped as it was cleared, some of it a tick later)
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "kill @e[type=item]");
                 v.stage().accept(server.overworld());
                 staging = false;
             });
@@ -187,6 +189,11 @@ public final class Showcase {
 
     /** As above, only pieces covering {@code least} square blocks counted (a building's baseplates, not the car before it). */
     private static BlockPos baseFor(Instructions set, BlockPos corner, int turns, int scale, double least) {
+        AABB all = footprint(set, turns, scale, least);
+        return corner.offset(-(int) Math.floor(all.minX + 0.02), -(int) Math.floor(all.minY + 0.3), -(int) Math.floor(all.minZ + 0.02));
+    }
+
+    private static AABB footprint(Instructions set, int turns, int scale, double least) {
         AABB all = null;
         for (List<Planned> step : set.steps()) {
             for (Planned p : step) {
@@ -196,7 +203,7 @@ public final class Showcase {
                 }
             }
         }
-        return corner.offset(-(int) Math.floor(all.minX + 0.02), -(int) Math.floor(all.minY + 0.3), -(int) Math.floor(all.minZ + 0.02));
+        return all;
     }
 
     /** Builds a set's first {@code steps} steps; returns the base it stands on. */
@@ -205,8 +212,28 @@ public final class Showcase {
     }
 
     private static BlockPos put(ServerLevel level, String name, BlockPos corner, int turns, int scale, int steps, double least) {
+        return put(level, name, set(name), corner, turns, scale, steps, least);
+    }
+
+    /** A whole set in the middle of some tables ({@code wide} by {@code deep} blocks from {@code corner}), to the nearest stud. */
+    private static void centred(ServerLevel level, String name, BlockPos corner, double wide, double deep, int turns, int scale, double least) {
         Instructions set = set(name);
-        BlockPos at = baseFor(set, corner, turns, scale, least);
+        AABB b = footprint(set, turns, scale, least);
+        int stud = dev.studworks.brick.Mould.STUD;
+        // (the shift in the world, turned back into the model's own frame)
+        var by = new org.joml.Vector3f(Math.round((wide / 2 - b.getCenter().x) * scale) * stud, 0, Math.round((deep / 2 - b.getCenter().z) * scale) * stud);
+        new org.joml.Quaternionf().rotationY((float) (-Math.PI / 2 * turns)).transform(by);
+        List<List<Planned>> steps = set.steps().stream().map(s -> s.stream().map(p -> new Planned(p.mould(), p.part(), p.colour(),
+                p.x() + Math.round(by.x), p.y(), p.z() + Math.round(by.z), p.qx(), p.qy(), p.qz(), p.qw())).toList()).toList();
+        Instructions moved = new Instructions(set.name(), steps);
+        AABB now = footprint(moved, turns, scale, least);
+        Studworks.LOGGER.info("Showcase: {} centred: x {} to {} of {}, z {} to {} of {}", name, now.minX, now.maxX, wide, now.minZ, now.maxZ, deep);
+        put(level, name, moved, corner.offset(0, -(int) Math.floor(now.minY + 0.3), 0), turns, scale, 999, -1);
+    }
+
+    /** With {@code least} under 0 the corner is the base itself. */
+    private static BlockPos put(ServerLevel level, String name, Instructions set, BlockPos corner, int turns, int scale, int steps, double least) {
+        BlockPos at = least < 0 ? corner : baseFor(set, corner, turns, scale, least);
         var book = new dev.studworks.instructions.BookData(name, set.name(), 0, Optional.of(at), turns, scale);
         int done = 0, all = 0;
         for (int s = 0; s < Math.min(steps, set.steps().size()); s++) {
@@ -291,6 +318,7 @@ public final class Showcase {
                     half = put(l, "cottage", base, 2, 4, STEP);
                     hold(l, new ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
                 }, none),
+                new View("files", new Vec3(x + 4.0, y + 2.7, z - 2.4), 0f, 20f, true, as, mc -> mc.gui.setScreen(new BookScreen(0))),
                 new View("step_import", new Vec3(x + 4.0, y + 2.7, z - 2.4), 0f, 20f, true, as, mc -> {
                     try {
                         BookScreen.importFile(0, file("cottage"));
@@ -318,6 +346,10 @@ public final class Showcase {
             l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput(), "time set 12700");
         }, none));
         views.addAll(dusk);
+        String only = System.getProperty("studworks.showViews", "").replace(',', '|');
+        if (!only.isEmpty()) {
+            views = views.stream().filter(v -> v.name().matches("(" + only + ").*")).toList();
+        }
     }
 
     /** Real sets, built from their files. */
@@ -355,10 +387,12 @@ public final class Showcase {
         out.add(new View("village_left", new Vec3(x - 4.5, y + 2.4, z - 7.5), -26f, -7f, false, as, none));
         shots(out, "table", new Vec3(x + 4, y + 2.1, z - 1.6), 0f, 14f, l -> {
             clear(l);
-            for (int i = 0; i < 4; i++) {
+            int i = 0;
+            for (String n : List.of("10218", "Corner shop", "10197", "10182")) {
                 level(l, base.offset(2 + i, 0, 0));
+                level(l, base.offset(2 + i, 0, 1));          // (two deep: the fire engine stands before its station)
+                centred(l, n, base.offset(2 + i++, 1, 0), 1, 2, 1, 32, 30.0 / 64);
             }
-            street(l, base.offset(2, 1, 0), 32, 1);
         });
         shots(out, "houses", new Vec3(x + 4, y + 3.4, z - 4.6), 0f, 6f, l -> {
             clear(l);
@@ -443,12 +477,13 @@ public final class Showcase {
                     villager(l, 9.0, 0, -0.6, 180);
                 }, none),
                 new View("hero", new Vec3(x + 4.6, y + 3.2, z - 9.0), 0f, 6f, false, as, none),
-                new View("tiny", new Vec3(x + 0.7, y + 2.2, z - 5.2), -8f, 13f, false, l -> {
+                new View("tiny_ready", new Vec3(x + 0.7, y + 2.2, z - 5.2), -8f, 13f, false, l -> {
                     clear(l);
                     put(l, "cottage", base, 2, 4, 99);
                     level(l, base.offset(-1, 0, -3));
-                    put(l, "cottage", base.offset(-1, 1, -3), 2, 32, 99);
+                    centred(l, "cottage", base.offset(-1, 1, -3), 1, 1, 2, 32, 0);
                 }, none),
+                new View("tiny", new Vec3(x + 0.7, y + 2.2, z - 5.2), -8f, 13f, false, as, none),
                 new View("giant_ready", new Vec3(x + 6.6, y + 2.3, z - 5.6), 0f, -6f, false, l -> {
                     clear(l);
                     put(l, "cottage", base, 2, 2, 99);
