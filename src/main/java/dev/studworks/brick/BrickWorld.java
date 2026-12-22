@@ -151,7 +151,6 @@ public final class BrickWorld {
         if (box.minY < level.getMinY() || box.maxY > level.getMaxY() + 1) {
             return "out_of_world";
         }
-        AABB tight = box.deflate(0.5 / placed.piece().lduPerBlock());   // (real bricks have play: half an LDU)
         boolean cells = false;
         for (BlockPos pos : cells(box)) {
             BlockState state = level.getBlockState(pos);
@@ -161,27 +160,34 @@ public final class BrickWorld {
                 return "block";
             }
         }
-        if (cells) {
-            boolean square = plainBox(placed);
-            List<Obb> body = null;
-            for (BrickCellBlockEntity.Held held : near(level, tight, null)) {
-                Placed other = held.placed;
-                if (!held.box.intersects(tight)) {
-                    continue;
-                }
-                if (square && plainBox(other)) {
-                    return "piece";                             // (one square box each: the boxes are the bodies)
-                }
-                if (body == null) {
-                    body = Obb.of(placed);
-                }
-                if (overlap(placed, body, other, held.obbs())) {
-                    return "piece";
-                }
-            }
+        if (cells && inTheWay(level, placed) != null) {
+            return "piece";
         }
         String clash = Connect.clash(level, placed);
         return clash != null ? clash : Connect.studsHit(level, placed);
+    }
+
+    /** The first piece whose body a placed piece's body would overlap, or null. */
+    public static @Nullable Placed inTheWay(Level level, Placed placed) {
+        AABB tight = placed.box().deflate(0.5 / placed.piece().lduPerBlock());   // (real bricks have play: half an LDU)
+        boolean square = plainBox(placed);
+        List<Obb> body = null;
+        for (BrickCellBlockEntity.Held held : near(level, tight, null)) {
+            Placed other = held.placed;
+            if (!held.box.intersects(tight)) {
+                continue;
+            }
+            if (square && plainBox(other)) {
+                return other;                                   // (one square box each: the boxes are the bodies)
+            }
+            if (body == null) {
+                body = Obb.of(placed);
+            }
+            if (overlap(placed, body, other, held.obbs())) {
+                return other;
+            }
+        }
+        return null;
     }
 
     /**
@@ -337,9 +343,11 @@ public final class BrickWorld {
     /** Puts a piece in the world (server). Returns false if it doesn't fit. */
     public static boolean place(Level level, Placed aimed) {
         Placed placed = aimed.owned();
-        if (blocked(level, placed) != null) {
-            return false;
-        }
+        return blocked(level, placed) == null && placeFitted(level, placed);
+    }
+
+    /** Puts an owned piece that was already found to fit in the world (server). */
+    public static boolean placeFitted(Level level, Placed placed) {
         java.util.Set<BlockPos> touched = new java.util.LinkedHashSet<>();
         boolean done = put(level, placed, touched);
         sync(level, touched);

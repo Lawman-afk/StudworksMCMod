@@ -517,7 +517,7 @@ public final class Placing {
         BlockHitResult hr = surface(mc);
         BrickWorld.Placed snapped = BookClient.snap(mc, held);
         if (snapped != null) {
-            fits = BrickWorld.blocked(mc.level, snapped.owned()) == null;
+            fits = BookClient.fits(mc, snapped.owned());
             return snapped;                                     // its place in the book's step
         }
         return aimFor(mc, hr, item.mould(), PieceItem.colour(held), p -> BrickWorld.blocked(mc.level, p.owned()) == null, anchorFor(item.mould()), true, size, false);

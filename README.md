@@ -7,6 +7,10 @@ together stud by stud, and an instruction book that walks you through whole sets
 
 **NeoForge** for Minecraft **26.3**, **26.1.2** and **1.21.1** · **Forge** for **1.20.1**
 
+![A street of four brick buildings, a fire station, a corner shop and a pet shop among them, with a villager standing in front](docs/screenshots/street.jpg)
+
+*Four real sets, more than 8,300 pieces, opened from their building files and built in the game.*
+
 ## What makes it special
 
 - **It has the pieces.** Not a handful of bricks: 1,798 of them. Count every piece in the 13,800 or so real sets released
@@ -35,15 +39,22 @@ About two in five of those sets can be built down to the last piece, and a typic
 
 *The same cottage twice, 258 pieces each. The small one fits in a single block.*
 
+![The whole street of four buildings again, standing on four crafting tables](docs/screenshots/street_table.jpg)
+
+*The street from the top of the page, every piece of it, on four crafting tables.*
+
 Six sizes, from four times normal to an eighth. **B** makes a piece smaller and **Shift+B** bigger. The **Build Lifter**
 picks up a whole finished build and sets it down at another size, so you can build a house once and keep it as a model on
 your table, or build a model and move in.
 
 ![The cottage at twice its normal size, a villager standing at its door](docs/screenshots/giant.jpg)
 
-## Build a set, step by step
+## Build real sets, step by step
 
-![The Instruction Book in the hand: the next step's pieces shown in place on a half-built cottage, and the list of what the step needs](docs/screenshots/step.jpg)
+![The corner shop half built: the next step's pieces shown in place along the top of the wall, and the list of what the step needs](docs/screenshots/step_shop.jpg)
+
+The Instruction Book reads building files of real sets and of anything else drawn in LDraw or Studio. LDraw's
+[model library](https://library.ldraw.org/omr/sets) has about 1,500 sets to download for free.
 
 1. Put a set's building file in the game folder's `brick_instructions` folder: LDraw `.ldr` or `.mpd`, or a Studio `.io` file.
    The book's **Copy folder path** button gives its place.
@@ -52,7 +63,12 @@ your table, or build a model and move in.
    **[** back.
 4. **G** takes the step's pieces from a **Brick Bin** near you.
 
-Parts the mod doesn't have yet are shown as grey stand-ins; put any piece there and the step counts as done.
+Parts the mod doesn't have yet are shown as grey stand-ins; put any piece there and the step counts as done. Figures are
+left out.
+
+![Three brick houses with gardens, a garage and solar panels](docs/screenshots/houses.jpg)
+
+![A red truck built from a set's file, its wheels, pipes and mirrors all separate pieces](docs/screenshots/big_truck.jpg)
 
 ## Bricks that click
 
@@ -107,13 +123,18 @@ All can be changed in the game's Controls.
   little. Big sets of thousands of pieces are what it was tested with.
 - **Shaders?** Yes, with Iris on NeoForge and Oculus on 1.20.1.
 - **Forge or Fabric?** NeoForge on 26.3, 26.1.2 and 1.21.1; Forge on 1.20.1. No Fabric.
-- **Where do building files come from?** Any LDraw or Studio file works: ones you make yourself in those programs, or
-  ones their builders share.
+- **Where do building files come from?** LDraw's [model library](https://library.ldraw.org/omr/sets) has real sets, and any
+  LDraw or Studio file works, so you can also draw your own.
 
 ## Credits
 
 Part shapes come from the [LDraw parts library](https://www.ldraw.org) (CC BY 4.0). LDraw is a trademark owned and
-licensed by the Estate of James Jessiman. Studworks is a fan-made mod and is not connected with, approved by or
+licensed by the Estate of James Jessiman.
+
+The sets in the pictures were built from files in LDraw's Official Model Repository (CC BY 2.0), by Max Martin Richter,
+Stefan Frenz, Takeshi Takahashi and Marc Giraudet. The files are not part of the mod.
+
+Studworks is a fan-made mod and is not connected with, approved by or
 sponsored by any toy maker.
 
 ## Licence

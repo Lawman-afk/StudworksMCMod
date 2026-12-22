@@ -56,6 +56,9 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 @EventBusSubscriber(value = Dist.CLIENT, modid = Studworks.MODID)
 public final class Showcase {
     private static final boolean ENABLED = Boolean.getBoolean("studworks.showcase");
+    /** Only the pictures of real sets (their files in run/sets, not in the repository). */
+    private static final boolean SETS = System.getProperty("studworks.showViews", "").startsWith("sets");
+    private static final int WEST = SETS ? -18 : -10, EAST = SETS ? 26 : 18, HIGH = SETS ? 24 : 14;
     private static final long SEED = Long.getLong("studworks.seed", 20261222L);
     /** Ticks for the place's chunks to be made and drawn; between one view's setup and its picture. */
     private static final int SETTLE = 400, EACH = 80;
@@ -67,6 +70,7 @@ public final class Showcase {
 
     private static boolean worldMade, built;
     private static volatile List<View> views;
+    private static volatile boolean staging;
     private static int waited, shot;
     private static BlockPos base;
     private static BlockPos press, bin, half;
@@ -107,11 +111,21 @@ public final class Showcase {
             mc.options.renderDistance().set(12);
             mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.FANCY);
             mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+            if (!SetAudit.FOLDER.isEmpty()) {
+                server.execute(() -> {
+                    SetAudit.run(server.overworld(), server.overworld().getRespawnData().pos());
+                    mc.execute(mc::stop);
+                });
+                return;
+            }
             server.execute(() -> build(server.overworld()));
             return;
         }
         if (views == null || ++waited < SETTLE) {
             return;
+        }
+        if (staging) {
+            return;                                             // (a big set takes the server a while)
         }
         int t = ++shot;
         if (t % EACH == 25 && t / EACH >= 1 && t / EACH - 1 < views.size()) {
@@ -128,6 +142,7 @@ public final class Showcase {
         }
         if (step - 1 < views.size()) {
             View v = views.get(step - 1);
+            staging = true;
             server.execute(() -> {
                 ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
                 p.closeContainer();
@@ -135,6 +150,7 @@ public final class Showcase {
                 p.onUpdateAbilities();
                 p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
                 v.stage().accept(server.overworld());
+                staging = false;
             });
             if (mc.gui.screen() != null) {
                 mc.gui.setScreen(null);
@@ -151,23 +167,33 @@ public final class Showcase {
     /** One of the mod's own models, read as a player's file is. */
     private static Instructions set(String name) {
         try {
-            return LDrawReader.read(name + ".ldr", Files.readAllBytes(file(name)));
+            return LDrawReader.read(file(name).getFileName().toString(), Files.readAllBytes(file(name)));
         } catch (IOException e) {
             throw new IllegalStateException("Showcase: " + name, e);
         }
     }
 
     private static Path file(String name) {
+        if (SETS) {
+            return Minecraft.getInstance().gameDirectory.toPath().resolve("sets/" + name + ".mpd");
+        }
         return Minecraft.getInstance().gameDirectory.toPath().resolve("../tools/showcase/" + name + ".ldr");
     }
 
     /** The base to give a set for its lowest north-west corner to stand at {@code corner}. */
     private static BlockPos baseFor(Instructions set, BlockPos corner, int turns, int scale) {
+        return baseFor(set, corner, turns, scale, 0);
+    }
+
+    /** As above, only pieces covering {@code least} square blocks counted (a building's baseplates, not the car before it). */
+    private static BlockPos baseFor(Instructions set, BlockPos corner, int turns, int scale, double least) {
         AABB all = null;
         for (List<Planned> step : set.steps()) {
             for (Planned p : step) {
                 AABB b = Model.place(p, BlockPos.ZERO, turns, scale).box();
-                all = all == null ? b : all.minmax(b);
+                if (b.getXsize() * b.getZsize() >= least) {
+                    all = all == null ? b : all.minmax(b);
+                }
             }
         }
         return corner.offset(-(int) Math.floor(all.minX + 0.02), -(int) Math.floor(all.minY + 0.3), -(int) Math.floor(all.minZ + 0.02));
@@ -175,15 +201,22 @@ public final class Showcase {
 
     /** Builds a set's first {@code steps} steps; returns the base it stands on. */
     private static BlockPos put(ServerLevel level, String name, BlockPos corner, int turns, int scale, int steps) {
+        return put(level, name, corner, turns, scale, steps, 0);
+    }
+
+    private static BlockPos put(ServerLevel level, String name, BlockPos corner, int turns, int scale, int steps, double least) {
         Instructions set = set(name);
-        BlockPos at = baseFor(set, corner, turns, scale);
+        BlockPos at = baseFor(set, corner, turns, scale, least);
+        var book = new dev.studworks.instructions.BookData(name, set.name(), 0, Optional.of(at), turns, scale);
         int done = 0, all = 0;
         for (int s = 0; s < Math.min(steps, set.steps().size()); s++) {
             for (Planned p : set.steps().get(s)) {
                 all++;
                 BrickWorld.Placed placed = Model.place(p, at, turns, scale);
-                if (p.known() && BrickWorld.place(level, placed)) {
+                if (p.known() && dev.studworks.instructions.SetFit.blocked(level, set, book, placed.owned()) == null && BrickWorld.placeFitted(level, placed.owned())) {
                     done++;
+                } else if (!p.known()) {
+                    continue;                                   // (the set is shown as the mod can build it)
                 } else {
                     Studworks.LOGGER.warn("Showcase: {} step {}: {} doesn't go at {}", name, s + 1, p.part(), placed.box().getCenter());
                 }
@@ -195,12 +228,12 @@ public final class Showcase {
 
     /** Clears the site, for the next thing set out on it. */
     private static void clear(ServerLevel level) {
-        for (BlockPos p : BlockPos.betweenClosed(base.offset(-10, 0, -8), base.offset(18, 14, 17))) {
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(WEST, 0, -8), base.offset(EAST, HIGH, 17))) {
             if (!level.getBlockState(p).isAir()) {
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             }
         }
-        for (BlockPos p : BlockPos.betweenClosed(base.offset(-10, -1, -8), base.offset(18, -1, 17))) {
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(WEST, -1, -8), base.offset(EAST, -1, 17))) {
             level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);   // (grass under a solid block turns to dirt)
         }
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), "kill @e[type=item]");
@@ -219,9 +252,9 @@ public final class Showcase {
         int y = base.getY();
         Studworks.LOGGER.info("Showcase: the scene at {} in {}", base, level.getBiome(base).getRegisteredName());
         // The ground under the models levelled, the plants between them and the camera cut (the rest is left as made).
-        for (int dx = -10; dx <= 18; dx++) {
+        for (int dx = WEST; dx <= EAST; dx++) {
             for (int dz = -13; dz <= 17; dz++) {
-                for (int dy = 0; dy < 6; dy++) {
+                for (int dy = 0; dy < (SETS ? HIGH : 6); dy++) {
                     level.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
                 }
                 level.setBlock(base.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
@@ -230,11 +263,19 @@ public final class Showcase {
                 }
             }
         }
-        scene(level);
+        if (!SETS) {
+            scene(level);
+        }
 
         double x = base.getX(), z = base.getZ();
         Consumer<ServerLevel> as = l -> {};
         Consumer<Minecraft> none = mc -> {};
+        if (SETS) {
+            // (sets:truck,train: only those)
+            String only = System.getProperty("studworks.showViews").replaceAll("^sets:?", "").replace(',', '|');
+            views = sets(x, y, z, as, mc -> {}).stream().filter(v -> v.name().matches("(" + only + ").*")).toList();
+            return;
+        }
         views = new ArrayList<>(List.of(
                 new View("scene", new Vec3(x + 5.6, y + 2.9, z - 5.0), 0f, 8f, false, as, none),
                 new View("scene_low", new Vec3(x + 12.2, y + 1.4, z - 3.6), 36f, 0f, false, as, none),
@@ -277,6 +318,95 @@ public final class Showcase {
             l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput(), "time set 12700");
         }, none));
         views.addAll(dusk);
+    }
+
+    /** Real sets, built from their files. */
+    private static List<View> sets(double x, double y, double z, Consumer<ServerLevel> as, Consumer<Minecraft> none) {
+        List<View> out = new ArrayList<>();
+        Vec3 street = new Vec3(x + 4, y + 4.6, z - 12.5);
+        shots(out, "street", street, 0f, 0f, l -> {
+            clear(l);
+            hold(l, ItemStack.EMPTY);
+            street(l, base.offset(-12, 0, 2), 4, 8);
+            villager(l, 1.5, 0, 0.8, 180);
+            villager(l, 10.5, 0, 0.2, 140);
+        });
+        out.add(new View("street_low", new Vec3(x + 21.5, y + 2.2, z - 3.5), 62f, -9f, false, as, none));
+        out.add(new View("street_left", new Vec3(x - 13.5, y + 2.2, z - 3.5), -62f, -9f, false, as, none));
+        out.add(new View("street_shop", new Vec3(x + 0.5, y + 2.6, z - 5), 0f, -8f, false, as, none));
+        shots(out, "table", new Vec3(x + 4, y + 2.1, z - 1.6), 0f, 14f, l -> {
+            clear(l);
+            for (int i = 0; i < 4; i++) {
+                level(l, base.offset(2 + i, 0, 0));
+            }
+            street(l, base.offset(2, 1, 0), 32, 1);
+        });
+        shots(out, "houses", new Vec3(x + 4, y + 3.4, z - 4.6), 0f, 6f, l -> {
+            clear(l);
+            put(l, "5771", base.offset(-7, 0, 0), 2, 4, 999);
+            put(l, "5891", base.offset(3, 0, 0), 2, 4, 999);
+            put(l, "31009", base.offset(11, 0, 0), 2, 4, 999);
+        });
+        shots(out, "truck_set", new Vec3(x + 9.6, y + 2.0, z - 4.2), 38f, 2f, l -> {
+            clear(l);
+            put(l, "4955", base, 1, 4, 999);
+        });
+        shots(out, "train", new Vec3(x - 4.4, y + 1.9, z - 1.2), -62f, 4f, l -> {
+            clear(l);
+            put(l, "10194", base.offset(-4, 0, 1), 1, 4, 999);
+        });
+        out.add(new View("train_side", new Vec3(x + 3, y + 1.9, z - 3.2), 0f, 4f, false, as, none));
+        shots(out, "island", new Vec3(x + 3, y + 3.6, z - 6.5), 0f, -4f, l -> {
+            clear(l);
+            put(l, "5770", base, 2, 4, 999);
+        });
+        Vec3 site = new Vec3(x + 4, y + 4.9, z - 3.6);
+        int step = busy("Corner shop", 150, 240);
+        shots(out, "build", site, 0f, 25f, l -> {
+            clear(l);
+            half = put(l, "Corner shop", base, 1, 4, step, 30);
+            hold(l, new ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
+        });
+        out.add(new View("build_import", site, 0f, 25f, true, as, mc -> {
+            try {
+                BookScreen.importFile(0, file("Corner shop"));
+            } catch (IOException e) {
+                Studworks.LOGGER.error("Showcase: the set couldn't be imported", e);
+            }
+        }));
+        out.add(new View("build_wait", site, 0f, 25f, true, as, mc -> {
+            ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(0, Optional.of(half), 1, 4));
+            ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(0, step));
+        }));
+        out.add(new View("build_step", site, 0f, 25f, true, as, none));
+        return out;
+    }
+
+    /** A view after two more from the same place, for the many pieces to be drawn. */
+    private static void shots(List<View> out, String name, Vec3 eye, float yaw, float pitch, Consumer<ServerLevel> stage) {
+        out.add(new View(name + "_ready", eye, yaw, pitch, false, stage, mc -> {}));
+        out.add(new View(name + "_wait", eye, yaw, pitch, false, l -> {}, mc -> {}));
+        out.add(new View(name, eye, yaw, pitch, false, l -> {}, mc -> {}));
+    }
+
+    /** The step with the most pieces between two steps of a set (0-based). */
+    private static int busy(String name, int from, int to) {
+        List<List<Planned>> steps = set(name).steps();
+        int best = from;
+        for (int i = from; i < Math.min(to, steps.size()); i++) {
+            if (steps.get(i).size() > steps.get(best).size()) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Four buildings side by side, {@code wide} blocks each. */
+    private static void street(ServerLevel l, BlockPos at, int scale, int wide) {
+        int i = 0;
+        for (String n : List.of("10218", "Corner shop", "10197", "10182")) {
+            put(l, n, at.offset(wide * i++, 0, 0), 1, scale, 999, 30.0 * wide * wide / 64);
+        }
     }
 
     /** What sets the mod apart: one set at any size, every piece there is, every colour, Technic. */

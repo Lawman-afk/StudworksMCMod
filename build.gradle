@@ -83,6 +83,8 @@ neoForge {
             client()
             programArguments.addAll '--width', shotSize[0], '--height', shotSize[1]
             systemProperty 'studworks.showcase', 'true'
+            systemProperty 'studworks.showViews', (project.findProperty('showViews') ?: 'all').toString()
+            systemProperty 'studworks.auditSets', (project.findProperty('auditSets') ?: '').toString()
             systemProperty 'studworks.seed', (project.findProperty('seed') ?: '20261220').toString()
         }
 
