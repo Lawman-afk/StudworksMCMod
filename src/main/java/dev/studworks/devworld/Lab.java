@@ -87,7 +87,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds");
+    private static final Set<String> PICTURES = Set.of("wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -1046,6 +1046,19 @@ public final class Lab {
             check(crt != null && fit(level, crt, Direction.UP, "33183", 2, 0, new Vector3d(ex + 300, ey + 48, ez)) != null,
                     "a carrot top goes into a carrot" + (crt == null ? " (no carrot)" : why(level, crt, Direction.UP, "33183", 0, new Vector3d(ex + 300, ey + 48, ez))));
         }
+        // Undersides of pieces with holes, seen from below (the user saw gaps under holes, 2026-12-22), and a spider on a crab.
+        put(level, "3738", Palette.byLdraw(14), 80 * L, gy + 3 * L, -9 * L, 0);
+        put(level, "3709b", Palette.byLdraw(14), 80 * L, gy + 3 * L, -9 * L - 60, 0);
+        put(level, "2817", Palette.byLdraw(14), 80 * L + 120, gy + 3 * L, -9 * L - 60, 0);
+        put(level, "3941", Palette.byLdraw(14), 80 * L - 140, gy + 3 * L, -9 * L - 60, 0);
+        put(level, "4032", Palette.byLdraw(14), 80 * L - 140, gy + 3 * L, -9 * L, 0);
+        put(level, "3700", Palette.byLdraw(14), 80 * L + 120, gy + 3 * L, -9 * L, 0);
+        put(level, "4032", Palette.byLdraw(14), 82 * L - 30, gy, -9 * L, 0);
+        put(level, "3941", Palette.byLdraw(14), 82 * L + 30, gy, -9 * L, 0);
+        put(level, "33121", 1, 84 * L, gy, -9 * L, 0);
+        BrickWorld.Placed crab = placedAt(level, 84 * L, gy, -9 * L, "33121");
+        Connect.Spot spd = crab == null ? null : fit(level, crab, Direction.UP, "30238", 2, 0, new Vector3d(84 * L, gy + 20, -9 * L));
+        check(spd != null, "a spider goes onto a crab's stud" + (crab == null ? " (no crab)" : spd == null ? why(level, crab, Direction.UP, "30238", 0, new Vector3d(84 * L, gy + 20, -9 * L)) : ""));
         put(level, "26604", 1, 74 * L, gy + 104, -9 * L, 0);             // (the 1x1 with studs on two sides, close up at eye height, and turned)
         put(level, "26604", 1, 74 * L - 40, gy + 104, -9 * L, 2);
         // See-through colours (2026-12-21): each colour as a 2x4 brick with a 1x2 slope and a round plate on it, in
@@ -1097,7 +1110,11 @@ public final class Lab {
                 boolean meshTarget = dev.studworks.brick.Meshes.of(tm.key()) != null;
                 for (dev.studworks.brick.Mould.Joint hj : tm.pinHoles()) {
                     if (meshTarget) {
-                        meshHoles.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()));
+                        String hk = tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z());
+                        meshHoles.add(hk + " axle");
+                        if (!hj.cross()) {
+                            meshHoles.add(hk + " pin");
+                        }
                     }
                     for (int sg : new int[] {1, -1}) {
                         Direction fc = Direction.getApproximateNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
@@ -1135,8 +1152,13 @@ public final class Lab {
                                 String w2 = sps.isEmpty() ? "no place" : BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned());
                                 // a part drawn from its file (a panel's tab, a wing, a blind hole): each hole must take a pin or an
                                 // axle some way, from some side; some ways meet its own curved shape, as on the real part
-                                if (meshTarget && w2 == null && (sm.part().equals("2780") || sm.part().equals("3705"))) {
-                                    meshHoleOk.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()));
+                                // (and a round one an axle too: an axle turns freely in a round hole, as the user found
+                                // missing on the 2x8 Technic plate, 2026-12-22)
+                                if (meshTarget && w2 == null && sm.part().equals("2780")) {
+                                    meshHoleOk.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()) + " pin");
+                                }
+                                if (meshTarget && w2 == null && sm.part().equals("3705")) {
+                                    meshHoleOk.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()) + " axle");
                                 }
                                 if (w2 != null && tm.part().equals("59443") && (sm.part().equals("43093") || sm.part().equals("6587"))) {
                                     w2 = null;                  // (through an axle joiner: a pin half or a stud's flange can't go into its far half, as real)
@@ -1171,9 +1193,9 @@ public final class Lab {
             meshHoles.removeAll(meshHoleOk);
             for (String h : meshHoles) {
                 swFails++;
-                swByPart.merge(h + " (nothing goes in)", 1, Integer::sum);
+                swByPart.merge(h + " (no way in)", 1, Integer::sum);
                 if (swBad.length() < 2500) {
-                    swBad.append(" [").append(h).append(": nothing goes in]");
+                    swBad.append(" [").append(h).append(": no way in]");
                 }
             }
             StringBuilder byPart = new StringBuilder();
@@ -1782,6 +1804,12 @@ public final class Lab {
                 new View("batch5", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("6091", "24201", "47457", "32803", "4871", "99206", "18980"))),
                 new View("batch5b", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("32013", "6536", "32140", "6632", "11090", "2817", "3709b"))),
                 new View("batch5c", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("29120", "49307", "98283", "87552", "6231", "26604", "22385"))),
+                new View("under_plate", new Vec3(80.0, ground + 2.1, -8.75), 180f, -72f, mc -> {}),
+                new View("under_round", new Vec3(78.25, ground + 2.1, -8.9), 180f, -62f, mc -> {}),
+                new View("under_brick", new Vec3(81.5, ground + 2.1, -8.9), 180f, -62f, mc -> {}),
+                new View("under_top", new Vec3(82.0, ground + 1.62, -8.2), 180f, 55f, mc -> hotbar(mc, List.of("4032", "3941", "32064a", "3713", "59443", "15469", "92947", "3943b", "42205"))),
+                new View("under_icons", new Vec3(82.0, ground + 1.62, -8.2), 150f, 55f, mc -> hotbar(mc, List.of("3738", "30238", "33121", "35442", "39613", "51239", "2817", "6222", "17485"))),
+                new View("undersides", new Vec3(80.2, ground + 1.0, -8.2), 160f, -62f, mc -> {}),
                 new View("sidestuds", new Vec3(74.35, ground + 1.62, -8.45), 150f, 22f, mc -> hotbar(mc, List.of("26604"))),
                 new View("wave1", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("43898", "15207", "11203", "4304", "41682", "30503", "93606"))),
                 new View("wave2", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("54383", "6179", "92950", "54384", "60581", "23969", "85080"))),

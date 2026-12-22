@@ -226,7 +226,14 @@ public final class MouldShapes {
             Map.entry("bush_half", bushHalf()),
             Map.entry("brick_1x2_log", logBrick()),
             Map.entry("tile_1x2_handle", tileHandle()),
-            Map.entry("technic_1x2_axle_hole", new Shape(null, null, null, null, List.of(new Joint(0, 14, 0, 0, 0, 1, true)), null, false)),
+            // The round 2x2 plate and brick and the 1x2 with an axle hole, drawn from their LDraw files (a true cross for a
+            // hole): the axle goes right through (the brick's lower 4 LDU are its tube's round bore).
+            Map.entry("round_plate_2x2", mesh(studs(8, -10, -10, 10, -10, -10, 10, 10, 10), under(-10, -10, 10, -10, -10, 10, 10, 10), new float[] {0, 8, 0}, null,
+                    List.of(new Joint(0, 4, 0, 0, 1, 0, true, 8)))),
+            Map.entry("round_brick_2x2", mesh(studs(24, -10, -10, 10, -10, -10, 10, 10, 10), under(-10, -10, 10, -10, -10, 10, 10, 10), new float[] {0, 24, 0}, null,
+                    List.of(new Joint(0, 14, 0, 0, 1, 0, true, 20), new Joint(0, 2, 0, 0, 1, 0, false, 4)))),
+            Map.entry("technic_1x2_axle_hole", mesh(studs(24, -10, 0, 10, 0), under(-10, 0, 10, 0), new float[] {0, 24, 0}, null,
+                    List.of(new Joint(0, 14, 0, 0, 0, 1, true)))),
             Map.entry("plate_round_1x1_flower", flower()),
             Map.entry("slope_18_2x1_grille", new Shape(List.of(new Solid(-10, 10, new float[] {-20, 0, 20, 0, 20, 1.5f, -20, 15.5f})), List.of(),
                     null, new float[] {0, 0, 0})),
@@ -309,6 +316,24 @@ public final class MouldShapes {
     /** A piece drawn from its LDraw geometry (Meshes): no solids, only its studs, holes, origin and joints. */
     private static Shape mesh(List<Stud> studs, List<float[]> holes, float[] origin, @Nullable List<Grip> grips, @Nullable List<Joint> pinHoles) {
         return new Shape(List.of(), studs, holes, origin, pinHoles, null, false, grips);
+    }
+
+    /** Upright studs at a height, from (x, z) pairs. */
+    private static List<Stud> studs(float y, float... xz) {
+        List<Stud> out = new java.util.ArrayList<>();
+        for (int i = 0; i < xz.length; i += 2) {
+            out.add(new Stud(xz[i], y, xz[i + 1], 0, 1, 0));
+        }
+        return List.copyOf(out);
+    }
+
+    /** Stud holes in a flat underside, from (x, z) pairs. */
+    private static List<float[]> under(float... xz) {
+        List<float[]> out = new java.util.ArrayList<>();
+        for (int i = 0; i < xz.length; i += 2) {
+            out.add(new float[] {xz[i], xz[i + 1]});
+        }
+        return List.copyOf(out);
     }
 
     /** A pin's radius: a hair under a Technic hole's, so its side never lies exactly on the hole's wall (flicker). */

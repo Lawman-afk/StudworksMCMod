@@ -14,6 +14,7 @@ The LDraw library is CC BY 4.0: the mod credits it.
 
     python tools/ldraw_mesh.py CACHE_DIR PART=key [PART=key ...]
 """
+import numpy as np
 import math
 import os
 import struct
@@ -24,9 +25,11 @@ import ldraw_peek as lp  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "studworks", "meshes")
 STUDS = ("stud.dat", "stud2.dat", "stud2a.dat", "stud6.dat", "stud6a.dat", "stud10.dat", "stud13.dat", "stud15.dat", "stud17a.dat",
-         "studp01.dat", "studel.dat", "studline.dat", "stud12.dat", "stud16.dat", "stud18a.dat", "stud20.dat", "stud22.dat", "stud22a.dat")
+         "studp01.dat", "studel.dat", "studline.dat", "stud12.dat", "stud16.dat", "stud18a.dat", "stud20.dat", "stud22.dat", "stud22a.dat",
+         "studa.dat", "studh.dat", "studhl.dat", "studhr.dat")
 SKIP_TUBES = True
 HIDDEN = []
+TUBE_RUNS = []     # (each hidden tube: its first and last face in HIDDEN, its base's middle, the way on into the part, its scale)
 NOTE = ("stud", "clip", "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger", "axl2hol", "axl2ho", "axl3hol", "connhol")
 
 
@@ -88,7 +91,9 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
                 # (upright only: a stud3 lying down is a peg, as a horn's)
                 # the underside's tubes: kept apart, not drawn (most of a big plate's faces), but counted for the part's
                 # bottom, its stud holes and its true solid
+                first = len(HIDDEN)
                 walk(cache, sub, mm, tt, HIDDEN, [], depth + 1, inv, cert)
+                TUBE_RUNS.append((first, len(HIDDEN), tt, (mm[0][1], mm[1][1], mm[2][1]), base))
                 continue
             walk(cache, sub, mm, tt, tris, notes, depth + 1, inv, cert)
         elif f[0] in ("3", "4") and len(f) >= 11:
@@ -191,7 +196,9 @@ def layers(tris, step=4.0):
     return out
 
 
-STUD_TOPS = ("stud.dat", "stud2.dat", "stud2a.dat", "studp01.dat", "stud6.dat", "stud6a.dat")
+STUD_TOPS = ("stud.dat", "stud2.dat", "stud2a.dat", "studp01.dat", "stud6.dat", "stud6a.dat",
+             # (cut at a round part's rim, without base edges, with a window's bump hole, for octagonal parts: studs all the same)
+             "stud10.dat", "stud13.dat", "stud15.dat", "stud17a.dat", "studa.dat", "studh.dat", "studhl.dat", "studhr.dat")
 TUBES_WIDE = ("stud4.dat", "stud4a.dat", "stud4s.dat", "stud4o.dat", "stud4h.dat")
 TUBES_POST = ("stud3.dat", "stud3a.dat")
 HOLE_RINGS = ("peghole.dat", "npeghole.dat", "beamhole.dat", "peghole2.dat")   # (connhole marks a hole's middle: not a ring)
@@ -204,29 +211,65 @@ def inside_solid(q, tris):
     return votes >= 2
 
 
+_RAYS = {}
+
+
 def _odd(q, tris, d):
-    dx, dy, dz = d
-    hits = 0
-    for t in tris:
-        a, b, c = t
-        e1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
-        e2 = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
-        px, py, pz = dy * e2[2] - dz * e2[1], dz * e2[0] - dx * e2[2], dx * e2[1] - dy * e2[0]
-        det = e1[0] * px + e1[1] * py + e1[2] * pz
-        if abs(det) < 1e-12:
+    """The crossings of one ray, all faces at once (the parts of it that hold for every point are kept per part)."""
+    key = (id(tris), len(tris), d)
+    r = _RAYS.get(key)
+    if r is None:
+        if len(_RAYS) > 12:
+            _RAYS.clear()
+        t = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+        a, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        dv = np.array(d)
+        p = np.cross(dv, e2)
+        dt = np.einsum("ij,ij->i", e1, p)
+        ok = np.abs(dt) >= 1e-12
+        r = _RAYS[key] = (tris, a[ok], e1[ok], e2[ok], p[ok], 1 / dt[ok], dv)
+    _, a, e1, e2, p, inv, dv = r
+    s = np.asarray(q, dtype=float) - a
+    u = np.einsum("ij,ij->i", s, p) * inv
+    k = (u >= 0) & (u <= 1)
+    s, e1, e2, u, inv = s[k], e1[k], e2[k], u[k], inv[k]
+    c = np.cross(s, e1)
+    v = c @ dv * inv
+    return int(np.count_nonzero((v >= 0) & (u + v <= 1) & (np.einsum("ij,ij->i", e2, c) * inv > 0))) % 2 == 1
+
+
+def tube_seen(base, up, radius, foot, drawn, solid):
+    """Whether an underside's tube must be drawn: its bore runs on open past its base (a hole through the part goes down
+    it: left out, the hole's lower wall is missing), or it can be seen from the side (it stands out below the part)."""
+    if all(not inside_solid((base[0], base[1] + up * k, base[2]), solid) for k in (1, 2, 3)):
+        return True
+    y = foot + 0.5
+    for k in range(8):
+        a = math.pi * 2 * (k + 0.37) / 8
+        dx, dz = math.cos(a), math.sin(a)
+        if not _hit((base[0] + dx * (radius + 0.2), y, base[2] + dz * (radius + 0.2)), (dx, 1e-4, dz), drawn):
+            return True
+    return False
+
+
+def _hit(q, d, tris):
+    """Whether a ray meets any of the faces."""
+    for a, b, c in tris:
+        e1 = [b[k] - a[k] for k in range(3)]
+        e2 = [c[k] - a[k] for k in range(3)]
+        px, py, pz = d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]
+        dt = e1[0] * px + e1[1] * py + e1[2] * pz
+        if abs(dt) < 1e-12:
             continue
-        inv = 1 / det
-        sx, sy, sz = q[0] - a[0], q[1] - a[1], q[2] - a[2]
-        uu = (sx * px + sy * py + sz * pz) * inv
-        if uu < 0 or uu > 1:
+        s = [q[k] - a[k] for k in range(3)]
+        u = (s[0] * px + s[1] * py + s[2] * pz) / dt
+        if u < 0 or u > 1:
             continue
-        qx, qy, qz = sy * e1[2] - sz * e1[1], sz * e1[0] - sx * e1[2], sx * e1[1] - sy * e1[0]
-        vv = (dx * qx + dy * qy + dz * qz) * inv
-        if vv < 0 or uu + vv > 1:
-            continue
-        if (e2[0] * qx + e2[1] * qy + e2[2] * qz) * inv > 0:
-            hits += 1
-    return hits % 2 == 1
+        qx, qy, qz = s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]
+        v = (d[0] * qx + d[1] * qy + d[2] * qz) / dt
+        if v >= 0 and u + v <= 1 and (e2[0] * qx + e2[1] * qy + e2[2] * qz) / dt > 0:
+            return True
+    return False
 
 
 def room(x, z, tris):
@@ -260,6 +303,7 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
         return tuple(c / n for c in v), n
 
     studs, holes, tech, clips, rings = [], [], [], [], []
+    tubes = []                                                   # (upright tubes: (centre, foot, wide))
     for base, p, d in notes:
         q, v = conv(p, d)
         u, n = norm(v)
@@ -267,6 +311,7 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
             studs.append((q[0], q[1], q[2], -u[0], -u[1], -u[2]))
         elif (base in TUBES_WIDE or base in TUBES_POST) and abs(u[1]) > 0.9:   # (upright tubes only: one lying in a slope is no stud hole)
             y = max(0.0, q[1] - 4 * abs(v[1]))                  # (a first guess; the underside there decides, below)
+            tubes.append((q, y, base in TUBES_WIDE))
             if base in TUBES_WIDE:
                 cand = [(q[0] + dx, q[2] + dz) for dx in (-10, 10) for dz in (-10, 10)]
             elif hi[0] - lo[0] >= hi[2] - lo[2]:
@@ -357,6 +402,11 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
                             sides += 1
                     if sides >= (4 if raised else 3):   # (beside raised tubes, as a dish's or an arch's: walled round, an arch's leg)
                         holes.append((round(x, 2), round(z, 2), 0.0))
+    if len(tubes) == 1 and tubes[0][2] and len(holes) == 4:
+        # a part whose one fixing is a single tube (a spider, a small animal): a stud fits inside the tube itself (its
+        # bore is a stud's width), the way such a part sits on one stud
+        q0, y0, _ = tubes[0]
+        holes.append((round(q0[0], 2), round(q0[2], 2), y0))
     if bottom_all is not None:
         # each hole at the underside's height in its cell (a 2/3 plate's tubes start high; studs still come in from
         # below), and only where the underside is (round a tube at a dome's tip, the tube itself)
@@ -434,6 +484,30 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
                         break
             if not same:
                 merged.append(h)
+    if tubes and getattr(joints, "tris", None):
+        # a tube whose bore runs open right through the part (a Technic plate's holes): a round Technic hole, from the
+        # tube's foot to the last height its bore is still walled
+        for q, y, wide in tubes:
+            if not wide:
+                continue
+            def solid(x, yy, z):
+                return inside_solid((x, yy, z), joints.tris)
+            yy, top, through = y + 0.25, None, False
+            while yy < hi[1] + 1:
+                if solid(q[0], yy, q[2]):
+                    break
+                if sum(solid(q[0] + a, yy, q[2] + b) for a, b in ((7, 0), (-7, 0), (0, 7), (0, -7))) >= 2:   # (in the wall: a bore is a stud's width, 6)
+                    top = yy
+                yy += 0.5
+            else:
+                through = True
+            if through and top is not None and top - y > 3:
+                c = (q[0], (y + top + 0.25) / 2, q[2])
+                if all(abs(m[1][1]) < 0.9 or math.hypot(c[0] - m[0][0], c[2] - m[0][2]) > 1 for m in merged):   # (not on a drawn hole's line)
+                    merged.append([c, (0.0, 1.0, 0.0), round(top + 0.25 - y, 1), False, False])
+    if len(tubes) == 1 and any(abs(m[1][1]) > 0.9 and math.hypot(m[0][0] - tubes[0][0][0], m[0][2] - tubes[0][0][2]) < 1 and m[3] for m in merged):
+        # (the tube's bore is an axle hole: no stud goes in it)
+        out_holes = [h for h in out_holes if math.hypot(h[0] - tubes[0][0][0], h[1] - tubes[0][0][2]) > 1]
     tech_out = []
     for c, u, ln, cross, *_ in merged:
         # a hole longer than a segment (a 2x2 plate's tube): a hole each 20, so a pin goes in at either end
@@ -453,6 +527,7 @@ def main():
         part, key = arg.split("=")
         tris, notes = [], []
         HIDDEN.clear()
+        TUBE_RUNS.clear()
         walk(cache, part + ".dat", ident, (0, 0, 0), tris, notes)
         hidden_raw = list(HIDDEN)
         if not tris:
@@ -502,6 +577,27 @@ def main():
         # every corner low in the part (below its middle), for each hole's height
         low = [p for t in flat + hid for p in t if p[1] < (lo[1] + hi[1]) / 2]
         studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom, low)
+        # the tubes that show: drawn with the part (the joints and boxes above are the same either way)
+        shown = set()
+        for first, last, at, d, _ in TUBE_RUNS:
+            pts = [(p[0], ybot - p[1], -p[2]) for poly, _ in hidden_raw[first:last] for p in poly]
+            if not pts:
+                continue
+            base = (at[0], ybot - at[1], -at[2])
+            radius = max(math.hypot(p[0] - base[0], p[2] - base[2]) for p in pts)
+            if tube_seen(base, 1 if -d[1] > 0 else -1, radius, min(p[1] for p in pts), flat, joints.tris):
+                shown.update(range(first, last))
+        tubes_drawn = sum(1 for r in TUBE_RUNS if r[0] in shown)
+        if shown:
+            for k in sorted(shown):
+                poly, two = hidden_raw[k]
+                if not two:
+                    poly = [(p[0], ybot - p[1], -p[2]) for p in poly]
+                    one_polys.append(rev(poly) if vol < 0 else poly)
+            hid = [t for k, (poly, two) in enumerate(hidden_raw) if not two and k not in shown
+                   for t in split([(p[0], ybot - p[1], -p[2]) for p in poly])]
+            if vol < 0:
+                hid = [[t[0], t[2], t[1]] for t in hid]
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
             f.write(b"SWM3")
             for group in (one_polys, both_polys):           # (faces of four corners: a triangle's third twice)
@@ -526,6 +622,8 @@ def main():
         title = lp.fetch(cache, part + ".dat").splitlines()[0][2:].strip()
         print("== %s %s -> %s: %d one-sided + %d two-sided faces (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
               % (part, title, key, len(one_polys), len(both_polys), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))
+        if TUBE_RUNS:
+            print("   tubes: %d of %d drawn" % (tubes_drawn, len(TUBE_RUNS)))
         print("   joints: %d studs, holes %s, technic %s, clips %s" % (len(studs_), [tuple(round(c, 1) for c in h) for h in holes_],
               [tuple(round(c, 1) for c in t) for t in tech_], [tuple(round(c, 1) for c in c_) for c_ in clips_]))
         seen = set()
@@ -538,5 +636,24 @@ def main():
                 print("   %-14s at %s dir %s" % (base, mp, md))
 
 
+def many(cache, args, workers=10):
+    """Draws many parts at once, each worker its own share (each part writes only its own file)."""
+    import subprocess
+    here = os.path.abspath(__file__)
+    procs = [subprocess.Popen([sys.executable, here, cache] + args[k::workers], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}) for k in range(min(workers, len(args)))]
+    import threading
+    outs = [None] * len(procs)
+    def read(k):
+        outs[k] = procs[k].communicate()[0]
+    ts = [threading.Thread(target=read, args=(k,)) for k in range(len(procs))]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    print("".join(outs))
+    return max(p.returncode for p in procs)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[2].startswith("@"):      # (@file: every part=key in it, ten at a time)
+        sys.exit(many(sys.argv[1], open(sys.argv[2][1:], encoding="utf-8").read().split()))
     main()
