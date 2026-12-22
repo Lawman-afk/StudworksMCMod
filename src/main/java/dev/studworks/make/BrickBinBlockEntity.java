@@ -198,7 +198,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
             return;
         }
         Map<Integer, Integer> need = new LinkedHashMap<>();
-        for (Planned p : Model.left(player.level(), set, d.step(), d.base().get(), d.turns())) {
+        for (Planned p : Model.left(player.level(), set, d.step(), d.base().get(), d.turns(), d.scale())) {
             if (p.known()) {
                 need.merge(key(p.mould(), p.colour()), 1, Integer::sum);
             }

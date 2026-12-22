@@ -983,7 +983,7 @@ def main():
             elif f[0] == "fit" and real in f[1:3]:              # (B in A: where, B's turn there, the axis, reach and half)
                 v = list(map(float, f[3:23]))
                 at = v[17:20] if len(v) > 17 else [0.0, 0.0, 0.0]        # (where the axis goes through B, in B's own frame)
-                pair = f[1] + ":" + f[2] + ":%g:%g:%g" % tuple(v[:3]) + (":swing" if "swing " + f[1] + " " + f[2] in PAIRS else "")
+                pair = f[1] + ":" + f[2] + ":%g:%g:%g" % tuple(v[:3]) + (":still" if "still " + f[1] + " " + f[2] in PAIRS else ":out" if "out " + f[1] + " " + f[2] in PAIRS else "")
                 o, R, ax = v[:3], v[3:12], v[12:15]
                 arm = (0, 1, 0) if abs(ax[1]) < 0.5 else (0, 0, 1)
                 if f[1] == real:

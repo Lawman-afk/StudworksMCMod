@@ -140,11 +140,20 @@ public final class BookClient {
             }
         }
         // R turns a model whose base is still to be placed (a held piece takes R otherwise).
-        if (heldBook(mc) != null && !InstructionBook.data(mc.player.getItemInHand(heldBook(mc))).base().isPresent()) {
+        if (choosingBase(mc)) {
             while (Placing.TURN.consumeClick()) {
                 turns = (turns + 1) & 3;
             }
+            while (Placing.SIZE.consumeClick()) {
+                Placing.cycleSize(mc);
+            }
         }
+    }
+
+    /** Whether a book whose model has no base yet is in hand (R and B are its keys then). */
+    static boolean choosingBase(Minecraft mc) {
+        InteractionHand hand = mc.player == null ? null : heldBook(mc);
+        return hand != null && InstructionBook.data(mc.player.getItemInHand(hand)).base().isEmpty();
     }
 
     private static void step(Minecraft mc, int slot, int by) {
@@ -196,7 +205,7 @@ public final class BookClient {
         }
         if (d.base().isPresent()) {
             if (mc.player.isShiftKeyDown()) {
-                ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.empty(), d.turns()));
+                ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.empty(), d.turns(), d.scale()));
                 turns = d.turns();
             }
             return;
@@ -204,7 +213,7 @@ public final class BookClient {
         BlockPos base = aimedBase(mc);
         if (base != null) {
             event.setSwingHand(true);
-            ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.of(base), turns));
+            ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.of(base), turns, Placing.size()));
         }
     }
 
@@ -232,7 +241,7 @@ public final class BookClient {
             if (set != null && d.base().isEmpty() && base != null) {
                 for (List<Planned> s : set.steps()) {
                     for (Planned p : s) {
-                        out.add(new Ghost(Model.place(p, base, turns), 0x50000000 | Palette.get(p.colour()).rgb(), 0, !p.known()));
+                        out.add(new Ghost(Model.place(p, base, turns, Placing.size()), 0x50000000 | Palette.get(p.colour()).rgb(), 0, !p.known()));
                     }
                 }
                 return out;
@@ -247,8 +256,8 @@ public final class BookClient {
         if (set == null) {
             return out;
         }
-        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns())) {
-            out.add(new Ghost(Model.place(p, d.base().get(), d.turns()), 0x90000000 | Palette.get(p.colour()).rgb(), 0xE0FF2020, !p.known()));
+        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale())) {
+            out.add(new Ghost(Model.place(p, d.base().get(), d.turns(), d.scale()), 0x90000000 | Palette.get(p.colour()).rgb(), 0xE0FF2020, !p.known()));
         }
         return out;
     }
@@ -272,17 +281,18 @@ public final class BookClient {
         }
         Vec3 eye = mc.player.getEyePosition(), look = mc.player.getViewVector(1f);
         double reach = mc.player.blockInteractionRange() + 1;
+        double slack = Math.clamp(3.0 / d.scale(), 0.2, 3);      // (three studs, whatever their size)
         BrickWorld.Placed best = null;
         double bestScore = Double.MAX_VALUE;
-        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns())) {
+        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale())) {
             if (p.mould() != item.mould()) {
                 continue;
             }
-            BrickWorld.Placed at = Model.place(p, d.base().get(), d.turns());
+            BrickWorld.Placed at = Model.place(p, d.base().get(), d.turns(), d.scale());
             Vec3 c = at.box().getCenter();
             double along = c.subtract(eye).dot(look);
             double dist = c.distanceToSqr(eye.add(look.scale(along)));
-            if (along < 0 || along > reach || dist > 0.75 * 0.75) {
+            if (along < 0 || along > reach || dist > slack * slack) {
                 continue;                                       // only near the aim line
             }
             double score = dist + (p.colour() == PieceItem.colour(held) ? 0 : 10);   // the right colour first
@@ -321,7 +331,7 @@ public final class BookClient {
         if (set == null) {
             return;
         }
-        List<Planned> left = Model.left(mc.level, set, d.step(), d.base().get(), d.turns());
+        List<Planned> left = Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale());
         if (left.isEmpty() && d.step() + 1 >= set.steps().size()) {
             // The last step built: the model is finished, and the book's panel and ghosts go away (after the user's look).
             String done = d.set() + "@" + d.base().get().asLong();

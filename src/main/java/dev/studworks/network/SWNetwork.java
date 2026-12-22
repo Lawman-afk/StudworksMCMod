@@ -80,8 +80,8 @@ public final class SWNetwork {
                 return;
             }
             Piece q = p.piece;
-            if (q.scale() != Piece.DEFAULT_SCALE) {
-                return;                                         // (other scales come with DESIGN §3)
+            if (!Piece.validScale(q.scale())) {
+                return;
             }
             Piece piece = new Piece(item.mould(), PieceItem.colour(held), q.x(), q.y(), q.z(), q.qx(), q.qy(), q.qz(), q.qw(), q.scale());
             BrickWorld.Placed placed = new BrickWorld.Placed(p.cell, piece);
@@ -292,12 +292,21 @@ public final class SWNetwork {
             if (build == null || build.isEmpty() || p.part < 0 || p.part >= build.parts().size()) {
                 return;
             }
-            Piece ref = build.parts().get(p.part);
             Piece q = p.piece;
+            if (!Piece.validScale(q.scale())) {
+                return;
+            }
+            build = build.scaled(q.scale());                    // (set down at the size chosen: DESIGN §3)
+            Piece ref = build.parts().get(p.part);
             Piece at = new Piece(ref.mould(), ref.colour(), q.x(), q.y(), q.z(), q.qx(), q.qy(), q.qz(), q.qw(), ref.scale());
             java.util.List<BrickWorld.Placed> placed = build.place(p.part, new BrickWorld.Placed(p.cell, at));
             Level level = player.level();
             for (BrickWorld.Placed b : placed) {
+                AABB in = b.box();
+                if (!level.hasChunksAt(BlockPos.containing(in.minX, in.minY, in.minZ), BlockPos.containing(in.maxX, in.maxY, in.maxZ))) {
+                    player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.far"));
+                    return;                                     // (a set grown past the land around the player)
+                }
                 if (!inReach(player, b.box()) && !inReach(player, new BrickWorld.Placed(p.cell, at).box()) || !level.mayInteract(player, b.cell())) {
                     return;
                 }
@@ -534,26 +543,7 @@ public final class SWNetwork {
                 }
             }
         }
-        // A hinge stops one turn short of where it would meet itself: the last turn showed the halves deep in one another
-        // (after the user's look). Its next turn must fit too.
-        boolean room = true;
-        if (joint.hinge()) {
-            org.joml.Quaterniond r2 = new org.joml.Quaterniond().rotationAxis(2 * angle, joint.axis().x, joint.axis().y, joint.axis().z);
-            for (BrickWorld.Placed g : group) {
-                int l = g.piece().lduPerBlock();
-                org.joml.Vector3d o = new org.joml.Vector3d(g.cell().getX() * (double) l + g.piece().x(), g.cell().getY() * (double) l + g.piece().y(),
-                        g.cell().getZ() * (double) l + g.piece().z());
-                org.joml.Vector3d to = r2.transform(o.sub(joint.at())).add(joint.at());
-                org.joml.Quaterniond q = new org.joml.Quaterniond(r2).mul(new org.joml.Quaterniond(g.piece().qx(), g.piece().qy(), g.piece().qz(), g.piece().qw())).normalize();
-                BrickWorld.Placed next = BrickWorld.at(g.piece().mould(), g.piece().colour(), to.x, to.y, to.z,
-                        new org.joml.Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), g.piece().scale()).owned();
-                if (!BrickWorld.inAir(level, next) && BrickWorld.blocked(level, next) != null) {
-                    room = false;
-                    break;
-                }
-            }
-        }
-        if (room && BrickWorld.placeAll(level, moved)) {
+        if (BrickWorld.placeAll(level, moved)) {
             return null;
         }
         BrickWorld.placeAll(level, group);                      // (back as it was)

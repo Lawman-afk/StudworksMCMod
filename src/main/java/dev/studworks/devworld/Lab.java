@@ -52,6 +52,7 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -87,7 +88,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
+    private static final Set<String> PICTURES = Set.of("sizes1", "sizes2", "sizes3", "sizes4", "sizes5", "ends1", "ends2", "ends3", "ends4", "shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -214,6 +215,9 @@ public final class Lab {
         bookChecks(level);
         check(handPlaced != null && BrickWorld.blocked(level, handPlaced.owned()) != null,
                 "aiming at the wall with a 2x4 in hand and right-clicking put it there (" + handPlaced + ")");
+        check(stands(level, "ground", 8) && stands(level, "on", 8) && Connect.joined(HAND_SIZES.get("ground"), HAND_SIZES.get("on")) && stands(level, "mini", 32),
+                "a brick put on the ground takes the size chosen, one put on it takes the brick's size, whatever is chosen (" + HAND_SIZES + ")");
+        check(stands(level, "grown", 2), "a lifted build set down at twice its size stands there at that size");
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
         check(takeCopy.startsWith("taken"), "a piece of a build set down turned (as the Copier does) can be taken: " + takeCopy);
@@ -579,6 +583,252 @@ public final class Lab {
         check(jBad.isEmpty(), "every joint read from a file takes its reference partner (" + jBad.size() + " misses of " + jTried + ")" + jBad.keySet());
     }
 
+    /** Hinges, balls and doors, each turned by hand as far as it goes: one way in the row at z 14, the other at z 17 (x -36..). */
+    private static final String[] ENDS = {"30365 30364", "30540 30552", "44568 44570", "44301b 44302a", "60471 44567a", "3937 3938", "14417 14704", "3184 98263",
+            "57909 92013", "60596 60616b", "60596 60623", "60596 92589", "4345b 4346", "4532 4533"};
+
+    private static void ends(ServerLevel level, double gy) {
+        sign(level, -37, ground, 13, "Hinges, turned", "by hand as far", "as each goes", "both ways");
+        StringBuilder bad = new StringBuilder(), log = new StringBuilder();
+        for (int i = 0; i < ENDS.length; i++) {
+            String[] parts = ENDS[i].split(" ");
+            int[] went = new int[2];
+            for (int way = 0; way < 2; way++) {
+                double x = (-34 + 2.5 * i) * L, z = (14 + 3 * way) * L, y = gy + 80;
+                put(level, parts[0], 1, x, y, z, 0);
+                BrickWorld.Placed base = placedAt(level, x, y, z, parts[0]);
+                if (base == null || !join(level, base, parts[1], 4)) {
+                    bad.append(" [").append(ENDS[i]).append(" not joined]");
+                    break;
+                }
+                for (int t = 0; t < 24; t++) {
+                    BrickWorld.Placed top = null;
+                    for (BlockPos c : BrickWorld.cells(base.box().inflate(1))) {
+                        for (BrickWorld.Placed q : BrickWorld.piecesIn(level, c)) {
+                            if (q.piece().mould() == Moulds.byPart(parts[1])) {
+                                top = q;
+                            }
+                        }
+                    }
+                    String why = top == null ? "gone" : dev.studworks.network.SWNetwork.turn(level, top, Math.toRadians(way == 0 ? 15 : -15));
+                    if (why != null) {
+                        if (!why.equals("blocked")) {
+                            bad.append(" [").append(ENDS[i]).append(' ').append(why).append(']');
+                        }
+                        break;
+                    }
+                    went[way]++;
+                }
+            }
+            log.append(' ').append(ENDS[i]).append(" +").append(went[0] * 15).append(" -").append(went[1] * 15).append(';');
+            int all = went[0] + went[1];
+            if (all < 6 || all > 22) {
+                bad.append(" [").append(ENDS[i]).append(" +").append(went[0] * 15).append(" -").append(went[1] * 15).append(']');
+            }
+        }
+        Studworks.LOGGER.info("Lab: turned by hand:{}", log);
+        check(bad.isEmpty(), "every hinge, ball and door turns by hand a quarter turn or more in all, and stops before going through itself" + bad);
+    }
+
+    /** One house at every size (z 24..), sizes that join only their own kind, and a set of 3,000 pieces in one block. */
+    private static void sizes(ServerLevel level, double gy) {
+        sign(level, -61, ground, 23, "One house at", "all six sizes", "(B changes the", "size you place)");
+        StringBuilder bad = new StringBuilder();
+        // every size: a brick on a brick, a pin in a beam's hole, a hinge that turns
+        for (int s : Piece.SCALES) {
+            int l = 20 * s;
+            double x = 60.0 * l, y = (ground + 40) * (double) l, z = 30.0 * l;
+            for (String[] pair : new String[][] {{"3001", "3001"}, {"3701", "2780"}, {"30365", "30364"}}) {
+                BrickWorld.Placed a = BrickWorld.at(Moulds.byPart(pair[0]), 1, x, y, z, new org.joml.Quaternionf(), s).owned();
+                boolean ok = BrickWorld.place(level, a);
+                BrickWorld.Placed b = null;
+                dev.studworks.brick.Mould m = Moulds.get(Moulds.byPart(pair[1]));
+                Vector3d face = pair[1].equals("2780") ? new Vector3d(0, 0, 1) : new Vector3d(0, 1, 0);
+                Vector3d aim = pair[1].equals("2780") ? new Vector3d(x, y + 14, z + 10) : new Vector3d(x, y + 24, z);
+                for (int deg = 0; deg < 360 && b == null; deg += 90) {
+                    for (Connect.Spot sp : Connect.onto(level, a, face, m, Math.toRadians(deg), aim, -1)) {
+                        BrickWorld.Placed p = BrickWorld.at(Moulds.byPart(pair[1]), 4, sp.x(), sp.y(), sp.z(), sp.turn(), s).owned();
+                        if ((pair[0].equals("30365") ? Connect.turnJoint(level, p) != null : Connect.joined(a, p)) && BrickWorld.place(level, p)) {
+                            b = p;
+                            break;
+                        }
+                    }
+                }
+                if (!ok || b == null) {
+                    bad.append(' ').append(pair[1]).append(" on ").append(pair[0]).append(" at ").append(s);
+                } else {
+                    if (dev.studworks.brick.Assembly.connected(level, a).size() != 2) {
+                        bad.append(" not one build at ").append(s);
+                    }
+                    if (pair[0].equals("30365")) {
+                        String t1 = dev.studworks.network.SWNetwork.turn(level, b, Math.toRadians(15)), t2 = t1 == null ? null : dev.studworks.network.SWNetwork.turn(level, b, Math.toRadians(-15));
+                        if (t1 != null && t2 != null) {
+                            bad.append(" hinge ").append(t1).append(" at ").append(s);
+                        }
+                    }
+                }
+                clear(level, a.box().inflate(4));
+            }
+        }
+        check(bad.isEmpty(), "at every size bricks stack, a pin goes in its hole and a hinge turns:" + bad);
+        // two sizes: side by side, never joined, never in one another
+        {
+            int by = ground + 40;
+            BrickWorld.Placed big = BrickWorld.at(Moulds.byPart("3001"), 1, 60 * 80, by * 80, 30 * 80, new org.joml.Quaternionf(), 4).owned();
+            BrickWorld.place(level, big);
+            int small = Moulds.byPart("3003"), l = 160;
+            BrickWorld.Placed in = BrickWorld.at(small, 2, 60 * l, by * l + 10, 30 * l, new org.joml.Quaternionf(), 8);
+            BrickWorld.Placed onBody = BrickWorld.at(small, 2, 60 * l, by * l + 48, 30 * l, new org.joml.Quaternionf(), 8);
+            BrickWorld.Placed onStuds = BrickWorld.at(small, 2, 60 * l, by * l + 56, 30 * l, new org.joml.Quaternionf(), 8);
+            BrickWorld.Placed beside = BrickWorld.at(small, 2, 60 * l + 80 + 20, by * l, 30 * l, new org.joml.Quaternionf(), 8);
+            String a = BrickWorld.blocked(level, in.owned()), b = BrickWorld.blocked(level, onBody.owned()), c = BrickWorld.blocked(level, onStuds.owned()), d = BrickWorld.blocked(level, beside.owned());
+            boolean joins = Connect.joined(big, onStuds) || Connect.joined(big, onBody);
+            check(a != null && b != null && c == null && d == null && !joins, "a half-size brick goes beside a normal one or on top of its studs, never into it, and never joins it ("
+                    + a + ", " + b + ", " + c + ", " + d + ", " + joins + ")");
+            clear(level, big.box().inflate(2));
+        }
+        // the little house, lifted and set down at each size, and back to how it was
+        BrickWorld.Placed plate = placedAt(level, 10 * L + 160, gy, 3 * L + 160, "91405");
+        List<BrickWorld.Placed> group = plate == null ? List.of() : dev.studworks.brick.Assembly.connected(level, plate);
+        check(group.size() > 40, "the little house is one build (" + group.size() + " pieces)");
+        if (group.size() > 40) {
+            dev.studworks.brick.Assembly house = dev.studworks.brick.Assembly.of(group);
+            int k = 0;
+            while (house.parts().get(k).mould() != Moulds.byPart("91405")) {
+                k++;
+            }
+            StringBuilder wrong = new StringBuilder();
+            for (int i = 0; i < SIZE_X.length; i++) {
+                int s = Piece.SCALES.get(i), l = 20 * s;
+                dev.studworks.brick.Assembly at = house.scaled(s);
+                double half = 160;
+                BrickWorld.Placed ref = BrickWorld.at(Moulds.byPart("91405"), 5, SIZE_X[i] * l + half, ground * (double) l, 25.0 * l + half, new org.joml.Quaternionf(), s);
+                if (!BrickWorld.placeAll(level, at.place(k, ref))) {
+                    wrong.append(" not set down at ").append(s);
+                    continue;
+                }
+                pieceCount += group.size();
+                BrickWorld.Placed there = null;
+                for (BrickWorld.Placed p : BrickWorld.piecesIn(level, ref.owned().cell())) {
+                    there = p.piece().mould() == ref.piece().mould() ? p : there;
+                }
+                List<BrickWorld.Placed> again = there == null ? List.of() : dev.studworks.brick.Assembly.connected(level, there);
+                if (again.size() != group.size()) {
+                    wrong.append(" ").append(again.size()).append(" pieces at ").append(s);
+                    continue;
+                }
+                // back at the normal size, every piece where it was (to a hundredth of an LDU, whatever the order)
+                List<Piece> back = new ArrayList<>(dev.studworks.brick.Assembly.of(reorder(again, there)).scaled(4).parts());
+                List<Piece> first = dev.studworks.brick.Assembly.of(reorder(group, plate)).parts();
+                for (Piece p : first) {
+                    if (!back.removeIf(q -> q.mould() == p.mould() && q.colour() == p.colour() && Math.abs(q.x() - p.x()) < 0.02 && Math.abs(q.y() - p.y()) < 0.02 && Math.abs(q.z() - p.z()) < 0.02)) {
+                        wrong.append(" a ").append(p.shape().part()).append(" moved at ").append(s);
+                        break;
+                    }
+                }
+            }
+            check(wrong.isEmpty(), "the house sets down at all six sizes, whole, and is the same build back at the normal one:" + wrong);
+        }
+        // cells saved as plain numbers read back the same
+        List<Piece> some = group.stream().map(BrickWorld.Placed::piece).toList();
+        check(Piece.unpack(Piece.pack(some)).equals(some), "a cell's pieces save and read back the same");
+        // 3,072 bricks (32x32 studs, 24 courses) as a miniature in one block
+        sign(level, -8, ground, 23, "3,072 bricks", "in one block", "(32 studs", "to a block)");
+        List<Piece> tower = new ArrayList<>();
+        for (int c = 0; c < 24; c++) {
+            for (int i = 0; i < 8; i++) {
+                for (int j = 0; j < 16; j++) {
+                    boolean odd = c % 2 == 1;
+                    float u = i * 80 + 40, v = j * 40 + 20;
+                    Piece p = Piece.of(Moulds.byPart("3001"), (i * 3 + j + c * 5) % 12, odd ? v : u, c * 24, odd ? u : v, odd ? 1 : 0, 32);
+                    tower.add(p);
+                }
+            }
+        }
+        dev.studworks.brick.Assembly mini = new dev.studworks.brick.Assembly(tower);
+        long t0 = System.nanoTime();
+        miniAt = new BlockPos(-7, ground, 25);
+        boolean set = BrickWorld.placeAll(level, mini.place(0, BrickWorld.at(tower.getFirst().mould(), tower.getFirst().colour(), -7 * 640 + 40, ground * 640.0, 25 * 640 + 20, new org.joml.Quaternionf(), 32)));
+        long t1 = System.nanoTime();
+        int joinedAll = set ? dev.studworks.brick.Assembly.connected(level, BrickWorld.piecesIn(level, miniAt).getFirst()).size() : 0;
+        long t2 = System.nanoTime();
+        int boxes = set && level.getBlockEntity(miniAt) instanceof BrickCellBlockEntity c ? c.shape(level).toAabbs().size() : -1;
+        long t3 = System.nanoTime();
+        int bytes = set && level.getBlockEntity(miniAt) instanceof BrickCellBlockEntity c ? c.getUpdateTag(level.registryAccess()).sizeInBytes() : 0;
+        Vec3 eye = new Vec3(-9, ground + 1.6, 23.4), to = new Vec3(-6, ground + 0.2, 26);
+        dev.studworks.brick.PieceRay.along(level, eye, to, null);
+        long t4 = System.nanoTime();
+        for (int i = 0; i < 20; i++) {
+            dev.studworks.brick.PieceRay.along(level, eye, to, null);
+        }
+        long t5 = System.nanoTime();
+        Studworks.LOGGER.info("Lab timing: 3,072-brick miniature: set down {} ms, all found joined {} ms ({}), shape {} ms ({} boxes), {} KB sent, aimed at {} us", (t1 - t0) / 1000000,
+                (t2 - t1) / 1000000, joinedAll, (t3 - t2) / 1000000, boxes, bytes / 1024, (t5 - t4) / 20000);
+        check(set && joinedAll == 3072 && boxes > 0 && boxes < 80 && bytes < 1_000_000 && (t5 - t4) / 20 < 3_000_000, "a 3,072-brick miniature sets down in one block, is one build, and stays light ("
+                + joinedAll + " joined, " + boxes + " boxes, " + bytes / 1024 + " KB, " + (t5 - t4) / 20000 + " us to aim at)");
+        // big pieces are drawn block by block: the shares' faces add up to the whole, none outside its block
+        StringBuilder cut = new StringBuilder();
+        for (String part : new String[] {"3001", "91405", "3811", "3308", "3941", "2417"}) {
+            for (int turn = 0; turn < 2; turn++) {
+                Piece p = Piece.ofYaw(Moulds.byPart(part), 0, 3, 5, 7, turn * 0.6, 1);
+                if (!dev.studworks.brick.BigPiece.is(p)) {
+                    continue;
+                }
+                double[] whole = new double[1], shares = new double[1];
+                int[] out = new int[1];
+                dev.studworks.client.PieceMesher.piece(p, List.of(), (a, b, c, d, n, f, col) -> whole[0] += area(a, b, c, d));
+                dev.studworks.brick.BigPiece big = new dev.studworks.brick.BigPiece(p, List.of());
+                AABB in = big.box();
+                for (BlockPos at : BrickWorld.cells(in)) {
+                    dev.studworks.client.BigMesher.draw(big, at, (a, b, c, d, n, f, col) -> {
+                        shares[0] += area(a, b, c, d);
+                        for (org.joml.Vector3f v : List.of(a, b, c, d)) {
+                            out[0] += Math.min(v.x, Math.min(v.y, v.z)) < -0.25 || Math.max(v.x, Math.max(v.y, v.z)) > 1.25 ? 1 : 0;
+                        }
+                    });
+                }
+                if (Math.abs(shares[0] - whole[0]) > whole[0] * 1e-3 || out[0] > 0) {
+                    cut.append(' ').append(part).append(" whole ").append(whole[0]).append(" shares ").append(shares[0]).append(" out ").append(out[0]);
+                }
+            }
+        }
+        check(cut.isEmpty(), "big pieces' shares by block add up to the whole piece:" + cut);
+    }
+
+    private static BlockPos miniAt;
+    /** What the size views put down by aiming, as a right-click does. */
+    private static final java.util.Map<String, BrickWorld.Placed> HAND_SIZES = new java.util.HashMap<>();
+
+    /** Whether a piece put down by hand stands there on the server at this size. */
+    private static boolean stands(ServerLevel level, String key, int scale) {
+        BrickWorld.Placed p = HAND_SIZES.get(key);
+        return p != null && p.piece().scale() == scale && BrickWorld.piecesIn(level, p.owned().cell()).stream().anyMatch(q -> q.piece().equals(p.owned().piece()));
+    }
+    /** Where the house stands at each size, biggest first (x, blocks). */
+    private static final int[] SIZE_X = {-60, -40, -28, -20, -15, -11};
+
+    /** The same pieces, one of them first (a build is measured from its first). */
+    private static List<BrickWorld.Placed> reorder(List<BrickWorld.Placed> group, BrickWorld.Placed first) {
+        List<BrickWorld.Placed> out = new ArrayList<>(group);
+        out.removeIf(p -> p.piece() == first.piece());
+        out.addFirst(first);
+        return out;
+    }
+
+    private static double area(org.joml.Vector3f a, org.joml.Vector3f b, org.joml.Vector3f c, org.joml.Vector3f d) {
+        org.joml.Vector3f ac = new org.joml.Vector3f(c).sub(a), bd = new org.joml.Vector3f(d).sub(b);
+        return ac.cross(bd).length() / 2;
+    }
+
+    /** Takes every piece in a box out again. */
+    private static void clear(ServerLevel level, AABB box) {
+        for (BlockPos pos : BrickWorld.cells(box)) {
+            while (level.getBlockEntity(pos) instanceof BrickCellBlockEntity c && !c.pieces().isEmpty()) {
+                BrickWorld.remove(level, pos, 0);
+            }
+        }
+    }
+
     /** The big wave's joints put together (x -30..-6, z -26..-14): tyres on rims, doors and panes in frames, hinges, balls. */
     private static final String[][] JOINED = {
             {"56145 44309", "56145 55976", "30285 58090", "6014b 87697", "6595 6594", "88517 11957", "2903 2902", "18976 18977 18978a"},
@@ -637,11 +887,14 @@ public final class Lab {
             }
             // and how far it opens, 15 degrees a step
             StringBuilder swings = new StringBuilder();
+            java.util.Set<String> stood = new java.util.HashSet<>();
             for (int pi = 0; frame != null && pi < 1; pi++) {
                 dev.studworks.brick.Mould.Pivot pv = frame.piece().shape().pivots().stream().filter(q -> sm.pivots().stream().anyMatch(h -> h.mate().equals(q.kind()))).findFirst().orElseThrow();
                 for (int deg = 0; deg < 360; deg += 15) {
                     for (Connect.Spot sp : Connect.onto(level, frame, Direction.UP, sm, Math.toRadians(deg), new Vector3d(x + pv.x(), y + pv.y(), z + pv.z()), 0)) {
-                        if (BrickWorld.blocked(level, spotPlaced(fp[1], 4, sp).owned()) == null) {
+                        org.joml.Quaternionf t = sp.turn();
+                        String turned = Math.round(Math.abs(t.x) * 50) + "," + Math.round(Math.abs(t.y) * 50) + "," + Math.round(Math.abs(t.z) * 50) + "," + Math.round(Math.abs(t.w) * 50);
+                        if (BrickWorld.blocked(level, spotPlaced(fp[1], 4, sp).owned()) == null && stood.add(turned)) {
                             swings.append(' ').append(deg);
                         }
                     }
@@ -649,8 +902,9 @@ public final class Lab {
             }
             Studworks.LOGGER.info("Lab: {} stands at:{}", shut[i], swings);
             boolean door = java.util.Set.of("60596 60616b", "60596 60623", "60596 92589", "4345b 4346", "4532 4533").contains(shut[i]);
-            if (door && java.util.Arrays.stream(swings.toString().trim().split(" ")).distinct().count() < 24) {
-                open.append(" [").append(shut[i]).append(" opens only at").append(swings).append(']');
+            long ways = java.util.Arrays.stream(swings.toString().trim().split(" ")).distinct().count();
+            if (door ? ways < 6 || ways > 20 : ways > 2) {      // (a door opens a quarter turn or more, never through its box; a pane never turns)
+                open.append(" [").append(shut[i]).append(" stands at").append(swings).append(']');
             }
             if (home == null || !BrickWorld.place(level, home)) {
                 open.append(" [").append(shut[i]).append(saw).append(']');
@@ -1934,6 +2188,8 @@ public final class Lab {
         }
         put(level, "3031", 2, hx0 + 160, base + 5 * 24, hz0 + 160, 0);
         sign(level, 9, ground, 3, "A little house", "on a 16x16 plate", "", "");
+        ends(level, gy);
+        sizes(level, gy);
         // A 2x4 across a block edge on a 2x4 below it, off by two studs: the studs it covers (in the next block) are hidden.
         put(level, "3001", 1, 6 * L - 40, gy, 8 * L + 20, 0);
         put(level, "3001", 2, 6 * L, gy + 24, 8 * L + 20, 0);
@@ -2009,12 +2265,29 @@ public final class Lab {
                 new View("ghost_side_check", new Vec3(4.0, ground + 2.4, 2.6), 0f, 45f, mc -> sideFits = Placing.fitsNow(mc)),
                 new View("ghost", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> hold(mc, Moulds.byPart("3001"))),
                 new View("placed", new Vec3(4.1, ground + 3.4, 3.4), 0f, 60f, mc -> handPlaced = Placing.placeNow(mc)),
+                new View("size_hold", new Vec3(-45, ground + 2, 5), 0f, 60f, mc -> {
+                    hold(mc, Moulds.byPart("3003"));
+                    Placing.setSize(8);
+                }),
+                new View("size_ground", new Vec3(-45, ground + 2, 5), 0f, 60f, mc -> {
+                    HAND_SIZES.put("ground", Placing.placeNow(mc));
+                    Placing.setSize(32);
+                }),
+                new View("size_on", new Vec3(-45, ground + 2, 5), 0f, 60f, mc -> HAND_SIZES.put("on", Placing.placeNow(mc))),
+                new View("size_move", new Vec3(-48, ground + 2, 5), 0f, 60f, mc -> Placing.setSize(32)),   // (a click counts from where the last frame stood)
+                new View("size_mini", new Vec3(-48, ground + 2, 5), 0f, 60f, mc -> HAND_SIZES.put("mini", Placing.placeNow(mc))),
+                new View("size_lift", new Vec3(-52, ground + 2.4, 5), 0f, 50f, mc -> holdLifter(mc)),
+                new View("size_grown", new Vec3(-52, ground + 2.4, 5), 0f, 50f, mc -> {
+                    Placing.setSize(2);
+                    HAND_SIZES.put("grown", Placing.setDownNow(mc));
+                    Placing.setSize(4);
+                }),
                 new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
                 new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)),
                 new View("book_import", new Vec3(-10, ground + 2, 4.8), 0f, 55f, Lab::importTestSet),
                 new View("book_base", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> ClientPacketDistributor.sendToServer(
-                        new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0))),
+                        new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4))),
                 new View("book_step1", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> holdPiece(mc, Moulds.byPart("3020"), 7)),
                 new View("book_snap", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> snappedPlate = Placing.placeNow(mc)),
                 new View("bin_step", new Vec3(-17, ground + 1.8, 3.6), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> binStep(mc.getSingleplayerServer().overworld()))),
@@ -2027,12 +2300,12 @@ public final class Lab {
                 new View("book_last", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> {
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                     MinecraftServer server = mc.getSingleplayerServer();
-                    server.execute(() -> unfinishedBeforeFill = !dev.studworks.instructions.Model.finished(server.overworld(), parsed, bookBase, 0));
+                    server.execute(() -> unfinishedBeforeFill = !dev.studworks.instructions.Model.finished(server.overworld(), parsed, bookBase, 0, 4));
                 }),
                 new View("book_finished", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> {
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> parsed.steps().get(3).stream().filter(q -> !q.known()).forEach(q ->
-                            BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(q, bookBase, 0))));   // a 1x1 brick where the slope goes
+                            BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(q, bookBase, 0, 4))));   // a 1x1 brick where the slope goes
                 }),
                 new View("press_screen", new Vec3(-16, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, pressPos)),
                 new View("bin_screen", new Vec3(-18, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, binPos)),
@@ -2121,6 +2394,15 @@ public final class Lab {
                 new View("under_icons", new Vec3(82.0, ground + 1.62, -8.2), 150f, 55f, mc -> hotbar(mc, List.of("3738", "30238", "33121", "35442", "39613", "51239", "2817", "6222", "17485"))),
                 new View("undersides", new Vec3(80.2, ground + 1.0, -8.2), 160f, -62f, mc -> {}),
                 new View("sidestuds", new Vec3(74.35, ground + 1.62, -8.45), 150f, 22f, mc -> hotbar(mc, List.of("26604"))),
+                new View("sizes1", new Vec3(-31, ground + 11, 4), 0f, 20f, mc -> hold(mc, -1)),
+                new View("sizes2", new Vec3(-52, ground + 2.6, 20.5), 0f, 5f, mc -> hold(mc, -1)),
+                new View("sizes3", new Vec3(-13.4, ground + 1.7, 23.2), -10f, 32f, mc -> hold(mc, -1)),
+                new View("sizes4", new Vec3(-10.75, ground + 0.75, 24.45), 0f, 35f, mc -> hold(mc, -1)),
+                new View("sizes5", new Vec3(-6.5, ground + 1.7, 23.9), 0f, 38f, mc -> hold(mc, -1)),
+                new View("ends1", new Vec3(-30, ground + 2.6, 11.3), 0f, 18f, mc -> hold(mc, -1)),
+                new View("ends2", new Vec3(-20, ground + 2.6, 11.3), 0f, 18f, mc -> hold(mc, -1)),
+                new View("ends3", new Vec3(-10, ground + 2.6, 11.3), 0f, 18f, mc -> hold(mc, -1)),
+                new View("ends4", new Vec3(-2, ground + 2.6, 11.3), 0f, 18f, mc -> hold(mc, -1)),
                 new View("joined1", new Vec3(-24.5, ground + 2.6, -11.5), 180f, 22f, mc -> hold(mc, -1)),
                 new View("joined2", new Vec3(-12.5, ground + 2.6, -11.5), 180f, 22f, mc -> hold(mc, -1)),
                 new View("joined3", new Vec3(-24.5, ground + 2.6, -18.0), 180f, 22f, mc -> hold(mc, -1)),
@@ -2253,7 +2535,7 @@ public final class Lab {
                 }),
                 // The book in the main hand, a clear 1x2 tile in the off hand: a right-click places the book, never the tile.
                 new View("book_offhand", new Vec3(-5.5, eyeY, 1.5), 0f, 50f, mc -> {
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0));
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0, 4));
                     mc.player.getInventory().setSelectedSlot(BOOK_SLOT);
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> {
@@ -2275,7 +2557,7 @@ public final class Lab {
                                 + ", tiles left " + tiles;
                         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                     });
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0));
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4));
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                 }),
                 // (last: they leave the creative inventory open)
@@ -2376,7 +2658,7 @@ public final class Lab {
             for (int s = 1; s < parsed.steps().size(); s++) {
                 for (dev.studworks.instructions.Planned p : parsed.steps().get(s)) {
                     if (p.known()) {
-                        BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(p, bookBase, 0));
+                        BrickWorld.place(server.overworld(), dev.studworks.instructions.Model.place(p, bookBase, 0, 4));
                     }
                 }
             }
@@ -2397,21 +2679,21 @@ public final class Lab {
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,
                 "the plate stands on the ground and the red brick on the plate (" + plate.y() + ", " + brick.y() + ")");
         var turned = parsed.steps().get(3).get(0);
-        var box = dev.studworks.instructions.Model.place(turned, bookBase, 0).box();
+        var box = dev.studworks.instructions.Model.place(turned, bookBase, 0, 4).box();
         check(Math.abs(box.getXsize() - 0.25) < 1e-3 && Math.abs(box.getZsize() - 0.5) < 1e-3, "the turned 1x2 lies across (" + box + ")");
         var book = level.getServer().getPlayerList().getPlayers().getFirst().getInventory().getItem(BOOK_SLOT);
         var data = dev.studworks.instructions.InstructionBook.data(book);
         check(data.hasSet() && dev.studworks.instructions.Library.of(level.getServer()).get(data.set()) != null,
                 "the server kept the set and the book names it (" + data.name() + ")");
         check(data.base().equals(java.util.Optional.of(bookBase)) && data.step() == 3, "the book's base is placed and it was stepped to its last step (" + data + ")");
-        check(snappedPlate != null && dev.studworks.instructions.Model.built(level, plate, bookBase, 0),
+        check(snappedPlate != null && dev.studworks.instructions.Model.built(level, plate, bookBase, 0, 4),
                 "aiming near step 1's ghost with the plate in hand put it exactly in its place (" + snappedPlate + ")");
         int built = 0, known = 0;
         for (var s : parsed.steps()) {
             for (var p : s) {
                 if (p.known()) {
                     known++;
-                    built += dev.studworks.instructions.Model.built(level, p, bookBase, 0) ? 1 : 0;
+                    built += dev.studworks.instructions.Model.built(level, p, bookBase, 0, 4) ? 1 : 0;
                 }
             }
         }
@@ -2419,7 +2701,7 @@ public final class Lab {
         // The slope the mod lacks: its stand-in (a 1x1 brick) stands on the roof, on a stud.
         var slope = parsed.steps().get(3).stream().filter(q -> !q.known()).findFirst().orElse(null);
         if (slope != null) {
-            var stand = dev.studworks.instructions.Model.place(slope, bookBase, 0).box();
+            var stand = dev.studworks.instructions.Model.place(slope, bookBase, 0, 4).box();
             long lx = Math.round(stand.minX * 80), lz = Math.round(stand.minZ * 80);
             boolean onStud = Math.floorMod(lx, 20) == 0 && Math.floorMod(lz, 20) == 0 && Math.abs(stand.minX * 80 - lx) < 1e-3;
             boolean onRoof = Math.abs(stand.minY - (ground + 56 / 80.0)) < 1e-3;
@@ -2428,7 +2710,7 @@ public final class Lab {
             check(unfinishedBeforeFill, "with the stand-in empty the model isn't finished");
             check(offhandResult.startsWith("ok"), "a right-click with the book places its base (building from step 1) and not the off-hand piece ("
                     + offhandResult + ")");
-            check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0),
+            check(dev.studworks.instructions.Model.built(level, slope, bookBase, 0, 4) && dev.studworks.instructions.Model.finished(level, parsed, bookBase, 0, 4),
                     "a 1x1 brick on the stand-in's spot fills it, and the model is finished");
         }
     }
@@ -2503,7 +2785,7 @@ public final class Lab {
         var mainBook = player.getInventory().getItem(BOOK_SLOT);
         var d = dev.studworks.instructions.InstructionBook.data(mainBook);
         var other = new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get());
-        other.set(SWRegistry.BOOK.get(), new dev.studworks.instructions.BookData(d.set(), d.name(), 1, java.util.Optional.of(new BlockPos(-10, ground, 12)), 0));
+        other.set(SWRegistry.BOOK.get(), new dev.studworks.instructions.BookData(d.set(), d.name(), 1, java.util.Optional.of(new BlockPos(-10, ground, 12)), 0, 4));
         player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, other);
         int redBefore = bin.stock().getOrDefault(dev.studworks.make.BrickBinBlockEntity.key(Moulds.byPart("3001"), 2), 0);
         int plasticBefore = bin.materials().plastic();

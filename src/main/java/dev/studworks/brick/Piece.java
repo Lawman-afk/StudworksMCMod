@@ -23,6 +23,53 @@ import org.joml.Vector3f;
  */
 public record Piece(int mould, int colour, float x, float y, float z, float qx, float qy, float qz, float qw, int scale) {
     public static final int DEFAULT_SCALE = 4;
+    /** The sizes a piece can stand at (studs to a block), biggest pieces first; each doubles the last, so studs keep to block edges. */
+    public static final java.util.List<Integer> SCALES = java.util.List.of(1, 2, 4, 8, 16, 32);
+
+    public static boolean validScale(int scale) {
+        return SCALES.contains(scale);
+    }
+
+    /** The next size after {@code scale} ({@code by} 1: smaller pieces, -1: bigger), round from one end to the other. */
+    public static int nextScale(int scale, int by) {
+        return SCALES.get(Math.floorMod(SCALES.indexOf(scale) + by, SCALES.size()));
+    }
+
+    /** A miniature (16 or 32 studs a block): drawn without its hidden faces, one simple shape to walk on. */
+    public boolean mini() {
+        return scale >= 16;
+    }
+
+    /** The same piece at another size, its place in LDU unchanged (a build's parts, measured from one another). */
+    public Piece scaled(int to) {
+        return to == scale ? this : new Piece(mould, colour, x, y, z, qx, qy, qz, qw, to);
+    }
+
+    /** Ints one piece takes in {@link #pack}. */
+    private static final int INTS = 9;
+
+    /** Pieces as plain numbers: a cell of a miniature can hold thousands, too many to send as named fields. */
+    public static int[] pack(java.util.List<Piece> pieces) {
+        int[] out = new int[pieces.size() * INTS];
+        int i = 0;
+        for (Piece p : pieces) {
+            out[i++] = p.mould;
+            out[i++] = p.colour | p.scale << 16;
+            for (float f : new float[] {p.x, p.y, p.z, p.qx, p.qy, p.qz, p.qw}) {
+                out[i++] = Float.floatToRawIntBits(f);
+            }
+        }
+        return out;
+    }
+
+    public static java.util.List<Piece> unpack(int[] in) {
+        java.util.List<Piece> out = new java.util.ArrayList<>(in.length / INTS);
+        for (int i = 0; i + INTS <= in.length; i += INTS) {
+            out.add(new Piece(in[i], in[i + 1] & 0xFFFF, Float.intBitsToFloat(in[i + 2]), Float.intBitsToFloat(in[i + 3]), Float.intBitsToFloat(in[i + 4]),
+                    Float.intBitsToFloat(in[i + 5]), Float.intBitsToFloat(in[i + 6]), Float.intBitsToFloat(in[i + 7]), Float.intBitsToFloat(in[i + 8]), in[i + 1] >> 16));
+        }
+        return out;
+    }
 
     public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("mould").forGetter(Piece::mould),

@@ -49,14 +49,24 @@ public final class Connect {
     /** A connector in the world: where (LDU) and which way it points (unit). */
     private record Point(Vector3d at, Vector3d n) {}
 
+    /** Whether two pieces stand at one size: only then do they join (DESIGN §3: a stud of one size fits no hole of another). */
+    static boolean sameSize(BrickWorld.Placed a, BrickWorld.Placed b) {
+        return a.piece().scale() == b.piece().scale();
+    }
+
+    /** How much two solids may overlap (blocks): 0.5 LDU, at the size of the smaller pieces. */
+    static double play(BrickWorld.Placed a, BrickWorld.Placed b) {
+        return 0.5 / Math.max(a.piece().lduPerBlock(), b.piece().lduPerBlock());
+    }
+
     /** A placed piece's origin in world LDU. */
-    private static Vector3d origin(BrickWorld.Placed p) {
+    static Vector3d origin(BrickWorld.Placed p) {
         int l = p.piece().lduPerBlock();
         return new Vector3d(p.cell().getX() * (double) l + p.piece().x(), p.cell().getY() * (double) l + p.piece().y(),
                 p.cell().getZ() * (double) l + p.piece().z());
     }
 
-    private static Quaterniond turn(Piece p) {
+    static Quaterniond turn(Piece p) {
         return new Quaterniond(p.qx(), p.qy(), p.qz(), p.qw());
     }
 
@@ -103,7 +113,7 @@ public final class Connect {
      */
     public static boolean seated(BrickWorld.Placed shaftPiece, int seg, BrickWorld.Placed holePiece) {
         List<Mould.Joint> js = shaftPiece.piece().shape().shafts();
-        if (seg >= js.size() || holePiece.piece().shape().pinHoles().isEmpty()) {
+        if (seg >= js.size() || !sameSize(shaftPiece, holePiece) || holePiece.piece().shape().pinHoles().isEmpty()) {
             return false;
         }
         Axis s = joints(shaftPiece, List.of(js.get(seg))).getFirst();
@@ -121,6 +131,9 @@ public final class Connect {
      */
     static List<Vector3d[]> shaftJoins(BrickWorld.Placed a, BrickWorld.Placed b) {
         List<Vector3d[]> out = new ArrayList<>();
+        if (!sameSize(a, b)) {
+            return out;
+        }
         for (int pass = 0; pass < 2; pass++) {
             BrickWorld.Placed s = pass == 0 ? a : b, h = pass == 0 ? b : a;
             Mould sm = s.piece().shape();
@@ -712,7 +725,7 @@ public final class Connect {
                     continue;
                 }
                 Mould.Pivot h = (Mould.Pivot) ways.get(w)[0];
-                Quaterniond q = new Quaterniond().rotateAxis(rel, t.axis.x, t.axis.y, t.axis.z).mul((Quaterniond) ways.get(w)[1]);
+                Quaterniond q = new Quaterniond().rotateAxis(t.kind.endsWith(":still") ? 0 : rel, t.axis.x, t.axis.y, t.axis.z).mul((Quaterniond) ways.get(w)[1]);
                 Vector3d at = new Vector3d(t.at).sub(q.transform(new Vector3d(h.x(), h.y(), h.z())));
                 put(out, seen, at, q, t.at.distance(aim) + w * 0.01, t.at);
             }
@@ -722,11 +735,10 @@ public final class Connect {
     /**
      * Whether two pieces made for one another (a door and its frame, a pane, a drawer in its cupboard) stand home, shut:
      * their own pivots at one point and their arms opposite. They fit so snugly in the files that their faces touch or
-     * cross by a hair, so nothing between them is measured then (a door could only go in open, 2026-12-22). A door made to open does at any
-     * angle: only its hinge's edge rubs its frame.
+     * cross by a hair, so nothing between them is measured then (a door could only go in open, 2026-12-22).
      */
     public static boolean home(BrickWorld.Placed a, BrickWorld.Placed b) {
-        if (a.piece().shape().pivots().isEmpty() || b.piece().shape().pivots().isEmpty()) {
+        if (!sameSize(a, b) || a.piece().shape().pivots().isEmpty() || b.piece().shape().pivots().isEmpty()) {
             return false;
         }
         for (PivotAt pa : pivots(a)) {
@@ -734,13 +746,83 @@ public final class Connect {
                 continue;
             }
             for (PivotAt pb : pivots(b)) {
-                if (pa.kind.equals(pb.mate) && pa.at.distance(pb.at) < TOL && pa.axis.dot(pb.axis) > 0.999
-                        && (pa.arm.dot(pb.arm) < -0.999 || pa.kind.endsWith(":swing"))) {
+                if (pa.kind.equals(pb.mate) && pa.at.distance(pb.at) < TOL && pa.axis.dot(pb.axis) > 0.999 && pa.arm.dot(pb.arm) < -0.999) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /** The room round a hinge's line its two halves share: knuckles, clicks and pins (LDU), for each pair (-1: none does). */
+    private static final java.util.Map<String, Double> KNUCKLES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The least of a few rooms in which a pair standing straight is clear: 9 for nearly all; a few sockets are deeper. */
+    private static double knuckle(int a, String kind, int b) {
+        return KNUCKLES.computeIfAbsent(a + " " + kind + " " + b, k -> {
+            Mould.Pivot pa = Moulds.get(a).pivots().stream().filter(p -> p.kind().equals(kind)).findFirst().orElseThrow();
+            Mould.Pivot pb = Moulds.get(b).pivots().stream().filter(p -> p.kind().equals(pa.mate())).findFirst().orElseThrow();
+            Vector3d ax = new Vector3d(pa.ax(), pa.ay(), pa.az()), arm = new Vector3d(pa.rx(), pa.ry(), pa.rz()).negate();
+            Vector3d bx = new Vector3d(pb.ax(), pb.ay(), pb.az()), brm = new Vector3d(pb.rx(), pb.ry(), pb.rz());
+            org.joml.Matrix3d ma = new org.joml.Matrix3d(ax, arm, new Vector3d(ax).cross(arm)), mb = new org.joml.Matrix3d(bx, brm, new Vector3d(bx).cross(brm));
+            Quaterniond q = new Quaterniond().setFromNormalized(ma.mul(mb.transpose()));
+            Vector3d at = new Vector3d(pa.x(), pa.y(), pa.z()), o = new Vector3d(at).sub(q.transform(new Vector3d(pb.x(), pb.y(), pb.z())));
+            BrickWorld.Placed pla = BrickWorld.at(a, 0, 0, 0, 0, new Quaternionf(), Piece.DEFAULT_SCALE),
+                    plb = BrickWorld.at(b, 0, o.x, o.y, o.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), Piece.DEFAULT_SCALE);
+            for (double room : new double[] {9, 12, 16, 20}) {
+                if (!HingeSolid.meet(pla, plb, at, ax, room)) {
+                    return room;
+                }
+            }
+            return -1.0;
+        });
+    }
+
+    /** Whether a pivot is a hinge's: fingers, balls, forks, levers, a door in its frame (not a wheel, a tyre or a turntable, free to spin). */
+    private static boolean hinge(PivotAt p) {
+        return p.reach < 100 && (p.kind.startsWith("f1") || p.kind.startsWith("f2") || p.kind.startsWith("ball") || p.kind.startsWith("socket") || p.kind.startsWith("stub")
+                || p.kind.startsWith("fork") || p.kind.startsWith("swivel") || p.kind.startsWith("lever") || p.kind.startsWith("brick_") || p.kind.indexOf(':') > 0);
+    }
+
+    /** Whether a box's door stands swung into its box (up to a third of a turn: further round, it lies against the outside). */
+    private static boolean inward(BrickWorld.Placed a, PivotAt pa, PivotAt pb) {
+        // the kind names the box first; the door's turn from shut, about the box's axis
+        boolean aBox = pa.kind.startsWith("r" + a.piece().shape().part() + ":");
+        PivotAt box = aBox ? pa : pb, door = aBox ? pb : pa;
+        Vector3d now = new Vector3d(door.arm).negate();
+        double turn = Math.toDegrees(Math.atan2(new Vector3d(box.arm).cross(now).dot(box.axis), box.arm.dot(now)));
+        return turn < -1 && turn > -120;
+    }
+
+    /**
+     * For two pieces that meet on a hinge: whether they stand deep in one another as they are turned (their true solids
+     * decide, {@link HingeSolid}); null for two pieces with no hinge between them. A pane that clips in fits only home.
+     */
+    static @Nullable Boolean hingeMeets(BrickWorld.Placed a, BrickWorld.Placed b) {
+        if (!sameSize(a, b) || a.piece().shape().pivots().isEmpty() || b.piece().shape().pivots().isEmpty()) {
+            return null;
+        }
+        for (PivotAt pa : pivots(a)) {
+            if (!hinge(pa)) {
+                continue;
+            }
+            for (PivotAt pb : pivots(b)) {
+                if (pa.kind.equals(pb.mate) && pa.at.distance(pb.at) < TOL && Math.abs(pa.axis.dot(pb.axis)) > 0.999) {
+                    if (home(a, b)) {
+                        return false;
+                    }
+                    if (pa.kind.endsWith(":still")) {
+                        return true;
+                    }
+                    if (pa.kind.endsWith(":out") && inward(a, pa, pb)) {
+                        return true;
+                    }
+                    double room = knuckle(a.piece().mould(), pa.kind, b.piece().mould());
+                    return room < 0 ? null : HingeSolid.meet(a, b, pa.at, pa.axis, room);
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -749,6 +831,9 @@ public final class Connect {
      */
     public static List<Vector3d[]> barJoins(BrickWorld.Placed a, BrickWorld.Placed b) {
         List<Vector3d[]> out = new ArrayList<>();
+        if (!sameSize(a, b)) {
+            return out;
+        }
         // Pivots that pair, on one axis at one point: the room round them is shared.
         if (!a.piece().shape().pivots().isEmpty() && !b.piece().shape().pivots().isEmpty()) {
             for (PivotAt pa : pivots(a)) {
@@ -804,11 +889,12 @@ public final class Connect {
     /** Whether a shaft segment already sits in some other piece's hole. */
     private static boolean taken(BlockGetter level, BrickWorld.Placed shaftPiece, Axis seg) {
         int l = shaftPiece.piece().lduPerBlock();
-        AABB area = new AABB(seg.at.x / l - 0.3, seg.at.y / l - 0.3, seg.at.z / l - 0.3, seg.at.x / l + 0.3, seg.at.y / l + 0.3, seg.at.z / l + 0.3);
+        double r = 24.0 / l;
+        AABB area = new AABB(seg.at.x / l - r, seg.at.y / l - r, seg.at.z / l - r, seg.at.x / l + r, seg.at.y / l + r, seg.at.z / l + r);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : BrickWorld.cells(area)) {
             for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
-                if (p.piece() == shaftPiece.piece() || !done.add(p.piece()) || p.piece().shape().pinHoles().isEmpty()) {
+                if (p.piece() == shaftPiece.piece() || !sameSize(p, shaftPiece) || !done.add(p.piece()) || p.piece().shape().pinHoles().isEmpty()) {
                     continue;
                 }
                 for (Axis h : joints(p, p.piece().shape().pinHoles())) {
@@ -922,7 +1008,7 @@ public final class Connect {
                     Vector3d at = new Vector3d(sAt).sub(q.transform(new Vector3d(h[0], Mould.holeY(h), h[1])));
                     Quaterniond qq = q;
                     if (!quarter(rel)) {
-                        double turnBy = click(level, held, sAt, h, q, n);
+                        double turnBy = click(level, target.piece().scale(), held, sAt, h, q, n);
                         if (turnBy != 0) {
                             qq = new Quaterniond(q).rotateY(turnBy);    // (about the stud it sits on)
                             at = new Vector3d(sAt).sub(qq.transform(new Vector3d(h[0], Mould.holeY(h), h[1])));
@@ -972,9 +1058,9 @@ public final class Connect {
      * another of its holes comes within {@link #CLICK} of another stud pointing the same way on the same plane, the
      * further turn about the stud that seats it there (radians), else 0.
      */
-    private static double click(BlockGetter level, Mould held, Vector3d pivot, float[] hole, Quaterniond q, Vector3d n) {
+    private static double click(BlockGetter level, int scale, Mould held, Vector3d pivot, float[] hole, Quaterniond q, Vector3d n) {
         double reach = (held.width() + held.depth()) * Mould.STUD;
-        List<Point> near = studsNear(level, pivot, reach);
+        List<Point> near = studsNear(level, pivot, reach, scale);
         double best = 0, bestDiff = CLICK;
         for (float[] other : held.holePoints()) {
             Vector3d w = q.transform(new Vector3d(other[0] - hole[0], 0, other[1] - hole[1]));
@@ -1003,14 +1089,14 @@ public final class Connect {
     }
 
     /** Every stud within {@code reach} LDU of a point. */
-    private static List<Point> studsNear(BlockGetter level, Vector3d at, double reach) {
+    private static List<Point> studsNear(BlockGetter level, Vector3d at, double reach, int scale) {
         List<Point> out = new ArrayList<>();
-        int l = Mould.STUD * Piece.DEFAULT_SCALE;
+        int l = Mould.STUD * scale;
         AABB area = new AABB((at.x - reach) / l, (at.y - reach) / l, (at.z - reach) / l, (at.x + reach) / l, (at.y + reach) / l, (at.z + reach) / l);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : BrickWorld.cells(area)) {
             for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
-                if (done.add(p.piece())) {
+                if (p.piece().scale() == scale && done.add(p.piece())) {
                     out.addAll(studs(p));
                 }
             }
@@ -1031,8 +1117,8 @@ public final class Connect {
         for (BlockPos pos : BrickWorld.cells(around)) {
             for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
                 Piece pp = p.piece();
-                if (!done.add(pp) || pp == hp) {
-                    continue;
+                if (!done.add(pp) || pp == hp || pp.scale() != hp.scale()) {
+                    continue;                                   // (another size never joins: studsHit keeps them apart)
                 }
                 if (!barJoins(h, p).isEmpty()) {
                     continue;                                   // (joined by a bar: a bar standing in an open stud is no stud on its underside)
@@ -1084,10 +1170,19 @@ public final class Connect {
                     continue;                                   // (a hinge's two halves: the real parts are shaped to clear there)
                 }
                 List<Obb> pBody = Obb.of(p);
+                double play = play(h, p);
+                if (!sameSize(h, p)) {
+                    // Two sizes side by side: no stud of one in the body or the studs of the other, wherever it is.
+                    List<Obb> others = new ArrayList<>(studBoxes(studs(p), pp.lduPerBlock()));
+                    if (Obb.any(hStudBoxes, pBody, play) || Obb.any(hStudBoxes, others, play) || Obb.any(others, Obb.of(h), play)) {
+                        return "studs";
+                    }
+                    continue;
+                }
                 for (int i = 0; i < hStuds.size(); i++) {
-                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, PLAY) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)
+                    if (Obb.any(List.of(hStudBoxes.get(i)), pBody, play) && !inHole(hStuds.get(i), p) && !barThrough(hStuds.get(i), h, p)
                             && !inPinHole(hStuds.get(i), p) && !clearOfShafts(hStuds.get(i), p)
-                            && (!TrueShape.of(p) || TrueShape.studInside(p, worldLdu(hStuds.get(i).at, p, h), hStuds.get(i).n, PLAY))) {
+                            && (!TrueShape.of(p) || TrueShape.studInside(p, worldLdu(hStuds.get(i).at, p, h), hStuds.get(i).n, play))) {
                         return "studs";
                     }
                 }
@@ -1097,13 +1192,13 @@ public final class Connect {
                     hBody = Obb.of(h);
                 }
                 for (int i = 0; i < pStuds.size(); i++) {
-                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, PLAY) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)
+                    if (Obb.any(List.of(pStudBoxes.get(i)), hBody, play) && !inHole(pStuds.get(i), h) && !barThrough(pStuds.get(i), h, p)
                             && !inPinHole(pStuds.get(i), h) && !clearOfShafts(pStuds.get(i), h)
-                            && (!TrueShape.of(h) || TrueShape.studInside(h, worldLdu(pStuds.get(i).at, h, p), pStuds.get(i).n, PLAY))) {
+                            && (!TrueShape.of(h) || TrueShape.studInside(h, worldLdu(pStuds.get(i).at, h, p), pStuds.get(i).n, play))) {
                         return "studs";
                     }
                 }
-                if (!hStudBoxes.isEmpty() && !pStudBoxes.isEmpty() && Obb.any(hStudBoxes, pStudBoxes, PLAY) && studsMeet(hStuds, pStuds)) {
+                if (!hStudBoxes.isEmpty() && !pStudBoxes.isEmpty() && Obb.any(hStudBoxes, pStudBoxes, play) && studsMeet(hStuds, pStuds)) {
                     return "studs";
                 }
             }
@@ -1195,8 +1290,18 @@ public final class Connect {
         return false;
     }
 
-    /** How much two solids may overlap (blocks): 0.5 LDU, as for bodies. */
-    private static final double PLAY = 0.5 / 80.0;
+    /** A stud's solid in the world and the way it points. */
+    record StudBox(Obb box, Vector3d n) {}
+
+    static List<StudBox> studBoxes(BrickWorld.Placed p) {
+        List<Point> points = studs(p);
+        List<Obb> boxes = studBoxes(points, p.piece().lduPerBlock());
+        List<StudBox> out = new ArrayList<>(boxes.size());
+        for (int i = 0; i < boxes.size(); i++) {
+            out.add(new StudBox(boxes.get(i), points.get(i).n));
+        }
+        return out;
+    }
 
     /** Each stud's solid: a box round its round post (12 across, 4 out from its base), in blocks. */
     private static List<Obb> studBoxes(List<Point> studs, int l) {
@@ -1214,7 +1319,7 @@ public final class Connect {
     }
 
     /** A joint a piece turns on: a point on the axis, the axis, and the piece it turns against. */
-    public record TurnJoint(Vector3d at, Vector3d axis, BrickWorld.Placed partner, boolean hinge) {}
+    public record TurnJoint(Vector3d at, Vector3d axis, BrickWorld.Placed partner) {}
 
     /**
      * The joint a placed piece turns on, if any (for turning by hand, DESIGN §7): a hinge's or turntable's pivot paired
@@ -1226,32 +1331,32 @@ public final class Connect {
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : BrickWorld.cells(around)) {
             for (BrickWorld.Placed q : BrickWorld.piecesIn(level, pos)) {
-                if (q.piece() == p.piece() || !done.add(q.piece())) {
+                if (q.piece() == p.piece() || !sameSize(p, q) || !done.add(q.piece())) {
                     continue;
                 }
                 for (PivotAt pa : pivots(p)) {
                     for (PivotAt pb : pivots(q)) {
-                        if (pa.kind.equals(pb.mate) && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
-                            return new TurnJoint(pa.at, pa.axis, q, pa.kind.startsWith("f"));   // (the click hinges stop a turn early; the hinge brick swings on, after the user's word)
+                        if (pa.kind.equals(pb.mate) && !pa.kind.endsWith(":still") && Math.abs(pa.axis.dot(pb.axis)) > 0.999 && pa.at.distance(pb.at) < TOL) {
+                            return new TurnJoint(pa.at, pa.axis, q);
                         }
                     }
                 }
                 for (Vector3d[] j : barJoins(p, q)) {
                     if (j[2].z == 0) {
-                        return new TurnJoint(j[0], j[1], q, false);
+                        return new TurnJoint(j[0], j[1], q);
                     }
                 }
                 List<Mould.Joint> ps = p.piece().shape().shafts(), qs = q.piece().shape().shafts();
                 for (int i = 0; i < ps.size(); i++) {
                     if (seated(p, i, q)) {
                         Axis a = joints(p, List.of(ps.get(i))).getFirst();
-                        return new TurnJoint(a.at, a.axis, q, false);
+                        return new TurnJoint(a.at, a.axis, q);
                     }
                 }
                 for (int i = 0; i < qs.size(); i++) {
                     if (seated(q, i, p)) {
                         Axis a = joints(q, List.of(qs.get(i))).getFirst();
-                        return new TurnJoint(a.at, a.axis, q, false);
+                        return new TurnJoint(a.at, a.axis, q);
                     }
                 }
             }
@@ -1264,6 +1369,9 @@ public final class Connect {
      * a Technic hole of the other, or a bar of one in a clip or bar hole of the other (the Build Lifter's chains).
      */
     public static boolean joined(BrickWorld.Placed a, BrickWorld.Placed b) {
+        if (!sameSize(a, b)) {
+            return false;
+        }
         for (Point s : studs(a)) {
             if (inHole(s, b)) {
                 return true;

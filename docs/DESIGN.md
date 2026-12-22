@@ -63,6 +63,13 @@ stay readable. Micro Bricks uses the same stud size, which shows it plays well.
 Everything inside the mod is kept in LDU, and imported files use LDU too, so they need no conversion. Turning LDU into
 blocks is one scale number, which is what makes the size scalable.
 
+**Built 2026-12-22 (sizes of pieces, builds and sets):** the key B steps through all six sizes of the tables below
+(Shift+B the other way) for the held piece, the lifted build and a set whose base isn't placed yet. There is no
+separate Model Shrinker: the Build Lifter does it (lift, B, set down; every part keeps its place in LDU). A held piece
+takes the size of the piece it clicks onto; a lifted build keeps its own and stands on pieces of any other size. Not
+built yet: the player's own size and "Fit to build". Plastic costs the same at every size: a piece carries no size, so
+its price can't know where it will go (a cost by volume would need pieces to keep one; the user's to say).
+
 **Scalable size (the user's suggestion, 2026-12-20: "What about making the size scalable?").** Proposed:
 - **Each build has its own scale**, picked from fixed steps:
 
@@ -816,3 +823,5 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Wave four (787 pieces, 1,798 in all): wheels and tyres, doors, windows and panes, hinges, balls, train and boat pieces; their joints read from the files; pieces kept in MoreMoulds, added only at the end | "Let's do another large wave, trying to complete as many sets as possible, without making errors like the ones we have been making" |
 | 2026-12-22 | Gaps closed by backs drawn on faces seen from behind, kept apart from the solid the overlap test uses; contact sheets of every piece from above and below | the same; "You really need to be checking for this stuff" |
 | 2026-12-22 | Only the fresh Brick Lab is kept in the test instance | "I dont need the worlds saved. Just the fresh one everytime." |
+| 2026-12-22 | Two halves of a hinge, ball joint or door stop where their true solids meet (HingeSolid), not a turn early; doors open outward only; clipped-in panes never turn | "A lot of the hinge ones stop short of how far they can move ... And the mail box one collides into itself" |
+| 2026-12-22 | Sizes: B for the held piece, the lifted build and a set's base, 1 to 32 studs a block; sizes never join; the Build Lifter is the Model Shrinker; big pieces drawn block by block, miniatures without their hidden faces | "the next step is the scaling of pieces/builds up and down to the sizes mentioned earlier" |

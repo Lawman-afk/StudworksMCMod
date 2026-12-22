@@ -37,7 +37,34 @@ public class BrickCellBlockEntity extends BlockEntity {
     /** Bodies of other cells' pieces just over this cell's pieces (in blocks from this cell), whose studs they hide. */
     public static final ModelProperty<List<AABB>> COVERS = new ModelProperty<>();
 
+    /** The big pieces reaching into this cell: each block draws its own share of them. */
+    public static final ModelProperty<List<BigPart>> BIG = new ModelProperty<>();
+
+    /** A big piece's share in a cell: the piece, and the cell measured from the piece's own. */
+    public record BigPart(BigPiece piece, BlockPos offset) {}
+
+    /** A piece of this cell with its box in the world and, once asked for, its true boxes. */
+    static final class Held {
+        final BrickWorld.Placed placed;
+        final AABB box;
+        private @Nullable List<Obb> obbs;
+
+        Held(BrickWorld.Placed placed) {
+            this.placed = placed;
+            this.box = placed.box();
+        }
+
+        List<Obb> obbs() {
+            if (obbs == null) {
+                obbs = Obb.of(placed);
+            }
+            return obbs;
+        }
+    }
+
     private final List<Piece> pieces = new ArrayList<>();
+    private @Nullable List<Held> held;
+    private @Nullable List<BigPiece> big;
     /** Offsets from this cell to each cell owning a piece that reaches in here. */
     private final Set<BlockPos> owners = new LinkedHashSet<>();
     private @Nullable VoxelShape shape;
@@ -49,6 +76,18 @@ public class BrickCellBlockEntity extends BlockEntity {
 
     public List<Piece> pieces() {
         return pieces;
+    }
+
+    /** This cell's own pieces with their boxes, kept until one changes. */
+    List<Held> held() {
+        if (held == null) {
+            List<Held> list = new ArrayList<>(pieces.size());
+            for (Piece p : pieces) {
+                list.add(new Held(new BrickWorld.Placed(worldPosition, p)));
+            }
+            held = list;
+        }
+        return held;
     }
 
     /** The cells (absolute) whose pieces reach into this one. */
@@ -91,6 +130,8 @@ public class BrickCellBlockEntity extends BlockEntity {
 
     private void changed() {
         invalidateShape();
+        held = null;
+        big = null;
         modelData = ModelData.EMPTY;
         setChanged();
     }
@@ -118,10 +159,19 @@ public class BrickCellBlockEntity extends BlockEntity {
     private VoxelShape build(BlockGetter level, int across, int upLdu, boolean[] anyMesh) {
         AABB cell = new AABB(0, 0, 0, 1, 1, 1);
         java.util.Set<AABB> parts = new java.util.LinkedHashSet<>();
+        java.util.BitSet mini = new java.util.BitSet();
         for (BlockPos o : owners) {
             List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
                     : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
             for (Piece p : list) {
+                if (p.mini()) {
+                    fill(mini, p, o, across);                   // (a miniature: one simple shape, on a grid)
+                    anyMesh[0] = true;
+                    continue;
+                }
+                if (p.scale() <= 2) {
+                    studs(parts, p, o);
+                }
                 boolean square = p.square();
                 // A piece drawn from its LDraw file has boxes edged anywhere: snapped like a turned piece's, and its
                 // heights to two LDU, the cell's shape stays a few boxes (236 had made flying near them lag; 2026-12-22).
@@ -149,6 +199,7 @@ public class BrickCellBlockEntity extends BlockEntity {
                 }
             }
         }
+        merge(mini, across, parts);
         if (parts.isEmpty()) {
             return Shapes.empty();
         }
@@ -160,10 +211,130 @@ public class BrickCellBlockEntity extends BlockEntity {
         return joined.optimize();
     }
 
+    /** A big piece's studs, solid too (at the normal size they are too low to matter): each in the cell it stands on. */
+    private static void studs(java.util.Set<AABB> parts, Piece p, BlockPos o) {
+        double l = p.lduPerBlock();
+        org.joml.Vector3f a = new org.joml.Vector3f(), b = new org.joml.Vector3f(), n = new org.joml.Vector3f();
+        for (Mould.Stud s : p.shape().allStuds()) {
+            p.toCell(s.x(), s.y(), s.z(), a);
+            p.rotation().transform(n.set(s.nx(), s.ny(), s.nz()));
+            double x = a.x / l + o.getX(), y = a.y / l + o.getY(), z = a.z / l + o.getZ(), e = 0.02;
+            if (Math.floor(x - n.x * e) != 0 || Math.floor(y - n.y * e) != 0 || Math.floor(z - n.z * e) != 0) {
+                continue;
+            }
+            b.set(n).mul(Mould.STUD_HEIGHT).add(a);
+            double r = 5.0 / l, rx = r * Math.sqrt(1 - Math.min(1, n.x * n.x)), ry = r * Math.sqrt(1 - Math.min(1, n.y * n.y)), rz = r * Math.sqrt(1 - Math.min(1, n.z * n.z));
+            double x1 = b.x / l + o.getX(), y1 = b.y / l + o.getY(), z1 = b.z / l + o.getZ();
+            parts.add(new AABB(Math.min(x, x1) - rx, Math.min(y, y1) - ry, Math.min(z, z1) - rz, Math.max(x, x1) + rx, Math.max(y, y1) + ry, Math.max(z, z1) + rz));
+        }
+    }
+
+    /** Marks where a miniature's piece is on a grid of {@code n} to the block. */
+    private static void fill(java.util.BitSet grid, Piece p, BlockPos o, int n) {
+        for (AABB b0 : p.bodyBoxes()) {
+            AABB b = b0.move(o.getX(), o.getY(), o.getZ());
+            int[] lo = {grid(b.minX, n, false), grid(b.minY, n, false), grid(b.minZ, n, false)}, hi = {grid(b.maxX, n, true), grid(b.maxY, n, true), grid(b.maxZ, n, true)};
+            for (int y = lo[1]; y < hi[1]; y++) {
+                for (int z = lo[2]; z < hi[2]; z++) {
+                    if (lo[0] < hi[0]) {
+                        grid.set((y * n + z) * n + lo[0], (y * n + z) * n + hi[0]);
+                    }
+                }
+            }
+        }
+    }
+
+    private static int grid(double v, int n, boolean up) {
+        return (int) Math.clamp(up ? Math.ceil(v * n - 1e-3) : Math.floor(v * n + 1e-3), 0, n);
+    }
+
+    /** The marked grid as a few boxes: runs along x, grown along z, then up. */
+    private static void merge(java.util.BitSet g, int n, java.util.Set<AABB> out) {
+        for (int i = g.nextSetBit(0); i >= 0; i = g.nextSetBit(0)) {
+            int x0 = i % n, z0 = i / n % n, y0 = i / n / n, x1 = x0, z1 = z0 + 1, y1 = y0 + 1;
+            while (x1 < n && g.get((y0 * n + z0) * n + x1)) {
+                x1++;
+            }
+            while (z1 < n && row(g, n, x0, x1, y0, z1)) {
+                z1++;
+            }
+            grow:
+            while (y1 < n) {
+                for (int z = z0; z < z1; z++) {
+                    if (!row(g, n, x0, x1, y1, z)) {
+                        break grow;
+                    }
+                }
+                y1++;
+            }
+            for (int y = y0; y < y1; y++) {
+                for (int z = z0; z < z1; z++) {
+                    g.clear((y * n + z) * n + x0, (y * n + z) * n + x1);
+                }
+            }
+            double s = 1.0 / n;
+            out.add(new AABB(x0 * s, y0 * s, z0 * s, x1 * s, y1 * s, z1 * s));
+        }
+    }
+
+    private static boolean row(java.util.BitSet g, int n, int x0, int x1, int y, int z) {
+        int at = (y * n + z) * n;
+        return g.nextClearBit(at + x0) >= at + x1;
+    }
+
+    /** This cell's own big pieces, each with what may sit on its studs. */
+    private List<BigPiece> big() {
+        List<BigPiece> list = big;
+        if (list == null) {
+            list = new ArrayList<>();
+            List<AABB> covers = null;
+            for (Piece p : pieces) {
+                if (!BigPiece.is(p)) {
+                    continue;
+                }
+                if (covers == null) {
+                    covers = new ArrayList<>(covers());
+                    for (Piece q : pieces) {
+                        if (!Palette.get(q.colour()).transparent() && !q.shape().holePoints().isEmpty()) {
+                            covers.addAll(q.bodyBoxes());
+                        }
+                    }
+                }
+                list.add(new BigPiece(p, covers));
+            }
+            big = list;
+        }
+        return list;
+    }
+
     @Override
     public ModelData getModelData() {
-        if (modelData == ModelData.EMPTY && !pieces.isEmpty()) {
-            modelData = ModelData.builder().with(PIECES, List.copyOf(pieces)).with(COVERS, covers()).build();
+        if (modelData == ModelData.EMPTY && !isEmpty() && level != null) {
+            List<Piece> small = pieces.stream().filter(p -> !BigPiece.is(p)).toList();
+            List<AABB> covers = List.of();
+            if (!small.isEmpty()) {
+                covers = covers();
+                if (small.size() < pieces.size()) {
+                    covers = new ArrayList<>(covers);
+                    for (Piece p : pieces) {
+                        if (BigPiece.is(p) && !Palette.get(p.colour()).transparent()) {
+                            covers.addAll(p.bodyBoxes());
+                        }
+                    }
+                }
+            }
+            List<BigPart> parts = new ArrayList<>();
+            for (BlockPos o : owners) {
+                if (level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner) {
+                    BlockPos here = new BlockPos(-o.getX(), -o.getY(), -o.getZ());
+                    for (BigPiece b : owner.big()) {
+                        if (b.reaches(here)) {
+                            parts.add(new BigPart(b, here));
+                        }
+                    }
+                }
+            }
+            modelData = ModelData.builder().with(PIECES, small).with(COVERS, covers).with(BIG, List.copyOf(parts)).build();
         }
         return modelData;
     }
@@ -196,8 +367,29 @@ public class BrickCellBlockEntity extends BlockEntity {
         return List.copyOf(out);
     }
 
-    /** On a client: a neighbour changed what sits on this cell's studs; redraw. */
-    void refreshModel() {
+    /** On a client: a neighbour changed what sits on this cell's studs within {@code near}; redraw, with the big pieces' blocks there. */
+    void refreshModel(AABB near) {
+        if (level == null || !level.isClientSide()) {
+            return;
+        }
+        big = null;
+        for (Piece p : pieces) {
+            if (BigPiece.is(p)) {
+                AABB box = new BrickWorld.Placed(worldPosition, p).box().inflate(1e-3);
+                if (box.intersects(near)) {
+                    for (BlockPos pos : BrickWorld.cells(box.intersect(near))) {
+                        if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                            cell.redraw();
+                        }
+                    }
+                }
+            }
+        }
+        redraw();
+    }
+
+    /** On a client: draws this cell again. */
+    void redraw() {
         if (level != null && level.isClientSide()) {
             modelData = ModelData.EMPTY;
             requestModelDataUpdate();
@@ -240,8 +432,7 @@ public class BrickCellBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ValueOutput.TypedOutputList<Piece> list = output.list("pieces", Piece.CODEC);
-        pieces.forEach(list::add);
+        output.putIntArray("packed", Piece.pack(pieces));
         output.store("owners", com.mojang.serialization.Codec.LONG.listOf(), owners.stream().map(BlockPos::asLong).toList());
     }
 
@@ -250,11 +441,15 @@ public class BrickCellBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         List<Piece> before = level != null && level.isClientSide() ? List.copyOf(pieces) : List.of();
         pieces.clear();
-        input.listOrEmpty("pieces", Piece.CODEC).forEach(p -> {
-            if (Moulds.valid(p.mould())) {
+        java.util.function.Consumer<Piece> add = p -> {
+            if (Moulds.valid(p.mould()) && Piece.validScale(p.scale())) {
                 pieces.add(p);
             }
-        });
+        };
+        Piece.unpack(input.getIntArray("packed").orElse(new int[0])).forEach(add);
+        input.listOrEmpty("pieces", Piece.CODEC).forEach(add);  // (as cells were saved before 2026-12-22)
+        held = null;
+        big = null;
         owners.clear();
         for (long o : input.read("owners", com.mojang.serialization.Codec.LONG.listOf()).orElse(List.of())) {
             owners.add(BlockPos.of(o));

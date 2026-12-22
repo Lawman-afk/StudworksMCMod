@@ -217,8 +217,16 @@ nohole 14682 0 12.4 -21
 nohole 60176 0 10 0
 noseat 18591
 flat 75937 20 20 8
-swing 60596 60616b
-swing 60596 60623
-swing 60596 92589
-swing 4345b 4346
-swing 4532 4533
+# panes that clip in and never turn
+still 60596 57895
+still 51239 51266
+still 42205 42509
+still 60594 60603
+still 60592 60601
+still 60593 60602
+still 4033 4034
+still 4181 4183
+still 4182 4183
+# doors of a closed box: outward only
+out 4345b 4346
+out 4532 4533

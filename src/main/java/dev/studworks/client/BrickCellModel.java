@@ -65,11 +65,12 @@ public final class BrickCellModel {
         @Override
         public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
             List<Piece> pieces = level.getModelData(pos).get(BrickCellBlockEntity.PIECES);
-            if (pieces == null || pieces.isEmpty()) {
+            List<BrickCellBlockEntity.BigPart> big = level.getModelData(pos).get(BrickCellBlockEntity.BIG);
+            if (pieces == null || pieces.isEmpty() && (big == null || big.isEmpty())) {
                 return;
             }
             List<AABB> covers = level.getModelData(pos).get(BrickCellBlockEntity.COVERS);
-            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, plastic, clear), plastic));
+            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear), plastic));
         }
 
         @Override
@@ -84,10 +85,10 @@ public final class BrickCellModel {
     }
 
     /** The pieces as baked quads. */
-    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, Material.Baked plastic, Material.Baked clear) {
+    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, Material.Baked plastic, Material.Baked clear) {
         List<BakedQuad> out = new ArrayList<>();
         QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
-        PieceMesher.mesh(pieces, covers, (a, b, c, d, n, facing, colour) -> {
+        PieceMesher.Sink sink = (a, b, c, d, n, facing, colour) -> {
             boolean trans = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET).transparent();
             Material.Baked m = trans ? clear : plastic;
             // Every corner samples the middle of its own texture (each is one plain colour).
@@ -101,7 +102,11 @@ public final class BrickCellModel {
             vertex(q, c, u, v, n);
             vertex(q, d, u, v, n);
             out.add(q.bakeQuad());
-        });
+        };
+        PieceMesher.mesh(pieces, covers, sink);
+        for (BrickCellBlockEntity.BigPart b : big) {
+            BigMesher.draw(b.piece(), b.offset(), sink);
+        }
         return out;
     }
 

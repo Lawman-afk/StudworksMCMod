@@ -19,9 +19,6 @@ import net.minecraft.world.phys.AABB;
  * its body reaches into becomes a brick cell that names that owner, so the block knows its shape.
  */
 public final class BrickWorld {
-    /** How much two pieces may overlap (real bricks have play), in blocks: 0.5 LDU at the default scale. */
-    private static final double PLAY = 0.5 / 80.0;
-
     private BrickWorld() {}
 
     /** A piece somewhere in the world: the cell it is measured from, and the piece. */
@@ -61,13 +58,25 @@ public final class BrickWorld {
     /** Every piece reaching into a block, with the cell it is measured from. */
     public static List<Placed> piecesIn(BlockGetter level, BlockPos pos) {
         List<Placed> out = new ArrayList<>();
-        if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
-            for (BlockPos o : cell.owners()) {
-                if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
-                    for (Piece p : owner.pieces()) {
-                        out.add(new Placed(o, p));
-                    }
-                }
+        for (BrickCellBlockEntity.Held h : heldIn(level, pos)) {
+            out.add(h.placed);
+        }
+        return out;
+    }
+
+    /** As {@link #piecesIn}, with each piece's box and true boxes kept by its cell (a miniature's cell holds thousands). */
+    static List<BrickCellBlockEntity.Held> heldIn(BlockGetter level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell)) {
+            return List.of();
+        }
+        List<BlockPos> owners = cell.owners();
+        if (owners.size() == 1) {
+            return level.getBlockEntity(owners.getFirst()) instanceof BrickCellBlockEntity owner ? owner.held() : List.of();
+        }
+        List<BrickCellBlockEntity.Held> out = new ArrayList<>();
+        for (BlockPos o : owners) {
+            if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                out.addAll(owner.held());
             }
         }
         return out;
@@ -79,15 +88,16 @@ public final class BrickWorld {
         if (box.minY < level.getMinY() || box.maxY > level.getMaxY() + 1) {
             return "out_of_world";
         }
-        AABB tight = box.deflate(PLAY);
+        AABB tight = box.deflate(0.5 / placed.piece().lduPerBlock());   // (real bricks have play: half an LDU)
         boolean square = plainBox(placed);
         List<Obb> body = null;
         java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (BlockPos pos : cells(box)) {
             BlockState state = level.getBlockState(pos);
             if (state.is(SWRegistry.CELL.get())) {
-                for (Placed other : piecesIn(level, pos)) {
-                    if (!seen.add(other.piece()) || !other.box().intersects(tight)) {
+                for (BrickCellBlockEntity.Held held : heldIn(level, pos)) {
+                    Placed other = held.placed;
+                    if (!held.box.intersects(tight) || !seen.add(other.piece())) {
                         continue;
                     }
                     if (square && plainBox(other)) {
@@ -96,7 +106,7 @@ public final class BrickWorld {
                     if (body == null) {
                         body = Obb.of(placed);
                     }
-                    if (overlap(placed, body, other, Obb.of(other))) {
+                    if (overlap(placed, body, other, held.obbs())) {
                         return "piece";
                     }
                 }
@@ -113,15 +123,17 @@ public final class BrickWorld {
      * body boxes of a shaft piece are its segments, in order).
      */
     private static boolean overlap(Placed a, List<Obb> aBoxes, Placed b, List<Obb> bBoxes) {
-        if (Connect.home(a, b)) {
-            return false;
+        Boolean hinge = Connect.hingeMeets(a, b);
+        if (hinge != null) {
+            return hinge;
         }
+        double play = Connect.play(a, b);
         boolean aShaft = segmentBoxes(a), bShaft = segmentBoxes(b);
         List<org.joml.Vector3d[]> joins = new ArrayList<>(Connect.barJoins(a, b));
         joins.addAll(Connect.shaftJoins(a, b));
         boolean trueShape = TrueShape.of(a) || TrueShape.of(b);
         if (!aShaft && !bShaft && joins.isEmpty() && !trueShape) {
-            return Obb.any(aBoxes, bBoxes, PLAY);
+            return Obb.any(aBoxes, bBoxes, play);
         }
         double l = a.piece().lduPerBlock();
         for (int i = 0; i < aBoxes.size(); i++) {
@@ -132,8 +144,8 @@ public final class BrickWorld {
                 if (bShaft && Connect.seated(b, j, a) || inJoin(bBoxes.get(j), joins, l)) {
                     continue;
                 }
-                if (aBoxes.get(i).intersects(bBoxes.get(j), PLAY) && !overlapInJoin(aBoxes.get(i), bBoxes.get(j), joins, l)
-                        && (!trueShape || TrueShape.meet(a, b, aBoxes.get(i), bBoxes.get(j), PLAY))) {
+                if (aBoxes.get(i).intersects(bBoxes.get(j), play) && !overlapInJoin(aBoxes.get(i), bBoxes.get(j), joins, l)
+                        && (!trueShape || TrueShape.meet(a, b, aBoxes.get(i), bBoxes.get(j), play))) {
                     return true;                                // (a piece drawn from its file: its true shape there decides)
                 }
             }
@@ -361,10 +373,11 @@ public final class BrickWorld {
             AABB b = new Placed(ownerPos, p).box();
             double e = 1.0 / p.lduPerBlock();
             AABB under = b.inflate(e).expandTowards(0, -Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
+            java.util.Set<BlockPos> done = new java.util.HashSet<>();
             for (BlockPos pos : cells(under)) {
                 for (Placed below : piecesIn(level, pos)) {
-                    if (!below.cell().equals(ownerPos) && level.getBlockEntity(below.cell()) instanceof BrickCellBlockEntity cell) {
-                        cell.refreshModel();
+                    if (!below.cell().equals(ownerPos) && done.add(below.cell()) && level.getBlockEntity(below.cell()) instanceof BrickCellBlockEntity cell) {
+                        cell.refreshModel(under);
                     }
                 }
             }
@@ -382,7 +395,7 @@ public final class BrickWorld {
                 if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
                     cell.invalidateShape();
                     if (!pos.equals(ownerPos)) {
-                        cell.refreshModel();
+                        cell.redraw();
                     }
                 }
             }

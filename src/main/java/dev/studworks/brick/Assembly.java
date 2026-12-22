@@ -39,6 +39,16 @@ public record Assembly(List<Piece> parts) {
         return parts.isEmpty();
     }
 
+    /** The build at another size (DESIGN §3): every part keeps its place in LDU, so nothing is lost however often. */
+    public Assembly scaled(int scale) {
+        return isEmpty() || scale() == scale ? this : new Assembly(parts.stream().map(p -> p.scaled(scale)).toList());
+    }
+
+    /** The build's size, studs to a block (its parts are joined, so all of one size). */
+    public int scale() {
+        return isEmpty() ? Piece.DEFAULT_SCALE : parts.getFirst().scale();
+    }
+
     /** A placed piece's origin (world LDU) and turn. */
     private static Vector3d origin(BrickWorld.Placed p) {
         int l = p.piece().lduPerBlock();
@@ -75,8 +85,9 @@ public record Assembly(List<Piece> parts) {
             out.add(p);
             AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
             for (BlockPos pos : BrickWorld.cells(around)) {
-                for (BrickWorld.Placed q : BrickWorld.piecesIn(level, pos)) {
-                    if (seen.contains(q.piece()) || stop.contains(q.piece()) || !q.box().intersects(around)) {
+                for (BrickCellBlockEntity.Held held : BrickWorld.heldIn(level, pos)) {
+                    BrickWorld.Placed q = held.placed;
+                    if (!held.box.intersects(around) || seen.contains(q.piece()) || stop.contains(q.piece())) {
                         continue;
                     }
                     if (Connect.joined(p, q)) {

@@ -157,7 +157,7 @@ public final class BookNetwork {
             String id = id(data);
             Library.of(player.level().getServer()).put(id, set);
             ItemStack book = player.getInventory().getItem(p.slot);
-            book.set(SWRegistry.BOOK.get(), new BookData(id, set.name(), 0, Optional.empty(), 0));
+            book.set(SWRegistry.BOOK.get(), new BookData(id, set.name(), 0, Optional.empty(), 0, dev.studworks.brick.Piece.DEFAULT_SCALE));
             Studworks.LOGGER.info("{} imported \"{}\": {} steps, {} pieces", player.getName().getString(), set.name(), set.steps().size(), set.pieceCount());
         }
 
@@ -176,11 +176,12 @@ public final class BookNetwork {
         }
     }
 
-    /** Places (or picks up, with none) the base of the book in {@code slot}'s model, turned {@code turns} quarter turns. */
-    public record SetBase(int slot, Optional<BlockPos> base, int turns) implements CustomPacketPayload {
+    /** Places (or picks up, with none) the base of the book in {@code slot}'s model, turned {@code turns} quarter turns, {@code scale} studs to a block. */
+    public record SetBase(int slot, Optional<BlockPos> base, int turns, int scale) implements CustomPacketPayload {
         public static final Type<SetBase> TYPE = payloadType("set_base");
         public static final StreamCodec<RegistryFriendlyByteBuf, SetBase> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, SetBase::slot, ByteBufCodecs.optional(BlockPos.STREAM_CODEC), SetBase::base, ByteBufCodecs.VAR_INT, SetBase::turns,
+                ByteBufCodecs.VAR_INT, SetBase::scale,
                 SetBase::new);
 
         @Override
@@ -192,6 +193,9 @@ public final class BookNetwork {
             if (!(context.player() instanceof ServerPlayer player) || !isBook(player, p.slot)) {
                 return;
             }
+            if (!dev.studworks.brick.Piece.validScale(p.scale)) {
+                return;
+            }
             if (p.base.isPresent() && p.base.get().distToCenterSqr(player.position()) > 64 * 64) {
                 return;
             }
@@ -201,7 +205,7 @@ public final class BookNetwork {
             if (p.base.isPresent() && d.base().isEmpty()) {
                 d = d.withStep(0);
             }
-            book.set(SWRegistry.BOOK.get(), d.withBase(p.base, Math.floorMod(p.turns, 4)));
+            book.set(SWRegistry.BOOK.get(), d.withBase(p.base, Math.floorMod(p.turns, 4), p.scale));
         }
     }
 

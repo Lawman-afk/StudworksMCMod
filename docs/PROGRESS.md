@@ -12,7 +12,7 @@ Last updated: 2026-12-20 (step 3 first pass)
 | §13 step 3: Brick Press, Plastic, palette, Brick Bin | first pass done (2026-12-20): Plastic (dried kelp, other mods' via tag), dye mixes per colour, batch costs by size, the Press (screen, x10/shift-max, hoppers), the Bin (stock by count, takes pieces/plastic/dyes, creative takes anything, gives a step's pieces making batches; G key within 16 blocks), first-pass textures; Lab 27/27. Art pass after the user's look |
 | §13 step 4: off-grid connectors | jumpers, round pieces, turning on one stud, angle and stud rules, side studs, brackets, Technic (pins, axles, beams), clips and bars, hinges and turntables done |
 | §13 step 5: catalogue, compat checks, ports, Lab world | — |
-| Scales, miniatures, player shrinking (DESIGN §3) | — |
+| Scales, miniatures, player shrinking (DESIGN §3) | pieces, builds and sets at six sizes done (2026-12-22, key B); the player's own size and "Fit to build" next; cost by volume left open |
 | Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
 - 2026-12-20: dye mixes are hand-made recipes of sensible dyes (dark grey = grey dye; greys never take colourful dyes); Lab 28 of 28.
 - 2026-12-20: right-click hand order fixed (book in main hand never places an off-hand piece); Lab check 29, which fails on the old code.
@@ -62,3 +62,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - 2026-12-22: axle holes right through the round 2x2 plate and brick; tubes open right through are Technic holes (plate 2x8, 2x4 and others); 987 of 2,626 underside tubes drawn (those with a hole above or seen from the side); a one-tube part takes a centred stud (spider on crab); trimmed studs (studa, stud10, stud15, studh) read on 6 parts; Lab 120 of 120.
 - 2026-12-22: wave four (787 pieces, 1,798 moulds): 97.3 % of pieces, 41.2 % of sets whole, 77.9 % at 95 %+, median set 99.2 %; see-through gaps closed on some 60 pieces (older ones too); panes, doors and drawers checked shut in their frames; Lab 129 of 129.
 - Left out of wave four (about 75): animals and other parts with no readable joint, tread links, throwing discs, launchers and gearboxes, joint bricks 48169-48172, 44225, 80431, odd seats 76798, 30139, 30042, 2498, 20512, and the huge 50450 and 4186.
+- 2026-12-22: hinges, balls and doors stop where their true solids meet (90 to 135 degrees each way; box doors outward only; panes stay shut); sizes 1 to 32 studs a block for pieces, lifted builds and sets (B); big pieces drawn block by block, miniatures without hidden faces; Lab 139 of 139.

@@ -72,12 +72,25 @@ public final class PieceRay {
     public static @Nullable Hit find(BlockGetter level, BlockPos pos, Vec3 from, Vec3 to) {
         Hit best = null;
         double bestDist = Double.MAX_VALUE;
-        List<BrickWorld.Placed> pieces = BrickWorld.piecesIn(level, pos);
-        for (BrickWorld.Placed placed : pieces) {
+        for (BrickCellBlockEntity.Held held : BrickWorld.heldIn(level, pos)) {
+            BrickWorld.Placed placed = held.placed;
+            int ldu = placed.piece().lduPerBlock();
+            AABB near = held.box.inflate(6.0 / ldu);
+            if (!near.contains(from) && near.clip(from, to).isEmpty()) {
+                continue;                                       // (nowhere near it: a miniature's cell holds thousands)
+            }
+            if (placed.piece().scale() <= 2) {
+                // A big stud is a thing to aim at: the top of it, or its side, means the stud.
+                Hit s = stud(level, placed, from, to);
+                if (s != null && s.point().distanceToSqr(from) < bestDist) {
+                    bestDist = s.point().distanceToSqr(from);
+                    best = s;
+                }
+            }
             if (!placed.piece().square() || placed.piece().shape().boxes().size() > 1) {
                 // Turned to an angle, or more than one box: the ray against its true body, box by box.
                 Obb.Hit hit = null;
-                for (Obb o : Obb.of(placed)) {
+                for (Obb o : held.obbs()) {
                     Obb.Hit h = (placed.piece().shape().holePoints().isEmpty() ? o.grown(5.0 / placed.piece().lduPerBlock()) : o).clip(from, to);   // (a bar or pin is thin: aim near it)
                     if (h != null && (hit == null || h.point().distanceToSqr(from) < hit.point().distanceToSqr(from))) {
                         hit = h;
@@ -95,7 +108,7 @@ public final class PieceRay {
                 }
                 continue;
             }
-            AABB box = placed.box();
+            AABB box = held.box;
             // The face the ray crossed (on a joint, the nearest-face guess would pick the neighbour's end).
             BlockHitResult crossed = AABB.clip(List.of(box), from, to, BlockPos.ZERO);
             Vec3 at = crossed != null ? crossed.getLocation() : box.contains(from) ? from : null;
@@ -109,6 +122,21 @@ public final class PieceRay {
                         best = new Hit(placed.cell(), index, placed.piece(), hitFace, at,
                                 new org.joml.Vector3d(hitFace.getStepX(), hitFace.getStepY(), hitFace.getStepZ()));
                     }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** The nearest stud of a placed piece the ray meets, as a hit on the face it stands on. */
+    private static @Nullable Hit stud(BlockGetter level, BrickWorld.Placed placed, Vec3 from, Vec3 to) {
+        Hit best = null;
+        for (Connect.StudBox s : Connect.studBoxes(placed)) {
+            Obb.Hit h = s.box().clip(from, to);
+            if (h != null && (best == null || h.point().distanceToSqr(from) < best.point().distanceToSqr(from))) {
+                int index = indexOf(level, placed);
+                if (index >= 0) {
+                    best = new Hit(placed.cell(), index, placed.piece(), Direction.getApproximateNearest(s.n().x, s.n().y, s.n().z), h.point(), s.n());
                 }
             }
         }

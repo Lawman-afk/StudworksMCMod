@@ -22,13 +22,20 @@ public final class PieceMesher {
     public static final int SHADE_OFFSET = dev.studworks.brick.Palette.ALL.size();
     /** Sides of a round body: rounder than a stud, as it is bigger. */
     static final int ROUND_SIDES = 24;
-    private static final float[] COS = new float[SIDES + 1], SIN = new float[SIDES + 1];
+    /** A stud's rim, by its sides: more on a big one, fewer on a miniature's (a pixel or less across). */
+    private static final Rim RIM_BIG = new Rim(24, 0), RIM = new Rim(SIDES, 0), RIM_SMALL = new Rim(8, 0), RIM_TINY = new Rim(4, Math.PI / 4);
 
-    static {
-        for (int i = 0; i <= SIDES; i++) {
-            double a = Math.PI * 2 * i / SIDES;
-            COS[i] = (float) Math.cos(a);
-            SIN[i] = (float) Math.sin(a);
+    private record Rim(int sides, float[] cos, float[] sin) {
+        Rim(int sides, double from) {
+            this(sides, new float[sides + 1], new float[sides + 1]);
+            for (int i = 0; i <= sides; i++) {
+                cos[i] = (float) Math.cos(Math.PI * 2 * i / sides + from);
+                sin[i] = (float) Math.sin(Math.PI * 2 * i / sides + from);
+            }
+        }
+
+        static Rim of(int scale) {
+            return scale <= 2 ? RIM_BIG : scale <= 8 ? RIM : scale == 16 ? RIM_SMALL : RIM_TINY;
         }
     }
 
@@ -48,8 +55,16 @@ public final class PieceMesher {
                 bodies.addAll(p.bodyBoxes());                   // (studs show through a transparent piece, and a bar or pin hides none)
             }
         }
+        Hidden hidden = null;
         for (Piece p : pieces) {
-            piece(p, bodies, 0, sink, SEAMS);
+            if (!p.mini()) {
+                piece(p, bodies, 0, sink, SEAMS);
+                continue;
+            }
+            if (hidden == null) {
+                hidden = new Hidden(pieces, covers);
+            }
+            piece(p, List.of(), 0, hidden.visible(p, sink), false);
         }
     }
 
@@ -153,7 +168,8 @@ public final class PieceMesher {
         }
         // On a piece drawn from its LDraw file the face's hole for a stud is cut 16-sided; a 12-sided stud as wide left
         // slivers round its foot (after the user's look: gaps round a 1x1's side studs): a hair wider covers them.
-        float r = (dev.studworks.brick.Meshes.of(m.key()) != null ? 6.25f : Mould.STUD_DIAMETER / 2f) - inset;
+        // (a miniature's square stud: as wide across its flats as the round one)
+        float r = (p.scale() == 32 ? 8f : p.scale() == 16 ? 6.5f : dev.studworks.brick.Meshes.of(m.key()) != null ? 6.25f : Mould.STUD_DIAMETER / 2f) - inset;
         Vector3f probe = new Vector3f();
         double s = 1.0 / p.lduPerBlock();
         List<Boolean> hollow = m.hollowStuds();
@@ -165,7 +181,7 @@ public final class PieceMesher {
             if (covered(covers, probe.x * s, probe.y * s, probe.z * s)) {
                 continue;
             }
-            if (hollow.get(si)) {
+            if (hollow.get(si) && !p.mini()) {
                 c.sideStud(st, r, inset, true, dev.studworks.brick.Meshes.of(m.key()) != null);   // (an open stud: a tube a bar goes into)
             } else if (st.onTop()) {
                 c.stud(st.x(), st.y() - inset, st.y() + Mould.STUD_HEIGHT - inset, st.z(), r);
@@ -191,6 +207,8 @@ public final class PieceMesher {
         private final Quaternionfc q;
         private final float s;
         private final int colour;
+        private final int sides;
+        private final float[] cos, sin;
         /** A see-through piece: its faces drawn from inside too. */
         private final boolean seeThrough;
         /** The colour index the next quad gets (the piece's, or its seam shade). */
@@ -204,6 +222,10 @@ public final class PieceMesher {
             this.q = p.rotation();
             this.s = 1f / p.lduPerBlock();
             this.colour = p.colour();
+            Rim rim = Rim.of(p.scale());
+            this.sides = rim.sides;
+            this.cos = rim.cos;
+            this.sin = rim.sin;
             // (not for a piece drawn from its LDraw file: its own inner walls and hollows are many layers already, and
             // doubled, the blend of so many see-through faces shifted as Minecraft re-sorted them while one moved;
             // after the user's look, 2026-12-22)
@@ -668,9 +690,9 @@ public final class PieceMesher {
             az /= al;
             float bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax;
             float b0 = -inset, b1 = Mould.STUD_HEIGHT - inset;      // from the face out
-            for (int k = 0; k < SIDES; k++) {
-                float c0 = COS[k] * r, s0 = SIN[k] * r, c1 = COS[k + 1] * r, s1 = SIN[k + 1] * r;
-                float mx = (COS[k] + COS[k + 1]) / 2, ms = (SIN[k] + SIN[k + 1]) / 2;
+            for (int k = 0; k < sides; k++) {
+                float c0 = cos[k] * r, s0 = sin[k] * r, c1 = cos[k + 1] * r, s1 = sin[k + 1] * r;
+                float mx = (cos[k] + cos[k + 1]) / 2, ms = (sin[k] + sin[k + 1]) / 2;
                 float px0 = st.x() + ax * c0 + bx * s0, py0 = st.y() + ay * c0 + by * s0, pz0 = st.z() + az * c0 + bz * s0;
                 float px1 = st.x() + ax * c1 + bx * s1, py1 = st.y() + ay * c1 + by * s1, pz1 = st.z() + az * c1 + bz * s1;
                 quad(px0 + nx * b0, py0 + ny * b0, pz0 + nz * b0, px1 + nx * b0, py1 + ny * b0, pz1 + nz * b0,
@@ -679,8 +701,8 @@ public final class PieceMesher {
             }
             if (hollow) {
                 float ri = Mould.BAR_RADIUS + 0.1f, fl = pocket ? b0 - Mould.HOLLOW_DEPTH : b0;   // (the floor: the face it stands on, or the pocket's)
-                for (int k = 0; k < SIDES; k++) {
-                    float c0 = COS[k], s0 = SIN[k], c1 = COS[k + 1], s1 = SIN[k + 1];
+                for (int k = 0; k < sides; k++) {
+                    float c0 = cos[k], s0 = sin[k], c1 = cos[k + 1], s1 = sin[k + 1];
                     float mx = (c0 + c1) / 2, ms = (s0 + s1) / 2;
                     float[] o0 = {st.x() + (ax * c0 + bx * s0) * r, st.y() + (ay * c0 + by * s0) * r, st.z() + (az * c0 + bz * s0) * r};
                     float[] o1 = {st.x() + (ax * c1 + bx * s1) * r, st.y() + (ay * c1 + by * s1) * r, st.z() + (az * c1 + bz * s1) * r};
@@ -701,11 +723,11 @@ public final class PieceMesher {
                 }
                 return;
             }
-            for (int k = 0; k < SIDES; k += 2) {
+            for (int k = 0; k < sides; k += 2) {
                 float tx = st.x() + nx * b1, ty = st.y() + ny * b1, tz = st.z() + nz * b1;
                 float[][] rim = new float[3][];
                 for (int j = 0; j < 3; j++) {
-                    float cj = COS[k + j] * r, sj = SIN[k + j] * r;
+                    float cj = cos[k + j] * r, sj = sin[k + j] * r;
                     rim[j] = new float[] {tx + ax * cj + bx * sj, ty + ay * cj + by * sj, tz + az * cj + bz * sj};
                 }
                 quad(tx, ty, tz, rim[0][0], rim[0][1], rim[0][2], rim[1][0], rim[1][1], rim[1][2], rim[2][0], rim[2][1], rim[2][2], nx, ny, nz);
@@ -966,15 +988,15 @@ public final class PieceMesher {
 
         /** A round stud standing on y0, up to y1, centred at (x, z). */
         void stud(float x, float y0, float y1, float z, float r) {
-            for (int k = 0; k < SIDES; k++) {
-                float ax = x + COS[k] * r, az = z + SIN[k] * r, bx = x + COS[k + 1] * r, bz = z + SIN[k + 1] * r;
-                float mx = (COS[k] + COS[k + 1]) / 2, mz = (SIN[k] + SIN[k + 1]) / 2;
+            for (int k = 0; k < sides; k++) {
+                float ax = x + cos[k] * r, az = z + sin[k] * r, bx = x + cos[k + 1] * r, bz = z + sin[k + 1] * r;
+                float mx = (cos[k] + cos[k + 1]) / 2, mz = (sin[k] + sin[k + 1]) / 2;
                 quad(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az, mx, 0, mz);
             }
             // The top: a fan of quads, each the centre and three corners of the rim.
-            for (int k = 0; k < SIDES; k += 2) {
-                quad(x, y1, z, x + COS[k] * r, y1, z + SIN[k] * r, x + COS[k + 1] * r, y1, z + SIN[k + 1] * r,
-                        x + COS[k + 2] * r, y1, z + SIN[k + 2] * r, 0, 1, 0);
+            for (int k = 0; k < sides; k += 2) {
+                quad(x, y1, z, x + cos[k] * r, y1, z + sin[k] * r, x + cos[k + 1] * r, y1, z + sin[k + 1] * r,
+                        x + cos[k + 2] * r, y1, z + sin[k + 2] * r, 0, 1, 0);
             }
         }
     }
