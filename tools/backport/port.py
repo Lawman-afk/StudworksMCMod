@@ -311,6 +311,8 @@ RULES = [
     sub(r"\b(net\.minecraft\.resources\.)?ResourceLocation\.parse\(", r"new \1ResourceLocation("),
     # NeoForge's common tags (c:) by name in the code: Forge 1.20.1's (dev.studworks.legacy.Tags2; a fluid's water is vanilla's).
     sub(r"(Registries\.FLUID,\s*)new\s+(?:net\.minecraft\.resources\.)?ResourceLocation\(\s*\"c\"\s*,\s*", rf"\1{L}.Tags2.commonFluid("),
+    # (Java 17)
+    sub(r"\.threadId\(\)", ".getId()"),
     # (JEI reads c:hidden_from_recipe_viewers on 1.20.1 too: that one keeps its name)
     sub(r"\bnew\s+(?:net\.minecraft\.resources\.)?ResourceLocation\(\s*\"c\"\s*,(?!\s*\"hidden_from_recipe_viewers)\s*", f"{L}.Tags2.common("),
     # Java 21's Math.clamp: this branch's, with the same overloads (Java 17 has none).

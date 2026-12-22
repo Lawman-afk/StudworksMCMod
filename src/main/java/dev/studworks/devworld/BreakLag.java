@@ -28,25 +28,47 @@ import net.minecraftforge.event.TickEvent;
 final class BreakLag {
     private static @Nullable String at;
     private static int ticks, broken;
-    private static long last;
+    private static volatile long last;
     private static final List<Long> frames = new ArrayList<>();
     private static final List<BlockPos> holes = new ArrayList<>();
     private static final Map<String, Integer> where = new HashMap<>();
+    /** What a frame already 12 ms long is held up by: the calls it is in, innermost first. */
+    private static final Map<String, Integer> longFrames = new HashMap<>();
     private static dev.studworks.brick.@Nullable Piece taken;
     private static volatile boolean sampling;
     private static int samples;
-    /** By place: the longest frame, us, and how many blocks were broken. */
+    /**
+     * By place: the longest frame without the time Java stood still in it to clear memory (us; with Distant Horizons that is
+     * 20 ms and more now and then, bricks or none), how many blocks were broken, and the memory the drawing thread asked for, MB.
+     */
     static final Map<String, long[]> RESULTS = new LinkedHashMap<>();
 
+    /** Of each frame measured, how long Java stood still to clear memory within it, ms. */
+    private static final List<Long> pauses = new ArrayList<>();
+    private static long cleared, allocated;
+
     private BreakLag() {}
+
+    /** The time Java has stood still to clear memory, ms, since it started. */
+    static long cleared() {
+        return java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().filter(b -> !b.getName().contains("Concurrent") && !b.getName().contains("Cycles"))
+                .mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum();
+    }
+
+    /** What this thread has asked for in memory so far, bytes. */
+    private static long allocated() {
+        return ((com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean()).getThreadAllocatedBytes(Thread.currentThread().getId());
+    }
 
     static void start(String name) {
         at = name;
         ticks = broken = samples = 0;
         last = 0;
         frames.clear();
+        pauses.clear();
         holes.clear();
         where.clear();
+        longFrames.clear();
     }
 
     /** Each tick: after a second to settle, a block every six ticks, then the result. */
@@ -56,6 +78,7 @@ final class BreakLag {
         }
         int t = ticks++;
         if (t == 30) {
+            allocated = allocated();
             sample(Thread.currentThread());
         }
         if (at.equals("break_brick") && t >= 30 && t < 90 && t % 6 == 0) {
@@ -90,15 +113,31 @@ final class BreakLag {
         }
         if (t == 95) {
             sampling = false;
+            String name = at;
+            StringBuilder held = new StringBuilder();
+            for (int i = 0; i < frames.size(); i++) {
+                if (frames.get(i) > 12_000_000) {
+                    held.append(' ').append(frames.get(i) / 1_000_000).append('(').append(pauses.get(i)).append(')');
+                }
+            }
+            Studworks.LOGGER.info("Lab timing: {} frames over 12 ms (of which Java cleared memory, ms):{}; {} MB asked for by the drawing thread", name, held,
+                    (allocated() - allocated) >> 20);
             long[] f = frames.stream().mapToLong(Long::longValue).sorted().toArray();
-            long worst = f.length == 0 ? -1 : f[f.length - 1] / 1000;
-            RESULTS.put(at, new long[] {worst, broken});
+            long worst = -1;
+            for (int i = 0; i < frames.size(); i++) {
+                worst = Math.max(worst, frames.get(i) / 1000 - pauses.get(i) * 1000);
+            }
+            RESULTS.put(at, new long[] {worst, broken, (allocated() - allocated) >> 20});
             StringBuilder top = new StringBuilder();
             where.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(9)
                     .forEach(e -> top.append("\n    ").append(e.getValue() * 100 / Math.max(1, samples)).append("% ").append(e.getKey()));
             Studworks.LOGGER.info("Lab timing: breaking {} grass blocks at {}: {} frames, middle {} us, ten longest {} us{}", broken, at + " (" + dev.studworks.client.Placing.keptFaces() + ")", f.length,
                     f.length == 0 ? 0 : f[f.length / 2] / 1000,
                     Arrays.toString(Arrays.stream(f, Math.max(0, f.length - 10), f.length).map(x -> x / 1000).toArray()), top);
+            synchronized (where) {
+                longFrames.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3)
+                        .forEach(e -> Studworks.LOGGER.info("Lab timing: {} long frames, {} looks: {}", name, e.getValue(), e.getKey()));
+            }
             var server = mc.getSingleplayerServer();
             if (taken != null) {
                 dev.studworks.brick.Piece last = taken;
@@ -117,7 +156,17 @@ final class BreakLag {
         Thread s = new Thread(() -> {
             while (sampling) {
                 var seen = new java.util.HashSet<String>();
-                for (StackTraceElement e : of.getStackTrace()) {
+                boolean held = last != 0 && System.nanoTime() - last > 12_000_000;
+                StackTraceElement[] stack = of.getStackTrace();
+                if (held) {
+                    StringBuilder calls = new StringBuilder();
+                    Arrays.stream(stack).filter(e -> !e.getClassName().startsWith("java.") && !e.getClassName().startsWith("jdk.")).limit(16)
+                            .forEach(e -> calls.append(e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1)).append('.').append(e.getMethodName()).append(" < "));
+                    synchronized (where) {
+                        longFrames.merge(calls.toString(), 1, Integer::sum);
+                    }
+                }
+                for (StackTraceElement e : stack) {
                     String c = e.getClassName(), n = c.substring(c.lastIndexOf('.') + 1) + "." + e.getMethodName();
                     if (c.startsWith("dev.studworks") || n.contains("compileSync") || n.contains("SectionCompiler.compile") || n.startsWith("Particle")
                             || n.contains("collideBoundingBox") || n.contains("putBlockBakedQuad") || n.contains("sortQuads") || n.contains("tesselateBlock")) {
@@ -142,8 +191,13 @@ final class BreakLag {
     @SubscribeEvent
     static void frame(net.minecraftforge.event.TickEvent.RenderTickEvent e) { if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         long now = System.nanoTime();
-        if (at != null && ticks > 30 && last != 0) {
-            frames.add(now - last);
+        if (at != null) {
+            long c = cleared();
+            if (ticks > 30 && last != 0) {
+                frames.add(now - last);
+                pauses.add(c - cleared);
+            }
+            cleared = c;
         }
         last = now;
     }
