@@ -14,7 +14,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.commands.RenderPass;
 
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickWorld;
@@ -60,14 +59,14 @@ import net.neoforged.neoforge.common.NeoForge;
  */
 public final class Placing {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Studworks.MODID, "studworks"));
-    public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_R, CATEGORY);
     /** Chooses which of the held piece's holes (its anchor) goes on the stud aimed at: V forward, Shift+V back. */
-    public static final KeyMapping ANCHOR = new KeyMapping("key.studworks.anchor", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping ANCHOR = new KeyMapping("key.studworks.anchor", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_V, CATEGORY);
 
     /** The size of the next piece, build or set placed: B smaller, Shift+B bigger (DESIGN §3). */
-    public static final KeyMapping SIZE = new KeyMapping("key.studworks.size", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping SIZE = new KeyMapping("key.studworks.size", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_B, CATEGORY);
     /** Studs to a block for a piece put on a block (on a piece it takes that piece's), and for a set's base. */
     private static int size = Piece.DEFAULT_SCALE;
@@ -808,25 +807,19 @@ public final class Placing {
         }
         cam = event.getLevelRenderState().cameraRenderState.pos;
         if (aimed != null || book != null || build != Known.NOWHERE) {
-            STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.debugQuads(), GHOST));
+            STORAGE.order(0).submitCustomGeometry(IDENTITY, RenderTypes.debugQuads(), GHOST);
         }
-        STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.linesTranslucent(), OUTLINE));
+        STORAGE.order(0).submitCustomGeometry(IDENTITY, RenderTypes.linesTranslucent(), OUTLINE);
         if (dispatcher == null) {
-            dispatcher = new FeatureRenderDispatcher(mc.gameRenderer.renderBuffers(), mc.getModelManager(), mc.getAtlasManager(), mc.font,
-                    mc.gameRenderer.gameRenderState());
+            dispatcher = new FeatureRenderDispatcher(STORAGE, mc.getModelManager(), mc.renderBuffers().bufferSource(), mc.getAtlasManager(),
+                    mc.renderBuffers().outlineBufferSource(), mc.renderBuffers().crumblingBufferSource(), mc.font, mc.gameRenderer.getGameRenderState());
         }
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.mul(event.getModelViewMatrix());
-        try (FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(STORAGE)) {
-            if (!frame.isEmpty()) {
-                RenderTarget main = mc.gameRenderer.mainRenderTarget();
-                try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Studworks ghost",
-                        main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
-                    RenderSystem.bindDefaultUniforms(pass);
-                    FeatureRenderDispatcher.renderAllFeatures(pass, frame);
-                }
-            }
+        try {
+            dispatcher.renderAllFeatures();
+            mc.renderBuffers().bufferSource().endBatch();
         } finally {
             modelView.popMatrix();
         }

@@ -58,7 +58,7 @@ public final class SWRegistry {
 
     public static final DeferredBlock<BrickCellBlock> CELL = BLOCKS.registerBlock("brick_cell", BrickCellBlock::new,
             p -> p.mapColor(MapColor.NONE).strength(0.2f).sound(SoundType.STONE).noOcclusion().dynamicShape().noLootTable()
-                    .pushReaction(PushReaction.IMMOVEABLE).isSuffocating((s, l, pos) -> false).isViewBlocking((s, l, pos, box) -> false));
+                    .pushReaction(PushReaction.BLOCK).isSuffocating((s, l, pos) -> false).isViewBlocking((s, l, pos) -> false));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BrickCellBlockEntity>> CELL_ENTITY =
             BLOCK_ENTITIES.register("brick_cell", () -> new BlockEntityType<>(BrickCellBlockEntity::new, CELL.get()));
 

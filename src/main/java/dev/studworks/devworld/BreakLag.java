@@ -78,7 +78,7 @@ final class BreakLag {
             broken++;
         } else if (t >= 30 && t < 90 && t % 6 == 0) {
             BlockPos feet = mc.player.blockPosition();
-            for (BlockPos p : BlockPos.withinManhattan(feet.below(), 4)) {
+            for (BlockPos p : BlockPos.withinManhattan(feet.below(), 4, 0, 4)) {
                 if (p.getY() == feet.getY() - 1 && !p.equals(feet.below()) && mc.level.getBlockState(p).is(Blocks.GRASS_BLOCK)) {
                     holes.add(p.immutable());
                     mc.gameMode.startDestroyBlock(holes.getLast(), Direction.UP);

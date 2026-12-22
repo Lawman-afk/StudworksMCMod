@@ -114,7 +114,7 @@ public final class BrickCellModel {
             boolean trans = is.transparent();
             Material.Baked texture = trans ? clear.get(is.opacity()) : plastic;
             BakedQuad.MaterialInfo m = materials.computeIfAbsent(colour, k -> BakedQuad.MaterialInfo.of(texture,
-                    trans ? Transparency.TRANSLUCENT : Transparency.NONE, k, null, 0, false));
+                    trans ? Transparency.TRANSLUCENT : Transparency.NONE, k, true, 0, false));
             long at = middle(texture);
             out.add(new BakedQuad(new Vector3f(a), new Vector3f(b), new Vector3f(c), new Vector3f(d), at, at, at, at, facing, m,
                     normals.computeIfAbsent(BakedNormals.pack(n), BakedNormals::of), BakedColors.DEFAULT));

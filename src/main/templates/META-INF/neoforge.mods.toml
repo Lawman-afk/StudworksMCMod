@@ -6,7 +6,11 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 credits="Part shapes from the LDraw parts library (ldraw.org), CC BY 4.0"
-# logoFile and iconFile come with the branding (later).
+# The logo over the mod's details in the mod list, and the small square 26.3 shows beside its name (iconFile).
+logoFile="studworks_logo.png"
+logoBlur=true
+iconFile="studworks_icon.png"
+iconBlur=true
 description='''
 ${mod_description}
 '''

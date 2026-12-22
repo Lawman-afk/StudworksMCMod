@@ -53,12 +53,12 @@ import net.neoforged.neoforge.common.NeoForge;
  * its place in the step.
  */
 public final class BookClient {
-    public static final KeyMapping NEXT = new KeyMapping("key.studworks.next_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping NEXT = new KeyMapping("key.studworks.next_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_RBRACKET, Placing.CATEGORY);
     /** Asks the nearest Brick Bin for the step's pieces. */
-    public static final KeyMapping GET = new KeyMapping("key.studworks.get_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping GET = new KeyMapping("key.studworks.get_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_G, Placing.CATEGORY);
-    public static final KeyMapping PREVIOUS = new KeyMapping("key.studworks.previous_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping PREVIOUS = new KeyMapping("key.studworks.previous_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_LBRACKET, Placing.CATEGORY);
 
     private static final Map<String, Instructions> sets = new HashMap<>();
@@ -181,7 +181,7 @@ public final class BookClient {
 
     private static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.screen() != null) {
+        if (mc.player == null || mc.screen != null) {
             return;
         }
         int slot = InstructionBook.activeSlot(mc.player);
@@ -257,7 +257,7 @@ public final class BookClient {
         int slot = slotOf(mc, hand);
         BookData d = InstructionBook.data(mc.player.getItemInHand(hand));
         if (!d.hasSet() || (mc.player.isShiftKeyDown() && d.base().isEmpty())) {
-            mc.gui.setScreen(new BookScreen(slot));
+            mc.setScreen(new BookScreen(slot));
             return;
         }
         if (d.base().isPresent()) {
@@ -379,7 +379,7 @@ public final class BookClient {
     /** The booklet's callout: the set, the step, and the step's pieces still to place, with counts. */
     private static void callout(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) {
+        if (mc.player == null || mc.level == null || mc.options.hideGui) {
             return;
         }
         ItemStack book = InstructionBook.active(mc.player);

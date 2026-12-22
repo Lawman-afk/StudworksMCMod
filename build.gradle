@@ -39,7 +39,7 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-mc${minecraft_version}"
 }
 
 // The licence travels in the jar (MIT asks for its notice in every copy); the dev aid (the prepared test world and
@@ -265,7 +265,7 @@ idea {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Deployment: every `build` ends with the fresh jar in the CurseForge test instance that `studworks_instance_dir`
+// Deployment: every `build` ends with the fresh jar in the CurseForge test instance that `studworks_instance_dir_26_1_2`
 // names (set in your own ~/.gradle/gradle.properties); without one the jar just stays in build/libs.
 // ---------------------------------------------------------------------------------------------
 
@@ -293,9 +293,9 @@ abstract class DeployToInstance extends DefaultTask {
             String where = dir == null ? "(no folder set on this system)" : "${dir.parentFile}"
             if (required.get()) {
                 throw new GradleException("CurseForge instance not found at ${where}. " +
-                        "Set studworks_instance_dir in gradle.properties or pass -Pstudworks_instance_dir=<path>.")
+                        "Set studworks_instance_dir_26_1_2 in gradle.properties or pass -Pstudworks_instance_dir_26_1_2=<path>.")
             }
-            logger.lifecycle("No CurseForge instance at ${where}: the jar was not deployed (set studworks_instance_dir to deploy it).")
+            logger.lifecycle("No CurseForge instance at ${where}: the jar was not deployed (set studworks_instance_dir_26_1_2 to deploy it).")
             return
         }
         dir.mkdirs()
@@ -320,16 +320,16 @@ abstract class DeployToInstance extends DefaultTask {
     }
 }
 
-var instanceDir = providers.gradleProperty('studworks_instance_dir')
+var instanceDir = providers.gradleProperty('studworks_instance_dir_26_1_2')
         .filter { !it.isBlank() }
 
 var deployToInstance = tasks.register('deployToInstance', DeployToInstance) {
     group = 'deployment'
-    description = 'Copies the built mod jar into the CurseForge test instance (studworks_instance_dir), replacing older builds.'
+    description = 'Copies the built mod jar into the CurseForge test instance (studworks_instance_dir_26_1_2), replacing older builds.'
     jarFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
     modsDir = layout.dir(instanceDir.map { new File(it, 'mods') })
     modId = project.mod_id
-    required = providers.gradleProperty('studworks_instance_dir').map { !it.isBlank() }.orElse(false)
+    required = providers.gradleProperty('studworks_instance_dir_26_1_2').map { !it.isBlank() }.orElse(false)
     outputs.upToDateWhen { false }
 }
 

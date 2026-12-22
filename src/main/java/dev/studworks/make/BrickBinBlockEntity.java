@@ -29,7 +29,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
+
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -173,7 +173,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     private static void give(ServerPlayer player, int mould, int colour, int n) {
         while (n > 0) {
             int c = Math.min(n, 64);
-            player.getInventory().placeItemBackInInventory(PieceItem.stack(mould, colour, c), Prediction.SERVER_ONLY);
+            player.getInventory().placeItemBackInInventory(PieceItem.stack(mould, colour, c));
             n -= c;
         }
     }

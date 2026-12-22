@@ -44,7 +44,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
-import net.minecraft.world.level.block.entity.SignTextSlot;
+
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldDimensions;
@@ -125,19 +125,19 @@ public final class Lab {
         }
         Minecraft mc = Minecraft.getInstance();
         mc.options.pauseOnLostFocus = false;
-        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
-            mc.gui.setScreen(null);
+        if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            mc.setScreen(null);
         }
         if (mc.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE) {
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         }
-        if (mc.level == null && !worldMade && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        if (mc.level == null && !worldMade && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
             worldMade = true;
             try {
                 var settings = new LevelSettings("Brick Lab", GameType.CREATIVE, LevelSettings.DifficultySettings.DEFAULT, true,
                         WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(fresh(mc, "brick_lab"), settings, new WorldOptions(0L, false, false), Lab::flat,
-                        mc.gui.screen());
+                        mc.screen);
             } catch (IOException e) {
                 Studworks.LOGGER.error("Lab: could not make a world", e);
             }
@@ -171,7 +171,7 @@ public final class Lab {
         }
         if (viewIndex >= 0 && viewIndex < views.size() && photo(views.get(viewIndex))) {
             View v = views.get(viewIndex);
-            Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.gameRenderer.mainRenderTarget(), 1,
+            Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.getMainRenderTarget(), 1,
                     msg -> Studworks.LOGGER.info("Lab: {}", msg.getString()));
         }
         viewIndex++;
@@ -248,7 +248,7 @@ public final class Lab {
                 new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
     }
 
-    private static net.minecraft.world.item.Item dyeItem(String colour) {
+    static net.minecraft.world.item.Item dyeItem(String colour) {
         return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(colour + "_dye"));
     }
 
@@ -2140,6 +2140,39 @@ public final class Lab {
             sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
             check(six != null && sBad.isEmpty(), "a 1x1 plate goes on every top stud of every piece, and every piece with stud holes onto a 6x6 plate (" + sBad.size() + " misses of " + sTried + ")" + sb);
         }
+        // Windows and door frames, whose files draw their outer studs by hand (they were taken for body, so nothing went on
+        // top; found by the mod page's cottage, 2026-12-22): a brick across the whole top of each.
+        {
+            StringBuilder tBad = new StringBuilder();
+            String[][] frames = {{"60594", "3010"}, {"60596", "3010"}, {"57894", "3010"}, {"3853", "3010"}, {"60598", "3001"}, {"60599", "3001"}, {"60593", "3004"},
+                    {"60592", "3004"}};
+            for (int i = 0; i < frames.length; i++) {
+                dev.studworks.brick.Mould frame = Moulds.get(Moulds.byPart(frames[i][0]));
+                double px = (150 + 8 * i) * L, py = gy + 60 * L, pz = -16 * L;
+                put(level, frames[i][0], 1, px, py, pz, 0);
+                put(level, frames[i][1], 2, px, py + frame.height(), pz, 0);
+                if (placedAt(level, px, py, pz, frames[i][0]) == null || placedAt(level, px, py + frame.height(), pz, frames[i][1]) == null) {
+                    tBad.append(' ').append(frames[i][0]);
+                }
+            }
+            check(tBad.isEmpty(), "a brick goes across the whole top of every window and door frame:" + tBad);
+        }
+        // A file's colours: the palette's own codes as they are, others by LDraw's own list of colours to the nearest.
+        try {
+            java.util.Map<Integer, String> want = java.util.Map.of(43, "trans_light_blue", 47, "trans_clear", 4, "red", 41, "trans_", 383, "", 45, "trans_");
+            StringBuilder cBad2 = new StringBuilder();
+            for (var e : want.entrySet()) {
+                var one = dev.studworks.instructions.LDrawReader.read("colours.ldr",
+                        ("1 " + e.getKey() + " 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String got = dev.studworks.brick.Palette.get(one.steps().getFirst().getFirst().colour()).key();
+                if (!got.startsWith(e.getValue())) {
+                    cBad2.append(' ').append(e.getKey()).append(" as ").append(got);
+                }
+            }
+            check(cBad2.isEmpty(), "a set's colours come in as themselves or the nearest there is:" + cBad2);
+        } catch (java.io.IOException e) {
+            check(false, "a set's colours come in: " + e);
+        }
         // Flat cv_curved pieces on a big cv_plate: a 1x1 cv_plate goes on every free stud inside their arc (after the user's look,
         // 2026-12-22: placing inside the arc was refused one stud short of the curve).
         {
@@ -3171,9 +3204,9 @@ public final class Lab {
 
     /** Fills hotbar slots 2.. with these parts (to see their icons), emptying the rest of them. */
     /** Opens the creative inventory on a tab (JEI's list beside it, if JEI is in the run's mods). */
-    private static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
+    static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
         var screen = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true);
-        mc.gui.setScreen(screen);
+        mc.setScreen(screen);
         try {
             var m = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
             m.setAccessible(true);
@@ -3227,11 +3260,11 @@ public final class Lab {
         BlockPos at = new BlockPos(x, y, z);
         level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8), 3);
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
-            SignText.Mutable text = sign.getText(SignTextSlot.FRONT).asMutable();
+            SignText text = sign.getText(true);
             for (int i = 0; i < Math.min(4, lines.length); i++) {
-                text.setLine(i, Component.literal(lines[i]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
-            sign.setText(text.asImmutable(), SignTextSlot.FRONT);
+            sign.setText(text, true);
             sign.setChanged();
             level.sendBlockUpdated(at, sign.getBlockState(), sign.getBlockState(), 3);
         }
@@ -3244,7 +3277,7 @@ public final class Lab {
                 .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(20, Blocks.STONE),
                         new FlatLayerInfo(3, Blocks.DIRT), new FlatLayerInfo(1, Blocks.GRASS_BLOCK)),
                         java.util.Optional.empty(), biomes.getOrThrow(Biomes.PLAINS));
-        return WorldPresets.createTestWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(settings));
+        return WorldPresets.createFlatWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(settings));
     }
 
     private static String fresh(Minecraft mc, String name) throws IOException {

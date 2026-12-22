@@ -205,7 +205,7 @@ public final class SWNetwork {
             refused = "";
             if (!player.getAbilities().instabuild) {
                 ItemStack stack = PieceItem.stack(taken.mould(), taken.colour(), 1);
-                player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+                player.getInventory().placeItemBackInInventory(stack);
             }
             AABB box = placed.box();
             level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.4f, 1.6f);
@@ -348,7 +348,7 @@ public final class SWNetwork {
             dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(ref.id());
             tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
             for (Piece q : player.getAbilities().instabuild || dev.studworks.tool.BuildLifter.isCopier(tool) ? java.util.List.<Piece>of() : build.parts()) {
-                player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1), net.minecraft.util.Prediction.SERVER_ONLY);
+                player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1));
             }
         }
     }

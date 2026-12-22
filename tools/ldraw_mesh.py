@@ -899,6 +899,23 @@ def joints(notes, ybot, lo, hi, bottom=None, bottom_all=None):
     return out_studs, out_holes, tech_out, clips
 
 
+def cut_studs(part, tris, notes):
+    """Studs a file draws by hand (pivots.txt, "cutstud"): their faces left out and a stud noted there, as for LDraw's own."""
+    for line in PAIRS:
+        w = line.split()
+        if w[0] != "cutstud" or w[1] != part:
+            continue
+        x, y, z = map(float, w[2:5])
+
+        def of_stud(t):
+            return (all(math.hypot(p[0] - x, p[2] - z) <= 6.2 and y - 4.1 <= p[1] <= y + 4.1 for p in t)
+                    and min(p[1] for p in t) < y - 0.1)
+        kept = [t for t in tris if not of_stud(t[0])]
+        print("   cut stud at %s: %d faces left out" % ((x, y, z), len(tris) - len(kept)))
+        tris[:] = kept
+        notes.append(("stud.dat", (x, y, z), (0.0, 1.0, 0.0)))
+
+
 def main():
     cache = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
@@ -911,6 +928,7 @@ def main():
         CYLS.clear()
         PIVS.clear()
         walk(cache, part + ".dat", ident, (0, 0, 0), tris, notes)
+        cut_studs(part, tris, notes)
         hidden_raw = list(HIDDEN)
         if not tris:
             print(part, "no geometry")
