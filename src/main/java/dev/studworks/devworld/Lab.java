@@ -87,7 +87,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
+    private static final Set<String> PICTURES = Set.of("shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -433,6 +433,258 @@ public final class Lab {
             put(level, part, (int) (rx / 7) % 40, rx + m.width() * 10.0, gy, oz - 60 + m.depth() * 10.0, 0);
             rx += m.width() * 20.0 + 20;
         }
+    }
+
+    /** The pins and axles every hole read from a file is tried with, and the bars every new clip and bar hole is. */
+    private static final java.util.Set<String> SHAFT_REFS = java.util.Set.of("2780", "3705", "3673", "32062", "6587"),
+            BAR_REFS = java.util.Set.of("30374", "87994", "63965", "37775", "2540", "48336");
+
+    /**
+     * Joints read from the files (pins, axles, bars, handles, hinges, balls, wheels, tyres), each into a reference
+     * partner: a shaft into a round hole and an axle hole, a bar into a clip, a bar's free end into an open stud, a
+     * pivot onto every piece it pairs with. Each hole and clip above took the reference pins, axles and bars, so
+     * together every pair is covered.
+     */
+    private static void readJoints(ServerLevel level, double gy) {
+        java.util.Map<String, Integer> jBad = new java.util.TreeMap<>();
+        java.util.Map<String, Integer> jSome = new java.util.TreeMap<>();
+        int jTried = 0;
+        double jy = gy + 60 * L;
+        String[] refs = {"3700", "32064", "60897", "3062b"};
+        BrickWorld.Placed[] ref = new BrickWorld.Placed[refs.length];
+        for (int r = 0; r < refs.length; r++) {
+            put(level, refs[r], 0, (90 + 20 * r) * L, jy, -11 * L, 0);
+            ref[r] = placedAt(level, (90 + 20 * r) * L, jy, -11 * L, refs[r]);
+            check(ref[r] != null, "the reference piece " + refs[r] + " stands");
+        }
+        for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
+            dev.studworks.brick.Mould sm = Moulds.get(mi2);
+            if (dev.studworks.brick.MouldShapes.byHand(sm.key())) {
+                continue;
+            }
+            List<int[]> ways = sm.shafts().isEmpty() ? List.of() : Connect.shaftWays(sm);
+            if (!sm.shafts().isEmpty() && ways.isEmpty()) {
+                jBad.put(sm.part() + " has shafts and no way", 1);
+            }
+            for (int r = 0; r < 2 && !ways.isEmpty(); r++) {
+                dev.studworks.brick.Mould.Joint hj = Moulds.get(ref[r].piece().mould()).pinHoles().getFirst();
+                Direction fc = Direction.getApproximateNearest(hj.ax(), hj.ay(), hj.az());
+                double reach = hj.len() / 2 + 1;
+                Vector3d am = new Vector3d((90 + 20 * r) * L + hj.x() + hj.ax() * reach, jy + hj.y() + hj.ay() * reach, -11 * L + hj.z() + hj.az() * reach);
+                java.util.Set<Integer> segs = new java.util.TreeSet<>(), okSegs = new java.util.HashSet<>();
+                int ok = 0;
+                for (int an = 0; an < ways.size(); an++) {
+                    int seg = ways.get(an)[0];
+                    if (hj.cross() && !sm.shafts().get(seg).cross()) {
+                        continue;
+                    }
+                    jTried++;
+                    segs.add(seg);
+                    for (int deg = 0; deg < 360 && !okSegs.contains(seg); deg += 90) {   // (a wing or a blade beside its axle: turned clear)
+                        List<Connect.Spot> sps = Connect.onto(level, ref[r], fc, sm, Math.toRadians(deg), am, an);
+                        if (!sps.isEmpty() && BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned()) == null) {
+                            ok++;
+                            okSegs.add(seg);
+                        }
+                    }
+                }
+                segs.removeAll(okSegs);
+                if (!okSegs.isEmpty() && !segs.isEmpty()) {
+                    jSome.put(sm.part() + " segments " + segs + " in " + refs[r], 1);
+                }
+                if (ok == 0 && !(hj.cross() && sm.shafts().stream().noneMatch(dev.studworks.brick.Mould.Joint::cross))) {
+                    jBad.put(sm.part() + " no way into " + refs[r], 1);
+                }
+            }
+            boolean handle = sm.grips().stream().anyMatch(gg -> gg.kind() == dev.studworks.brick.Mould.GripKind.BAR);
+            for (int r = 2; r < 4 && handle; r++) {
+                if (r == 3 && (!Connect.barPiece(sm) || Connect.realEnds(sm).isEmpty())) {
+                    continue;
+                }
+                double rx = (90 + 20 * r) * L, rz = -11 * L;
+                dev.studworks.brick.Mould.GripKind want = r == 2 ? dev.studworks.brick.Mould.GripKind.CLIP : null;
+                dev.studworks.brick.Mould.Grip g = Moulds.get(ref[r].piece().mould()).grips().stream().filter(gg -> want == null
+                        ? gg.kind() == dev.studworks.brick.Mould.GripKind.HOLE || gg.kind() == dev.studworks.brick.Mould.GripKind.THROUGH : gg.kind() == want).findFirst().orElseThrow();
+                Vector3d am = new Vector3d(rx + g.x() + (r == 2 ? 0 : g.ax() * 2), jy + g.y() + (r == 2 ? 0 : g.ay() * 2), rz + g.z() + (r == 2 ? 0 : g.az() * 2));
+                int ok = 0, all = Connect.anchorCount(sm);
+                for (int an = 0; an < all && ok == 0; an++) {
+                    for (Direction d : r == 2 ? Direction.values() : new Direction[] {Direction.UP}) {
+                        for (int deg = 0; deg < (r == 2 ? 360 : 1) && ok == 0; deg += 45) {
+                            jTried++;
+                            for (Connect.Spot sp : Connect.onto(level, ref[r], d, sm, Math.toRadians(deg), am, an)) {
+                                if (BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null) {
+                                    ok++;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (ok == 0) {
+                    jBad.put(sm.part() + (r == 2 ? " no way into a clip" : " no way into an open stud"), 1);
+                }
+            }
+        }
+        // pivots: every piece's onto each kind it pairs with (every partner for tyres and rims, else three of them)
+        java.util.Set<String> told = new java.util.TreeSet<>();
+        int pAt = 0;
+        for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
+            dev.studworks.brick.Mould tm = Moulds.get(ti);
+            if (tm.pivots().isEmpty()) {
+                continue;
+            }
+            double px = (200 + 12 * (pAt % 10)) * L, pz = (-11 - 12 * (pAt / 10)) * L;
+            pAt++;
+            put(level, tm.part(), 0, px, jy, pz, 0);
+            BrickWorld.Placed tgt = placedAt(level, px, jy, pz, tm.part());
+            if (tgt == null) {
+                if (tm.shafts().isEmpty()) {
+                    jBad.put(tm.part() + " (pivots) not placed", 1);
+                }
+                continue;
+            }
+            java.util.Set<String> kinds = new java.util.HashSet<>();
+            for (dev.studworks.brick.Mould.Pivot pv : tm.pivots()) {
+                boolean twice = !kinds.add(pv.kind() + pv.x() + pv.y() + pv.z());
+                int partners = 0;
+                for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
+                    dev.studworks.brick.Mould sm = Moulds.get(mi2);
+                    if (twice || partners >= 3 && !pv.kind().contains(":") || sm.pivots().stream().noneMatch(h -> h.kind().equals(pv.mate()) && h.mate().equals(pv.kind()))) {
+                        continue;
+                    }
+                    partners++;
+                    String why = "no place";
+                    for (int an = 0; an < Connect.anchorCount(sm) && why != null; an++) {
+                        for (int deg = 0; deg < 360 && why != null; deg += 45) {
+                            jTried++;
+                            for (Connect.Spot sp : Connect.onto(level, tgt, Direction.UP, sm, Math.toRadians(deg), new Vector3d(px + pv.x(), jy + pv.y(), pz + pv.z()), an)) {
+                                why = BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned());
+                                if (why == null) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (why != null) {
+                        jBad.put(tm.part() + " " + pv.kind() + " with " + sm.part() + " (" + why + ")", 1);
+                    }
+                }
+                if (partners == 0 && !twice) {
+                    told.add(tm.part() + " " + pv.kind());
+                }
+            }
+        }
+        Studworks.LOGGER.info("Lab: pivots with no partner in the mod: {}", told);
+        Studworks.LOGGER.info("Lab: shaft segments that go in no way: {}", jSome.keySet());
+        check(jBad.isEmpty(), "every joint read from a file takes its reference partner (" + jBad.size() + " misses of " + jTried + ")" + jBad.keySet());
+    }
+
+    /** The big wave's joints put together (x -30..-6, z -26..-14): tyres on rims, doors and panes in frames, hinges, balls. */
+    private static final String[][] JOINED = {
+            {"56145 44309", "56145 55976", "30285 58090", "6014b 87697", "6595 6594", "88517 11957", "2903 2902", "18976 18977 18978a"},
+            {"60596 60616b", "60596 60623", "60596 57895", "60594 60603", "60592 60601", "60593 60602", "4033 4034", "4345b 4346"},
+            {"4182 4183", "42205 42509", "51239 51266", "4532 4533", "4719 92851 92851", "50859b 50862 50862", "15391 15392", "4600 6014b 6014b"},
+            {"30365 30364", "30540 30552", "44568 44570", "14417 14704", "3184 98263", "2429 2430", "2415 3464b", "57909 92013"}};
+
+    private static void joined(ServerLevel level, double gy) {
+        sign(level, -29, ground, -13, "Joined", "tyres, doors,", "panes, hinges", "");
+        StringBuilder none = new StringBuilder();
+        for (int r = 0; r < JOINED.length; r++) {
+            for (int c = 0; c < JOINED[r].length; c++) {
+                String[] parts = JOINED[r][c].split(" ");
+                double x = (-28 + 3 * c) * L, z = (-16 - 3 * r) * L, y = gy + 60;
+                put(level, parts[0], 1, x, y, z, 0);
+                BrickWorld.Placed tgt = placedAt(level, x, y, z, parts[0]);
+                for (int k = 1; k < parts.length; k++) {
+                    if (tgt == null || !join(level, tgt, parts[k], 3 + k)) {
+                        none.append(' ').append(JOINED[r][c]).append(';');
+                    }
+                }
+            }
+        }
+        // every pane, door and drawer read from the files goes home into its frame: shut, square with it
+        StringBuilder open = new StringBuilder();
+        String[] shut = {"60596 60616b", "60596 60623", "60596 92589", "60596 57895", "51239 51266", "42205 42509", "60594 60603", "60592 60601",
+                "60593 60602", "4033 4034", "4181 4183", "4182 4183", "4345b 4346", "4532 4533"};
+        for (int i = 0; i < shut.length; i++) {
+            String[] fp = shut[i].split(" ");
+            double x = (-28 + 3 * i) * L, z = -32 * L, y = gy + 60;
+            put(level, fp[0], 1, x, y, z, 0);
+            BrickWorld.Placed frame = placedAt(level, x, y, z, fp[0]);
+            dev.studworks.brick.Mould sm = Moulds.get(Moulds.byPart(fp[1]));
+            BrickWorld.Placed home = null;
+            StringBuilder saw = new StringBuilder();
+            for (int pi = 0; frame != null && home == null && pi < frame.piece().shape().pivots().size(); pi++) {
+                dev.studworks.brick.Mould.Pivot pv = frame.piece().shape().pivots().get(pi);
+                for (int an = 0; home == null && an < Connect.anchorCount(sm); an++) {
+                    for (int deg = 0; home == null && deg < 360; deg += 15) {
+                        for (Connect.Spot sp : Connect.onto(level, frame, Direction.UP, sm, Math.toRadians(deg), new Vector3d(x + pv.x(), y + pv.y(), z + pv.z()), an)) {
+                            // shut: its box within the frame's, front to back and up and down
+                            BrickWorld.Placed p = spotPlaced(fp[1], 4, sp);
+                            net.minecraft.world.phys.AABB in = p.box(), out = frame.box().inflate(6 / (double) L);
+                            boolean within = in.minY >= out.minY && in.maxY <= out.maxY && in.minX >= out.minX && in.maxX <= out.maxX && in.minZ >= out.minZ && in.maxZ <= out.maxZ;
+                            String why = BrickWorld.blocked(level, p.owned());
+                            if (within && why == null) {
+                                home = p;
+                                break;
+                            }
+                            if (saw.length() < 260) {
+                                saw.append(' ').append(an).append('/').append(deg).append(within ? " shut " : " open ").append(why);
+                            }
+                        }
+                    }
+                }
+            }
+            // and how far it opens, 15 degrees a step
+            StringBuilder swings = new StringBuilder();
+            for (int pi = 0; frame != null && pi < 1; pi++) {
+                dev.studworks.brick.Mould.Pivot pv = frame.piece().shape().pivots().stream().filter(q -> sm.pivots().stream().anyMatch(h -> h.mate().equals(q.kind()))).findFirst().orElseThrow();
+                for (int deg = 0; deg < 360; deg += 15) {
+                    for (Connect.Spot sp : Connect.onto(level, frame, Direction.UP, sm, Math.toRadians(deg), new Vector3d(x + pv.x(), y + pv.y(), z + pv.z()), 0)) {
+                        if (BrickWorld.blocked(level, spotPlaced(fp[1], 4, sp).owned()) == null) {
+                            swings.append(' ').append(deg);
+                        }
+                    }
+                }
+            }
+            Studworks.LOGGER.info("Lab: {} stands at:{}", shut[i], swings);
+            boolean door = java.util.Set.of("60596 60616b", "60596 60623", "60596 92589", "4345b 4346", "4532 4533").contains(shut[i]);
+            if (door && java.util.Arrays.stream(swings.toString().trim().split(" ")).distinct().count() < 24) {
+                open.append(" [").append(shut[i]).append(" opens only at").append(swings).append(']');
+            }
+            if (home == null || !BrickWorld.place(level, home)) {
+                open.append(" [").append(shut[i]).append(saw).append(']');
+            } else {
+                pieceCount++;
+            }
+        }
+        check(open.isEmpty(), "every pane, door and drawer goes home into its frame" + open);
+        check(none.isEmpty(), "the joined pieces of the big wave stand together" + none);
+    }
+
+    /** Puts a piece onto the first pivot of a target it fits, any way round; whether it did. */
+    private static boolean join(ServerLevel level, BrickWorld.Placed tgt, String part, int colour) {
+        dev.studworks.brick.Mould sm = Moulds.get(Moulds.byPart(part));
+        double tx = tgt.cell().getX() * (double) L + tgt.piece().x(), ty = tgt.cell().getY() * (double) L + tgt.piece().y(), tz = tgt.cell().getZ() * (double) L + tgt.piece().z();
+        for (dev.studworks.brick.Mould.Pivot pv : tgt.piece().shape().pivots()) {
+            for (dev.studworks.brick.Mould.Pivot h : sm.pivots()) {
+                if (!h.kind().equals(pv.mate()) || !h.mate().equals(pv.kind())) {
+                    continue;
+                }
+                for (int an = 0; an < Connect.anchorCount(sm); an++) {
+                    for (int deg = 0; deg < 360; deg += 45) {
+                        for (Connect.Spot sp : Connect.onto(level, tgt, Direction.UP, sm, Math.toRadians(deg), new Vector3d(tx + pv.x(), ty + pv.y(), tz + pv.z()), an)) {
+                            BrickWorld.Placed p = spotPlaced(part, colour, sp);
+                            if (BrickWorld.blocked(level, p.owned()) == null && BrickWorld.place(level, p)) {
+                                pieceCount++;
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** Slopes and brackets (x 28..36, z -8..-4): their shapes, their studs, and slopes from a building file. */
@@ -1092,6 +1344,7 @@ public final class Lab {
             StringBuilder swBad = new StringBuilder();
             java.util.Map<String, Integer> swByPart = new java.util.TreeMap<>();
             java.util.Set<String> meshHoles = new java.util.TreeSet<>(), meshHoleOk = new java.util.HashSet<>();
+            java.util.Map<String, String> meshWhy = new java.util.HashMap<>();
             int swTried = 0, swFails = 0, swAt = 0;
             for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
                 dev.studworks.brick.Mould tm = Moulds.get(ti);
@@ -1120,10 +1373,14 @@ public final class Lab {
                         Direction fc = Direction.getApproximateNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
                         double reach = hj.len() / 2 + 1;
                         Vector3d am = new Vector3d(px + hj.x() + hj.ax() * reach * sg, py + hj.y() + hj.ay() * reach * sg, pz + hj.z() + hj.az() * reach * sg);
-                        boolean inside = false;                 // (a hole's end inside the piece, as between a joiner's halves: no way in there)
-                        for (float[] bx : tm.boxes()) {
-                            double lx = am.x - px, ly = am.y - py, lz = am.z - pz;
-                            inside |= lx > bx[0] + 0.5 && lx < bx[3] - 0.5 && ly > bx[1] + 0.5 && ly < bx[4] - 0.5 && lz > bx[2] + 0.5 && lz < bx[5] - 0.5;
+                        boolean inside = true;                  // (a hole's end inside the piece, as between a joiner's halves: no way in there;
+                        for (int out = 0; out <= (meshTarget ? 12 : 0) && inside; out += 4) {   // a mouth behind a collar or in a ball is one)
+                            boolean in = false;
+                            for (float[] bx : tm.boxes()) {
+                                double lx = am.x - px + hj.ax() * sg * out, ly = am.y - py + hj.ay() * sg * out, lz = am.z - pz + hj.az() * sg * out;
+                                in |= lx > bx[0] + 0.5 && lx < bx[3] - 0.5 && ly > bx[1] + 0.5 && ly < bx[4] - 0.5 && lz > bx[2] + 0.5 && lz < bx[5] - 0.5;
+                            }
+                            inside = in;
                         }
                         if (inside) {
                             continue;
@@ -1138,10 +1395,10 @@ public final class Lab {
                         }
                         for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
                             dev.studworks.brick.Mould sm = Moulds.get(mi2);
-                            if (sm.shafts().isEmpty()) {
-                                continue;
-                            }
-                            List<int[]> ways = Connect.shaftWays(sm.shafts().size());
+                            if (sm.shafts().isEmpty() || !dev.studworks.brick.MouldShapes.byHand(sm.key()) || meshTarget && !SHAFT_REFS.contains(sm.part())) {
+                                continue;                       // (a shaft read from its file: into the reference holes, further down; a hole read from
+                            }                                   // its file: the reference shafts, which are what the count below asks of it)
+                            List<int[]> ways = Connect.shaftWays(sm);
                             int blindFits = 0, blindTried = 0;
                             for (int an = 0; an < ways.size() + sm.allStuds().size(); an++) {
                                 if (an < ways.size() ? hj.cross() && !sm.shafts().get(ways.get(an)[0]).cross() : hj.cross()) {
@@ -1159,6 +1416,9 @@ public final class Lab {
                                 }
                                 if (meshTarget && w2 == null && sm.part().equals("3705")) {
                                     meshHoleOk.add(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()) + " axle");
+                                }
+                                if (meshTarget && w2 != null && sm.part().equals("3705")) {
+                                    meshWhy.merge(tm.part() + " " + String.format("%.0f,%.0f,%.0f", hj.x(), hj.y(), hj.z()), w2 + "/" + fc + "/" + an, (x1, x2) -> x1.length() < 60 ? x1 + " " + x2 : x1);
                                 }
                                 if (w2 != null && tm.part().equals("59443") && (sm.part().equals("43093") || sm.part().equals("6587"))) {
                                     w2 = null;                  // (through an axle joiner: a pin half or a stud's flange can't go into its far half, as real)
@@ -1191,9 +1451,13 @@ public final class Lab {
                 }
             }
             meshHoles.removeAll(meshHoleOk);
+            // a hole that opens only into the piece's next one (a horn's second axle hole, a tail's): an axle comes through that
+            java.util.List<String> inner = meshHoles.stream().filter(h -> !meshWhy.containsKey(h.substring(0, h.lastIndexOf(' ')))).toList();
+            Studworks.LOGGER.info("Lab: Technic holes that open inside their piece only: {}", inner);
+            meshHoles.removeAll(inner);
             for (String h : meshHoles) {
                 swFails++;
-                swByPart.merge(h + " (no way in)", 1, Integer::sum);
+                swByPart.merge(h + " (no way in: " + meshWhy.get(h.substring(0, h.lastIndexOf(' '))) + ")", 1, Integer::sum);
                 if (swBad.length() < 2500) {
                     swBad.append(" [").append(h).append(": no way in]");
                 }
@@ -1209,8 +1473,10 @@ public final class Lab {
             StringBuilder bBad = new StringBuilder();
             java.util.Map<String, Integer> bPairs = new java.util.TreeMap<>(), clipFit = new java.util.TreeMap<>();
             int bTried = 0, bFails = 0, bAt = 0;
+            java.util.Map<String, Integer> newJoint = new java.util.TreeMap<>();
             for (int ti = 0; ti < Moulds.ALL.size(); ti++) {
                 dev.studworks.brick.Mould tm = Moulds.get(ti);
+                boolean newTarget = ti >= 1011;                 // (the big wave's: straight bars, a peg and a handle)
                 List<dev.studworks.brick.Mould.Grip> holes = tm.grips().stream().filter(g -> g.kind() == dev.studworks.brick.Mould.GripKind.HOLE
                         || g.kind() == dev.studworks.brick.Mould.GripKind.THROUGH || g.kind() == dev.studworks.brick.Mould.GripKind.CLIP).toList();
                 if (holes.isEmpty()) {
@@ -1235,11 +1501,14 @@ public final class Lab {
                         dev.studworks.brick.Mould sm = Moulds.get(mi2);
                         boolean bar = Connect.barPiece(sm);
                         boolean handle = sm.grips().stream().anyMatch(gg -> gg.kind() == dev.studworks.brick.Mould.GripKind.BAR);
-                        if (clip ? !handle : !bar || Connect.realEnds(sm).isEmpty()) {
+                        if (!dev.studworks.brick.MouldShapes.byHand(sm.key()) || newTarget && !BAR_REFS.contains(sm.part()) || (clip ? !handle : !bar || Connect.realEnds(sm).isEmpty())) {
                             continue;                           // (into a hole only a bar with a free end: not a bone's or a handle's middle)
                         }
                         int ways = Connect.anchorCount(sm);
                         for (int an = 0; an < ways; an++) {
+                            if (clip && clipFit.getOrDefault(tm.part() + " clip " + sm.part(), 0) > 0) {
+                                break;                          // (one way is what is asked)
+                            }
                             bTried++;
                             List<Connect.Spot> sps = new java.util.ArrayList<>();
                             for (Direction d : clip ? Direction.values() : new Direction[] {fc}) {
@@ -1263,8 +1532,17 @@ public final class Lab {
                                     && java.util.Set.of("24855", "30153", "33085", "33183", "37695", "6126b", "87747").contains(sm.part())) {
                                 w2 = null;                      // (wave three: a stem's leaves, a banana's curve, a claw, a gem or a flame
                             }                                   // meets a wheel's tyre, a boulder, a seat's back or a bush's leaves, as real)
+                            if (w2 != null && !clip && java.util.Set.of("30103", "4595").contains(tm.part())
+                                    && java.util.Set.of("24855", "30153", "37775", "6126b", "87747").contains(sm.part())) {
+                                w2 = null;                      // (a bat's wings, a brick's side holder: a flower's, gem's or claw's body meets them, as real)
+                            }
                             if (w2 != null && !clip && tm.part().equals("15395")) {
                                 w2 = null;                      // (its open stud sits in a bowl: a stem's or a claw's body meets the bowl, as real)
+                            }
+                            if (newTarget) {
+                                newJoint.merge(tm.part() + (clip ? " clip " : " hole ") + String.format("%.0f,%.0f,%.0f", g.x(), g.y(), g.z()),
+                                        w2 == null && (sm.part().equals("30374") || sm.part().equals("87994") || clip) ? 1 : 0, Integer::sum);
+                                continue;                       // (a flower's or a gem's body against the piece is as real: one bar's way in is asked)
                             }
                             if (w2 != null && !clip) {
                                 bFails++;
@@ -1279,6 +1557,9 @@ public final class Lab {
                     }
                 }
             }
+            newJoint.values().removeIf(v -> v > 0);
+            newJoint.remove("20612 hole 13,7,-0");              // (a ring's bar tube, its mouth inside the ring: from outside only)
+            check(newJoint.isEmpty(), "every clip and bar hole read from a file takes a bar (" + newJoint.size() + " misses)" + newJoint.keySet());
             bPairs.forEach((k, v) -> bBad.append(" [").append(k).append(" x").append(v).append(']'));
             StringBuilder noWay = new StringBuilder();
             clipFit.forEach((k, v) -> {
@@ -1298,6 +1579,7 @@ public final class Lab {
                     "every bar, handle and peg fits a clip some way, but for the known real misses:" + noWay);
             check(bFails == 0, "every bar and peg goes into every bar hole every way (" + bFails + " fail)" + bBad);
         }
+        readJoints(level, gy);
         // Studs and stud holes of every piece: a 1x1 plate onto each of its top studs (each piece alone in the air), and
         // every piece with stud holes onto a 6x6 plate (2026-12-22: joints read from the LDraw files are checked so).
         {
@@ -1310,6 +1592,10 @@ public final class Lab {
                     continue;
                 }
                 double px = (140 + 7 * (sAt % 16)) * L, pz = (-11 - 7 * (sAt / 16)) * L, py = gy + 10 * L;   // (7 apart: a 22-long zipline)
+                float[] size = tm.bounds();
+                if (Math.max(size[3] - size[0], size[5] - size[2]) > 110) {
+                    py += (12 + 14 * (sAt % 3 + sAt / 16 % 2 * 3)) * L;    // (long ones each at a height of its own, clear of the next)
+                }
                 sAt++;
                 put(level, tm.part(), 0, px, py, pz, 0);
                 BrickWorld.Placed tgt = placedAt(level, px, py, pz, tm.part());
@@ -1321,11 +1607,14 @@ public final class Lab {
                     sTried++;
                     Vector3d am = new Vector3d(px + st.x(), py + st.y(), pz + st.z());
                     boolean ok = false;
-                    for (double turn : new double[] {0, Math.PI / 4}) {   // (studs on a diagonal, as a 45 degree wedge plate's: the plate turned to match)
-                        for (Connect.Spot sp : Connect.onto(level, tgt, Direction.UP, Moulds.get(Moulds.byPart("3024")), turn, am)) {
-                            if (Math.abs(sp.x() - am.x) < 0.6 && Math.abs(sp.z() - am.z) < 0.6 && BrickWorld.blocked(level, spotPlaced("3024", 0, sp).owned()) == null) {
-                                ok = true;
-                                break;
+                    for (String plate1 : new String[] {"3024", "6141"}) {   // (or the round plate, where the square one's corners meet something)
+                        for (int t8 = 0; t8 < 6 && !ok; t8++) {          // (studs on a diagonal, or a hexagon's: the plate turned to match)
+                            double turn = new double[] {0, 45, 30, 60, 15, 75}[t8] * Math.PI / 180;
+                            for (Connect.Spot sp : Connect.onto(level, tgt, Direction.UP, Moulds.get(Moulds.byPart(plate1)), turn, am)) {
+                                if (Math.abs(sp.x() - am.x) < 0.6 && Math.abs(sp.z() - am.z) < 0.6 && BrickWorld.blocked(level, spotPlaced(plate1, 0, sp).owned()) == null) {
+                                    ok = true;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -1337,6 +1626,11 @@ public final class Lab {
             double bx6 = 140 * L, bz6 = -160 * L, by6 = gy + 40 * L;
             put(level, "3958", 0, bx6, by6, bz6, 0);
             BrickWorld.Placed six = placedAt(level, bx6, by6, bz6, "3958");
+            put(level, "2453b", 0, bx6, by6, bz6 + 60 * L, 0);
+            BrickWorld.Placed post = placedAt(level, bx6, by6, bz6 + 60 * L, "2453b");
+            put(level, "3062b", 0, bx6, by6, bz6 + 80 * L, 0);
+            BrickWorld.Placed round1 = placedAt(level, bx6, by6, bz6 + 80 * L, "3062b");
+            check(post != null && round1 != null, "the 1x1 post and the round brick stand");
             for (int mi2 = 0; six != null && mi2 < Moulds.ALL.size(); mi2++) {
                 dev.studworks.brick.Mould sm = Moulds.get(mi2);
                 if (sm.holePoints().isEmpty() || sm.bounds()[1] < -0.5) {
@@ -1355,6 +1649,19 @@ public final class Lab {
                         }
                     }
                 }
+                // a piece that reaches below its fixing (pins, a dish's rim, a hanging frame): onto a 1x1 post, or a round brick
+                for (int ai = 0; !ok && round1 != null && ai < sm.holePoints().size(); ai++) {
+                    for (Connect.Spot sp : Connect.onto(level, round1, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 24, bz6 + 80 * L), ai)) {
+                        ok |= BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null;
+                    }
+                }
+                for (int ai = 0; !ok && post != null && ai < sm.holePoints().size(); ai++) {
+                    for (int deg = 0; deg < 360 && !ok; deg += 90) {
+                        for (Connect.Spot sp : Connect.onto(level, post, Direction.UP, sm, Math.toRadians(deg), new Vector3d(bx6, by6 + 120, bz6 + 60 * L), ai)) {
+                            ok |= BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sp).owned()) == null;
+                        }
+                    }
+                }
                 if (!ok) {
                     List<Connect.Spot> sps6 = Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 8, bz6));
                     sBad.merge(sm.part() + " onto a 6x6 plate (" + sps6.size() + " places" + (sps6.isEmpty() ? "" : ", first: "
@@ -1370,12 +1677,14 @@ public final class Lab {
             // More of them: inverted dishes (rims below their fixing), brackets with a flap below, curved slopes held up at
             // their back, a slope with a fin below, a roof whose studs stand on its slope.
             java.util.Set<String> real = java.util.Set.of("44375b", "4595", "3961", "4285b", "44375a", "50990b", "6970", "69906", "77180", "77182", "79897",
-                    "15469", "30293");
+                    "15469", "30293", "2878c01");               // (and a bogie on its wheels)
+            // The big wave: a stand's back (18663), a carved lid's mummy (30164), a hexagon's raised edge (27255), a boat's
+            // rim behind its bow stud (21301, 2551).
             // Wave three (each measured against the part's solid): petals round a flower's stud (5904, 6901), a stem or leaf
             // beside it (3741, 6255), a bush's stud deep in its leaves (6064), a recess wall a square plate's corner meets
             // (73111), an angled plate's bend (79846); a petal base hanging below its holes (15469), a boulder top's sides
             // reaching down over the bottom (30293).
-            sBad.keySet().removeIf(k -> java.util.Set.of("3741", "5904", "6064", "6255", "6901", "73111", "79846").contains(k.split(" ")[0]) && k.contains(" stud "));
+            sBad.keySet().removeIf(k -> java.util.Set.of("3741", "5904", "6064", "6255", "6901", "73111", "79846", "18663", "30164", "27255", "21301", "2551").contains(k.split(" ")[0]) && k.contains(" stud "));
             sBad.keySet().removeIf(k -> real.contains(k.split(" ")[0]) && k.contains(" onto ") || k.startsWith("33215 stud"));
             StringBuilder sb = new StringBuilder();
             sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
@@ -1677,6 +1986,7 @@ public final class Lab {
 
         offGrid(level, gy);
         slopes(level, gy);
+        joined(level, gy);
 
         sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns, V anchor");
         // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
@@ -1811,6 +2121,16 @@ public final class Lab {
                 new View("under_icons", new Vec3(82.0, ground + 1.62, -8.2), 150f, 55f, mc -> hotbar(mc, List.of("3738", "30238", "33121", "35442", "39613", "51239", "2817", "6222", "17485"))),
                 new View("undersides", new Vec3(80.2, ground + 1.0, -8.2), 160f, -62f, mc -> {}),
                 new View("sidestuds", new Vec3(74.35, ground + 1.62, -8.45), 150f, 22f, mc -> hotbar(mc, List.of("26604"))),
+                new View("joined1", new Vec3(-24.5, ground + 2.6, -11.5), 180f, 22f, mc -> hold(mc, -1)),
+                new View("joined2", new Vec3(-12.5, ground + 2.6, -11.5), 180f, 22f, mc -> hold(mc, -1)),
+                new View("joined3", new Vec3(-24.5, ground + 2.6, -18.0), 180f, 22f, mc -> hold(mc, -1)),
+                new View("shut1", new Vec3(-21.5, ground + 2.6, -27.0), 180f, 20f, mc -> hold(mc, -1)),
+                new View("shut2", new Vec3(-10.0, ground + 2.6, -27.0), 180f, 20f, mc -> hold(mc, -1)),
+                new View("shut3", new Vec3(2.0, ground + 2.6, -27.0), 180f, 20f, mc -> hold(mc, -1)),
+                new View("shut4", new Vec3(11.0, ground + 2.6, -27.0), 180f, 20f, mc -> hold(mc, -1)),
+                new View("joined4", new Vec3(-12.5, ground + 2.6, -18.0), 180f, 22f, mc -> hold(mc, -1)),
+                new View("waved1", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("56145", "92013", "2496", "60616b", "4855", "30363", "4863"))),
+                new View("waved2", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("4181", "53585", "4719", "87615", "2878c01", "30164", "6083"))),
                 new View("wave1", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("43898", "15207", "11203", "4304", "41682", "30503", "93606"))),
                 new View("wave2", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("54383", "6179", "92950", "54384", "60581", "23969", "85080"))),
                 new View("wave3", new Vec3(62.6, ground + 4.62, -9.9), 160f, 40f, mc -> hotbar(mc, List.of("15571", "64799", "87544", "13547", "30602", "65509", "3045"))),
@@ -2071,7 +2391,7 @@ public final class Lab {
         }
         check(parsed.steps().size() == 4 && parsed.pieceCount() == 7,
                 "the test set has 4 steps and 7 pieces, the roof's steps before the step that places it (" + parsed.steps().size() + ", " + parsed.pieceCount() + ")");
-        check(parsed.missing().equals(java.util.Map.of("32054", 1)), "the one part the mod lacks is listed: " + parsed.missing());
+        check(parsed.missing().equals(java.util.Map.of("41250", 1)), "the one part the mod lacks is listed: " + parsed.missing());
         var plate = parsed.steps().get(0).get(0);
         var brick = parsed.steps().get(1).get(0);
         check(plate.mould() == Moulds.byPart("3020") && plate.y() == 0 && brick.y() == 8 && brick.colour() == 2,

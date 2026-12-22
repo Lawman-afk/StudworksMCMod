@@ -1,47 +1,6 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "plastic": "studworks:block/plastic",
     "particle": "studworks:block/plastic"
-  },
-  "elements": [
-    {
-      "from": [
-        6.5455,
-        4.5091,
-        0.0
-      ],
-      "to": [
-        9.4545,
-        11.4909,
-        16.0
-      ],
-      "faces": {
-        "east": {
-          "texture": "#plastic",
-          "tintindex": 0
-        },
-        "west": {
-          "texture": "#plastic",
-          "tintindex": 0
-        },
-        "up": {
-          "texture": "#plastic",
-          "tintindex": 0
-        },
-        "down": {
-          "texture": "#plastic",
-          "tintindex": 0
-        },
-        "north": {
-          "texture": "#plastic",
-          "tintindex": 0
-        },
-        "south": {
-          "texture": "#plastic",
-          "tintindex": 0
-        }
-      }
-    }
-  ]
+  }
 }

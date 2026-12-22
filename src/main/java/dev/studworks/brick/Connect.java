@@ -94,7 +94,7 @@ public final class Connect {
         // fills it: from centred to flush with either face.
         Vector3d rel = new Vector3d(shaft.at).sub(hole.at);
         double along = Math.abs(rel.dot(hole.axis)), off = Math.sqrt(Math.max(0, rel.lengthSquared() - along * along));
-        return off < TOL && along < Math.max(0, (shaft.len - hole.len) / 2) + TOL;
+        return off < TOL && along < Math.abs(shaft.len - hole.len) / 2 + TOL;
     }
 
     /**
@@ -116,6 +116,117 @@ public final class Connect {
     }
 
     /**
+     * Where a pin or axle drawn from its file sits in the other piece's Technic holes: the stretch of axis each such
+     * joint takes, as {@link #barJoins} gives them (BrickWorld.overlap lets bodies overlap there: a pin's lip grips).
+     */
+    static List<Vector3d[]> shaftJoins(BrickWorld.Placed a, BrickWorld.Placed b) {
+        List<Vector3d[]> out = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            BrickWorld.Placed s = pass == 0 ? a : b, h = pass == 0 ? b : a;
+            Mould sm = s.piece().shape();
+            boolean drawn = Meshes.of(sm.key()) != null;
+            if (sm.shafts().isEmpty() || h.piece().shape().pinHoles().isEmpty() || !drawn && Meshes.of(h.piece().shape().key()) == null) {
+                continue;
+            }
+            List<Mould.Joint> own = h.piece().shape().pinHoles();
+            List<Axis> holes = joints(h, own);
+            for (Axis seg : joints(s, sm.shafts())) {
+                for (int i = 0; i < holes.size(); i++) {
+                    Axis hole = holes.get(i);
+                    if (!fits(seg, hole)) {
+                        continue;
+                    }
+                    // A hole at an angle in its piece, or shorter than a segment (a ball's, a tail's): the piece's boxes
+                    // stand out past its mouth in steps, so the room goes on half a segment further.
+                    Mould.Joint j = own.get(i);
+                    boolean angled = Math.max(Math.abs(j.ax()), Math.max(Math.abs(j.ay()), Math.abs(j.az()))) < 0.999;
+                    if (angled || hole.len < Mould.JOINT_LENGTH - 1) {
+                        out.add(new Vector3d[] {new Vector3d(hole.at), new Vector3d(hole.axis), new Vector3d(-hole.len / 2 - 11, hole.len / 2 + 11, angled ? 13 : 10)});
+                    } else if (Meshes.of(h.piece().shape().key()) != null) {
+                        // (its mouth may lie behind a collar, as a round brick's axle hole behind its stud hole)
+                        out.add(new Vector3d[] {new Vector3d(hole.at), new Vector3d(hole.axis), new Vector3d(-hole.len / 2 - 6, hole.len / 2 + 6, 0)});
+                    } else if (drawn) {
+                        out.add(new Vector3d[] {new Vector3d(hole.at), new Vector3d(hole.axis), new Vector3d(-hole.len / 2 - 1, hole.len / 2 + 1, 0)});
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The ways a held pin's or axle's segments go into a hole, as {segment, 1 (its axis out of the face) or -1}: for a
+     * piece drawn from its file only those its body leaves room for (nothing but shaft goes in ahead of the segment);
+     * the most standing out first.
+     */
+    public static List<int[]> shaftWays(Mould m) {
+        List<Mould.Joint> js = m.shafts();
+        if (Meshes.of(m.key()) == null) {
+            return shaftWays(js.size());
+        }
+        return WAYS.computeIfAbsent(m.key(), k -> {
+            List<int[]> all = new ArrayList<>();
+            List<double[]> out = new ArrayList<>();
+            for (int j = 0; j < js.size(); j++) {
+                Mould.Joint s = js.get(j);
+                for (int dir : new int[] {1, -1}) {
+                    all.add(new int[] {j, dir});
+                    double stands = 0;
+                    boolean room = true;
+                    for (float[] b : m.boxes()) {
+                        // the box along the shaft's axis (out of the face) from the segment's middle, and how far off it reaches
+                        double lo = 1e9, hi = -1e9, off = 0;
+                        for (int c = 0; c < 8; c++) {
+                            Vector3d p = new Vector3d(b[(c & 1) * 3] - s.x(), b[1 + ((c >> 1) & 1) * 3] - s.y(), b[2 + (c >> 2) * 3] - s.z());
+                            double along = (p.x * s.ax() + p.y * s.ay() + p.z * s.az()) * dir;
+                            lo = Math.min(lo, along);
+                            hi = Math.max(hi, along);
+                            off = Math.max(off, Math.sqrt(Math.max(0, p.lengthSquared() - along * along)));
+                        }
+                        stands = Math.max(stands, hi);
+                        room &= !(off > 9.9 && lo < -s.len() / 2 - 1);  // (a shaft's own square box: its corners 8.5 to 9.9 off)
+                    }
+                    if (room) {
+                        out.add(new double[] {j, dir, stands});
+                    }
+                }
+            }
+            if (out.isEmpty()) {
+                return all;
+            }
+            out.sort(Comparator.comparingDouble((double[] w) -> -Math.round(w[2])).thenComparingDouble(w -> -w[1]).thenComparingDouble(w -> w[0]));
+            return out.stream().map(w -> new int[] {(int) w[0], (int) w[1]}).toList();
+        });
+    }
+
+    private static final java.util.Map<String, List<int[]>> WAYS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The ways a held piece's Technic holes go onto a pin or axle: {hole, 1 or -1 (turned end for end), how far along}.
+     * End for end only where the piece is not the same about the hole's middle (a wheel, a gear with its hub to one side);
+     * a hole thinner than a segment also at the segment's two ends.
+     */
+    static List<double[]> holeWays(Mould m) {
+        List<double[]> out = new ArrayList<>();
+        float[] b = m.bounds();
+        boolean mesh = Meshes.of(m.key()) != null;
+        for (int i = 0; i < m.pinHoles().size(); i++) {
+            Mould.Joint h = m.pinHoles().get(i);
+            int k = Math.abs(h.ax()) > 0.5f ? 0 : Math.abs(h.az()) > 0.5f ? 2 : 1;
+            float mid = k == 0 ? h.x() : k == 1 ? h.y() : h.z();
+            boolean differs = mesh && Math.abs(b[k] + b[k + 3] - 2 * mid) > 1;
+            double thin = mesh && h.len() < Mould.JOINT_LENGTH - 3 ? (Mould.JOINT_LENGTH - h.len()) / 2 : 0;
+            for (double off : thin > 0 ? new double[] {0, thin, -thin} : new double[] {0}) {
+                out.add(new double[] {i, 1, off});
+                if (differs) {
+                    out.add(new double[] {i, -1, off});
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
      * Technic places (DESIGN §7): a held pin or axle into a target's hole that opens on the aimed face (a segment in
      * the hole, the rest standing out of the face; the anchor picks which segment), or a held piece with holes onto a
      * target pin's or axle's free segment (the anchor picks which hole). A pin turns freely in a round hole, so the
@@ -125,17 +236,18 @@ public final class Connect {
                                 List<Spot> out) {
         Mould tm = target.piece().shape();
         List<Vector3d> seen = new ArrayList<>();
-        Vector3d faceN = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
+        Vector3d faceDir = new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ());
         List<Mould.Joint> shafts = held.shafts();
         if (!shafts.isEmpty() && !tm.pinHoles().isEmpty()) {
             for (Axis h : joints(target, tm.pinHoles())) {
-                if (Math.abs(h.axis.dot(faceN)) < 0.999) {
+                if (Math.abs(h.axis.dot(faceDir)) < 0.7) {
                     continue;
                 }
+                Vector3d faceN = new Vector3d(h.axis).mul(Math.signum(h.axis.dot(faceDir)));   // (an angled hole: its own way out)
                 // Segment j at the hole's middle, the shaft either way round (its x out of the face, or into it), so
                 // either end can go in: the anchor key steps through every segment both ways (after the user's look:
                 // an axle pin's round end could not go in). Unanchored, the most standing out comes first.
-                List<int[]> ways = shaftWays(shafts.size());
+                List<int[]> ways = shaftWays(held);
                 List<Mould.Stud> ends = held.allStuds();
                 int all = ways.size() + ends.size();
                 // Its studs (an axle with a stud, a half pin: their stud ends) into a round hole, the rest standing out
@@ -165,9 +277,11 @@ public final class Connect {
                         continue;                               // (a pin's segment in an axle hole)
                     }
                     Vector3d way = new Vector3d(faceN).mul(dir);
-                    Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(1, 0, 0, way.x, way.y, way.z));
+                    Quaterniond q = new Quaterniond().rotateAxis(rel, faceN.x, faceN.y, faceN.z).mul(new Quaterniond().rotationTo(sj.ax(), sj.ay(), sj.az(), way.x, way.y, way.z));
                     Vector3d at = new Vector3d(h.at).sub(q.transform(new Vector3d(sj.x(), sj.y(), sj.z())));
-                    if (h.len < sj.len() - 0.5) {
+                    if (h.len > sj.len() + 0.5) {
+                        at.add(new Vector3d(faceN).mul((h.len - sj.len()) / 2));   // (a short pin end in a longer hole: at this face)
+                    } else if (h.len < sj.len() - 0.5) {
                         // A thin hole (a barrel's floor): the segment flush with its far face, standing out of this one
                         // (centred, it stuck out behind; after the user's look).
                         at.add(new Vector3d(faceN).mul((sj.len() - h.len) / 2));
@@ -184,16 +298,18 @@ public final class Connect {
                     continue;
                 }
                 Vector3d a = s.axis;
-                for (int i = 0; i < holes.size(); i++) {
-                    if (anchor >= 0 && i != Math.floorMod(anchor, holes.size())) {
+                List<double[]> hw = holeWays(held);
+                for (int i = 0; i < hw.size(); i++) {
+                    if (anchor >= 0 && i != Math.floorMod(anchor, hw.size())) {
                         continue;
                     }
-                    Mould.Joint hj = holes.get(i);
+                    Mould.Joint hj = holes.get((int) hw.get(i)[0]);
+                    double end = hw.get(i)[1];
                     if (hj.cross() && !s.cross) {
                         continue;                               // (an axle hole on a pin)
                     }
-                    Quaterniond q = new Quaterniond().rotateAxis(rel, a.x, a.y, a.z).mul(new Quaterniond().rotationTo(hj.ax(), hj.ay(), hj.az(), a.x, a.y, a.z));
-                    Vector3d at = new Vector3d(s.at).sub(q.transform(new Vector3d(hj.x(), hj.y(), hj.z())));
+                    Quaterniond q = new Quaterniond().rotateAxis(rel, a.x, a.y, a.z).mul(new Quaterniond().rotationTo(hj.ax() * end, hj.ay() * end, hj.az() * end, a.x, a.y, a.z));
+                    Vector3d at = new Vector3d(a).mul(hw.get(i)[2] * s.len / Mould.JOINT_LENGTH).add(s.at).sub(q.transform(new Vector3d(hj.x(), hj.y(), hj.z())));
                     put(out, seen, at, q, new Vector3d(s.at).distance(aim) + at.distance(aim) * 0.01, s.at);   // (the body toward the aim)
                 }
             }
@@ -216,6 +332,11 @@ public final class Connect {
 
     /** A bar joint in the world: its middle (a hole: its mouth), axis, kind, length (a hole: depth). */
     record GripAt(Vector3d at, Vector3d axis, Mould.GripKind kind, double len, boolean flip) {}
+
+    /** Whether one of a piece's bars has a free end to go into a bar hole (a bar piece, or a handle ending free). */
+    public static boolean barEnds(Mould m) {
+        return barPiece(m) || m.grips().stream().anyMatch(g -> g.kind() == Mould.GripKind.BAR && g.free() > 0);
+    }
 
     static List<GripAt> grips(BrickWorld.Placed p) {
         Vector3d o = origin(p);
@@ -304,12 +425,12 @@ public final class Connect {
             }
         }
         // (3) A bar's end into a bar hole on the aimed face.
-        if (barPiece(held)) {
+        if (barEnds(held)) {
             List<double[]> ends = realEnds(held);
             List<double[]> ways = new ArrayList<>();
             for (GripAt h : tg) {
                 boolean hole = h.kind == Mould.GripKind.HOLE || h.kind == Mould.GripKind.THROUGH;
-                if (!hole || h.axis.dot(faceN) < 0.999) {
+                if (!hole || h.axis.dot(faceN) < 0.7) {
                     continue;
                 }
                 List<double[]> useEnds = new ArrayList<>(ends);
@@ -348,22 +469,20 @@ public final class Connect {
         }
         // (4) A bar hole onto a bar's free end.
         Mould tm = target.piece().shape();
-        if (barPiece(tm)) {
-            float[] bb = tm.bounds();
+        if (barEnds(tm)) {
+            List<double[]> tmEnds = realEnds(tm);
             List<Integer> holes = new ArrayList<>();
             for (int i = 0; i < hg.size(); i++) {
                 if (hg.get(i).kind() == Mould.GripKind.HOLE || hg.get(i).kind() == Mould.GripKind.THROUGH) {
                     holes.add(i);
                 }
             }
-            List<Mould.Grip> own = tm.grips();
             List<GripAt> bars = grips(target);
             for (int k = 0; k < bars.size(); k++) {
-                Mould.Grip g = own.get(k);
                 GripAt b = bars.get(k);
                 for (int e : new int[] {1, -1}) {
-                    float endY = g.y() + e * g.len() / 2 * g.ay();
-                    if (!(Math.abs(endY - bb[1]) < 0.5 || Math.abs(endY - bb[4]) < 0.5)) {
+                    int bar = k;
+                    if (tmEnds.stream().noneMatch(en -> en[0] == bar && en[1] == e)) {
                         continue;
                     }
                     Vector3d d = new Vector3d(b.axis).mul(e);
@@ -408,7 +527,16 @@ public final class Connect {
         List<Mould.Grip> hg = held.grips();
         for (int i = 0; i < hg.size(); i++) {
             Mould.Grip g = hg.get(i);
+            if (g.kind() != Mould.GripKind.BAR) {
+                continue;
+            }
             for (int e : new int[] {1, -1}) {
+                if (g.free() >= 0) {
+                    if ((g.free() & (e > 0 ? 1 : 2)) != 0) {
+                        ends.add(new double[] {i, e});          // (measured on the part's own solid)
+                    }
+                    continue;
+                }
                 Vector3d end = new Vector3d(g.ax(), g.ay(), g.az()).mul(e * g.len() / 2).add(g.x(), g.y(), g.z());
                 int k = Math.abs(g.ax()) > 0.5f ? 0 : Math.abs(g.az()) > 0.5f ? 2 : 1;
                 double v = k == 0 ? end.x : k == 1 ? end.y : end.z;
@@ -524,8 +652,8 @@ public final class Connect {
     public static int anchorCount(Mould m) {
         int clips = clipGroups(m).size() * 2;
         int holes = (int) m.grips().stream().filter(g -> g.kind() == Mould.GripKind.HOLE || g.kind() == Mould.GripKind.THROUGH).count() * 4;
-        int ends = !barPiece(m) ? 0 : peg(m) ? 4 : m.grips().stream().mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2;
-        return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), m.pinHoles().size()), Math.max(m.shafts().isEmpty() ? 0 : m.shafts().size() * 2 + m.allStuds().size(),
+        int ends = !barEnds(m) ? 0 : realEnds(m).size() == 1 ? 4 * (peg(m) ? 1 : 3) : m.grips().stream().filter(g -> g.kind() == Mould.GripKind.BAR).mapToInt(g -> (int) (g.len() / 10) + 3).sum() * 2;
+        return Math.max(Math.max(Math.max(m.holePoints().size(), m.pivots().size() * 2), holeWays(m).size()), Math.max(m.shafts().isEmpty() ? 0 : shaftWays(m).size() + m.allStuds().size(),
                 Math.max(Math.max(clips, holes), Math.max(ends, barWays(m).size()))));
     }
 
@@ -589,6 +717,30 @@ public final class Connect {
                 put(out, seen, at, q, t.at.distance(aim) + w * 0.01, t.at);
             }
         }
+    }
+
+    /**
+     * Whether two pieces made for one another (a door and its frame, a pane, a drawer in its cupboard) stand home, shut:
+     * their own pivots at one point and their arms opposite. They fit so snugly in the files that their faces touch or
+     * cross by a hair, so nothing between them is measured then (a door could only go in open, 2026-12-22). A door made to open does at any
+     * angle: only its hinge's edge rubs its frame.
+     */
+    public static boolean home(BrickWorld.Placed a, BrickWorld.Placed b) {
+        if (a.piece().shape().pivots().isEmpty() || b.piece().shape().pivots().isEmpty()) {
+            return false;
+        }
+        for (PivotAt pa : pivots(a)) {
+            if (pa.kind.indexOf(':') < 0) {
+                continue;
+            }
+            for (PivotAt pb : pivots(b)) {
+                if (pa.kind.equals(pb.mate) && pa.at.distance(pb.at) < TOL && pa.axis.dot(pb.axis) > 0.999
+                        && (pa.arm.dot(pb.arm) < -0.999 || pa.kind.endsWith(":swing"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -986,8 +1138,8 @@ public final class Connect {
      * hole, between its studs: the box's corners met them; 2026-12-22).
      */
     private static boolean clearOfShafts(Point stud, BrickWorld.Placed p) {
-        if (p.piece().shape().shafts().isEmpty()) {
-            return false;
+        if (p.piece().shape().shafts().isEmpty() || Meshes.of(p.piece().shape().key()) != null) {
+            return false;                                       // (one drawn from its file: its true shape says)
         }
         Vector3d c = new Vector3d(stud.n).mul(Mould.STUD_HEIGHT / 2.0).add(stud.at);
         for (Axis s : joints(p, p.piece().shape().shafts())) {

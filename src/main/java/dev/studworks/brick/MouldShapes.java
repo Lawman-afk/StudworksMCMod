@@ -906,6 +906,11 @@ public final class MouldShapes {
         return o;
     }
 
+    /** Whether a piece's joints are given here by hand (the others' are read from its LDraw file). */
+    public static boolean byHand(String key) {
+        return SHAPES.containsKey(key);
+    }
+
     public static @Nullable Shape of(String key) {
         Shape sh = SHAPES.get(key);
         return sh != null ? sh : AUTO.computeIfAbsent(key, MouldShapes::auto).orElse(null);
@@ -927,7 +932,17 @@ public final class MouldShapes {
         List<float[]> holes = j.holes().stream().map(f -> f[2] > 0.5f ? new float[] {f[0], f[1], f[2]} : new float[] {f[0], f[1]}).toList();
         List<Joint> technic = j.technic().stream().map(f -> new Joint(f[0], f[1], f[2], f[3], f[4], f[5], f[7] > 0.5f, f[6])).toList();
         List<Grip> clips = j.clips().stream().map(f -> new Grip(f[0], f[1], f[2], f[3], f[4], f[5], GripKind.CLIP, Mould.CLIP_WIDTH, false)).toList();
-        return java.util.Optional.of(new Shape(List.of(), studs, holes, new float[] {0, j.originY(), 0}, technic, null, false, clips));
+        // Pins and axles, bars and handles, bar holes, pivots (measured on the part's solid)
+        List<Joint> shafts = j.shafts().stream().map(f -> new Joint(f[0], f[1], f[2], f[3], f[4], f[5], f[7] > 0.5f, f[6])).toList();
+        List<Grip> grips = new java.util.ArrayList<>(clips);
+        boolean plain = studs.isEmpty() && holes.isEmpty() && technic.isEmpty() && clips.isEmpty() && shafts.isEmpty() && j.bars().size() == 1 && j.bars().getFirst()[7] > 2.5f;
+        for (float[] f : j.bars()) {
+            grips.add(new Grip(f[0], f[1], f[2], f[3], f[4], f[5], GripKind.BAR, f[6], !plain, Math.round(f[7])));
+        }
+        for (float[] f : j.barHoles()) {
+            grips.add(new Grip(f[0], f[1], f[2], f[3], f[4], f[5], f[7] > 0.5f ? GripKind.THROUGH : GripKind.HOLE, f[6], false));
+        }
+        return java.util.Optional.of(new Shape(List.of(), studs, holes, new float[] {0, j.originY(), 0}, technic, shafts, false, grips, j.pivots()));
     }
 
     /**

@@ -21,19 +21,21 @@ KIND_NAMES = {"BRICK": "Brick", "PLATE": "Plate", "TILE": "Tile"}
 
 
 def moulds():
-    text = (JAVA / "Moulds.java").read_text(encoding="utf-8")
+    text = (JAVA / "Moulds.java").read_text(encoding="utf-8") + (JAVA / "MoreMoulds.java").read_text(encoding="utf-8")
     return [dict(part=m[0], key=m[1], kind=m[2], w=int(m[3]), d=int(m[4]), plates=int(m[5]),
                  top=m[6] or ("NONE" if m[2] == "TILE" else "GRID"), body=m[7] or "BOX",
                  side=int(m[8] or 0)) for m in MOULD.findall(text)]
 
 
 def hollow_flags():
-    """From HollowStuds.java: per part, whether its top studs and its side studs are open (LDraw y 0 is the top)."""
-    text = (JAVA / "HollowStuds.java").read_text(encoding="utf-8")
+    """From hollow_studs.txt: per part, whether its top studs and its side studs are open (LDraw y 0 is the top)."""
     out = {}
-    for part, nums in re.findall(r'Map\.entry\("([^"]+)", new float\[\] \{([^}]*)\}', text):
-        v = [float(x.strip().rstrip("f")) for x in nums.split(",")]
-        ys = v[1::3]
+    for line in (ROOT / "src/main/resources/studworks/hollow_studs.txt").read_text(encoding="utf-8").splitlines():
+        part, *nums = line.split()
+        if part == "#":
+            continue
+        v = [float(x) for x in nums]
+        ys = v[1::4]
         out[part] = (any(abs(y) < 0.5 for y in ys), any(y > 0.5 for y in ys))
     return out
 
@@ -1501,6 +1503,9 @@ NAMES = {
 }
 
 
+NAMES.update(line.split("\t") for line in (ROOT / "tools/piece_names.txt").read_text(encoding="utf-8").splitlines() if "\t" in line and line[0] != "#")
+
+
 def mould_name(m):
     if m["key"] in NAMES:
         return NAMES[m["key"]]
@@ -1627,7 +1632,7 @@ def write(path, obj):
 def main():
     ms, cs = moulds(), colours()
     for m in ms:
-        write(ASSETS / "models/item" / (m["key"] + ".json"), facing_viewer(item_model(m)))
+        write(ASSETS / "models/item" / (m["key"] + ".json"), {"parent": "minecraft:block/block", "textures": {"particle": "studworks:block/plastic"}})
         # The item is drawn from the piece's own mesh (PieceItemRenderer); the model above only gives the base its
         # display (how it's held and turned) and particles.
         write(ASSETS / "items" / (m["key"] + ".json"), {"model": {"type": "minecraft:special", "base": "studworks:item/" + m["key"],

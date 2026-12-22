@@ -70,9 +70,15 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
      * A bar joint, in the piece's own frame (LDU): a stretch of bar (a bar piece or a handle), a clip that grips a bar
      * (or a closed ring a bar runs through), or a bar hole (a hollow stud, a round plate's underside) a bar's end goes
      * into. By its middle (a hole: its mouth) and axis (a hole: pointing out of the piece), and its length along the axis
-     * (a hole: how deep). {@code flip}: turned end for end, a bar piece is not the same (a bar with a stop).
+     * (a hole: how deep). {@code free}: which of a bar's ends are free (1 the axis' way, 2 the other; -1 told by the piece's
+     * bounds). {@code flip}: turned end for end, a bar piece is not the same (a bar with a stop).
      */
-    public record Grip(float x, float y, float z, float ax, float ay, float az, GripKind kind, float len, boolean flip) {}
+    public record Grip(float x, float y, float z, float ax, float ay, float az, GripKind kind, float len, boolean flip, int free) {
+        /** A joint whose free ends (a bar's) are told by the piece's bounds. */
+        public Grip(float x, float y, float z, float ax, float ay, float az, GripKind kind, float len, boolean flip) {
+            this(x, y, z, ax, ay, az, kind, len, flip, -1);
+        }
+    }
 
     /** A bar stretch, a clip, a bar hole with a floor, or a bar hole right through (a bar may pass out the far side). */
     public enum GripKind { BAR, CLIP, HOLE, THROUGH }
@@ -337,6 +343,23 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             return CACHE.computeIfAbsent(m.key, k -> make(m));
         }
 
+        /** Boxes cut in two where they cross {@code at} along axis {@code k}. */
+        private static List<float[]> cut(List<float[]> boxes, int k, float at) {
+            List<float[]> out = new ArrayList<>();
+            for (float[] bx : boxes) {
+                if (bx[k] < at - 0.5f && bx[k + 3] > at + 0.5f) {
+                    float[] lo = bx.clone(), hi = bx.clone();
+                    lo[k + 3] = at;
+                    hi[k] = at;
+                    out.add(lo);
+                    out.add(hi);
+                } else {
+                    out.add(bx);
+                }
+            }
+            return out;
+        }
+
         private static Points make(Mould m) {
             float hw = m.width * STUD / 2f, hd = m.depth * STUD / 2f;
             List<float[]> grid = new ArrayList<>();
@@ -388,11 +411,20 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
             } else {
                 solids.add(Solid.box(-hw, 0, -hd, hw, m.height(), hd));
             }
-            List<Joint> pinHoles = sh != null && sh.pinHoles() != null ? sh.pinHoles() : List.of();
+            Meshes.Mesh mesh = Meshes.of(m.key);
+            List<Joint> pinHoles = new ArrayList<>();
+            for (Joint j : sh != null && sh.pinHoles() != null ? sh.pinHoles() : List.<Joint>of()) {
+                // (a long hole read as one: a place for each 20 long pin or axle piece in it)
+                int parts = mesh != null && j.len() > 30 ? Math.round(j.len() / JOINT_LENGTH) : 1;
+                for (int k = 0; k < parts; k++) {
+                    float len = j.len() / parts, off = (k - (parts - 1) / 2f) * len;
+                    pinHoles.add(parts == 1 ? j : new Joint(j.x() + j.ax() * off, j.y() + j.ay() * off, j.z() + j.az() * off, j.ax(), j.ay(), j.az(), j.cross(), len));
+                }
+            }
             List<Joint> shafts = sh != null && sh.shafts() != null ? sh.shafts() : List.of();
             List<float[]> boxes = new ArrayList<>();
             // A pin or axle: one box per segment, so a segment sitting in a hole can be told apart (BrickWorld.blocked).
-            for (Joint j : shafts) {
+            for (Joint j : mesh != null ? List.<Joint>of() : shafts) {
                 float h = JOINT_LENGTH / 2, r = PIN_RADIUS;
                 float hx = Math.abs(j.ax()) > 0.5f ? h : r, hy = Math.abs(j.ay()) > 0.5f ? h : r, hz = Math.abs(j.az()) > 0.5f ? h : r;
                 boxes.add(new float[] {j.x() - hx, j.y() - hy, j.z() - hz, j.x() + hx, j.y() + hy, j.z() + hz});
@@ -437,7 +469,6 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                     }
                 }
             }
-            Meshes.Mesh mesh = Meshes.of(m.key);
             if (mesh != null) {
                 // A piece drawn from its LDraw geometry: its own boxes, cut where a clip or bar hole is (6 LDU round its
                 // axis), so the part round a bar is a box of its own (BrickWorld lets it share room with the bar).
@@ -458,20 +489,17 @@ public record Mould(String part, String key, Kind kind, int width, int depth, in
                             continue;
                         }
                         for (float cut : cuts) {
-                            List<float[]> next = new ArrayList<>();
-                            for (float[] bx : mb) {
-                                if (bx[k] < cut - 0.5f && bx[k + 3] > cut + 0.5f) {
-                                    float[] lo = bx.clone(), hi = bx.clone();
-                                    lo[k + 3] = cut;
-                                    hi[k] = cut;
-                                    next.add(lo);
-                                    next.add(hi);
-                                } else {
-                                    next.add(bx);
-                                }
-                            }
-                            mb = next;
+                            mb = cut(mb, k, cut);
                         }
+                    }
+                }
+                // and where a pin or axle is: a box of its own for each 20 long piece, to sit in a hole
+                for (Joint j : shafts) {
+                    float[] at = {j.x(), j.y(), j.z()};
+                    int ax = Math.abs(j.ax()) > 0.5f ? 0 : Math.abs(j.az()) > 0.5f ? 2 : 1;
+                    for (int k = 0; k < 3; k++) {
+                        float r = k == ax ? j.len() / 2 : PIN_RADIUS + 1;
+                        mb = cut(cut(mb, k, at[k] - r), k, at[k] + r);
                     }
                 }
                 boxes.addAll(mb);

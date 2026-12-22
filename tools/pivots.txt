@@ -1,0 +1,224 @@
+# Joints the LDraw files don't mark. tyre: rim, tyre, and where the two meet along each one's own z (LDraw units):
+# from the library's own wheel-with-tyre files, or (after the second line) where rim and tyre are the same width and size.
+tyre 11208 11209 -0 -0
+tyre 13971 61254 -0 -0
+tyre 18976 18977 -6 -0
+tyre 2903 2902 -0 -0
+tyre 30027a 30028b -0 -0
+tyre 30027b 30028b -0 -0
+tyre 30155 2346 -0 -0
+tyre 30190 6015 -0 -0
+tyre 3464b 3139b -0 -0
+tyre 3464b 3641 -0 0
+tyre 3464b 59895 -0 -0
+tyre 3482 2346 -0 -0
+tyre 3482 3483 -0 -0
+tyre 3482 3634 -0 -0
+tyre 42610 50951 -0 -0
+tyre 42610 51011 -0 -0
+tyre 42610 92409 -0 -0
+tyre 4624 3139b -0 -0
+tyre 4624 3641 -0 -0
+tyre 4624 59895 -0 -0
+tyre 4624 87414 -0 -0
+tyre 50862 50861 -0 -0
+tyre 50944 50951 -0 -0
+tyre 50944 51011 -0 -0
+tyre 55981 30648 -0 -0
+tyre 55981 35578 -0 -0
+tyre 55981 56891 -0 -0
+tyre 55981 58090 -0 -0
+tyre 55981 89201 -0 -0
+tyre 55981 92402 -0 -0
+tyre 56145 44309 -0 -0
+tyre 56145 55976 -0 -0
+tyre 56145 61481 -0 -0
+tyre 56902 61254 -0 -0
+tyre 56903 61254 -0 -0
+tyre 56908 41897 -0 -0
+tyre 6014a 6015 -0 6
+tyre 6014b 56890 -6 -0
+tyre 6014b 6015 -0 6
+tyre 6014b 87697 -0 6
+tyre 6580a 6579 -0 -0
+tyre 6582 6581 -0 -0
+tyre 6595 6594 -0 -0
+tyre 66727 18977 -6 -0
+tyre 6683 50951 -0 -0
+tyre 74967 30028b -0 -0
+tyre 86652 32019 -0 -0
+tyre 88517 11957 -0 -0
+tyre 93595 92409 -0 -0
+# rims and tyres of the same width and size
+tyre 2994 6578 0 0
+tyre 30155 3483 0 0
+tyre 30190 60700 0 -5e-06
+tyre 30190 87697 0 -5e-06
+tyre 30285 30391 0 0
+tyre 30285 58090 0 0
+tyre 30285 92402 0 0
+tyre 34337 3139b 0 0
+tyre 34337 3641 0 0
+tyre 34337 59895 0 0
+tyre 34337 87414 0 0
+tyre 3464b 87414 0 0
+tyre 50944 92409 0 0
+tyre 55981 30391 0 0
+tyre 55982 30391 0 0
+tyre 55982 30648 0 0
+tyre 55982 35578 0 0
+tyre 55982 56891 0 0
+tyre 55982 58090 0 0
+tyre 55982 89201 0 0
+tyre 55982 92402 0 0
+tyre 56145 55978 0 0
+tyre 6014a 60700 -6 -5e-06
+tyre 6014a 87697 -6 -5e-06
+tyre 6014b 60700 -6 -5e-06
+tyre 6248 2346 0 0
+tyre 6248 3483 0 0
+tyre 93593 50951 0 0
+tyre 93593 51011 0 0
+tyre 93593 92409 0 0
+tyre 93594 50951 0 0
+tyre 93594 51011 0 0
+tyre 93594 92409 0 0
+tyre 93595 50951 0 0
+tyre 93595 51011 0 0
+# pivot: part, kind, point, axis, arm, reach, half
+pivot 3464b stub 0 0 0 0 0 1 0 1 0 6 13
+pivot 2415 fork 0 21 20 1 0 0 0 -1 0 6 13
+pivot 2415 fork 0 21 -20 1 0 0 0 -1 0 6 13
+pivot 18976 face 0 0 -12 0 0 1 0 1 0 22 12
+pivot 66727 face 0 0 -12 0 0 1 0 1 0 22 12
+pivot 18978a cap 0 0 4 0 0 1 0 1 0 22 12
+pivot 18978b cap 0 0 4 0 0 1 0 1 0 22 12
+pivot 18979b cap 0 0 4 0 0 1 0 1 0 22 12
+pivot 2429 swivel_base 0 4 0 0 1 0 -1 0 0 9 5
+pivot 2430 swivel_top 0 4 0 0 1 0 1 0 0 9 5
+pivot 4592 lever_base 0 0 0 1 0 0 0 1 0 9 7
+pivot 4593 lever_stick 0 0 0 1 0 0 0 -1 0 9 7
+pivot 57909 ball10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 57909 ball10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 57910 socket10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 57910 socket10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 67696 socket10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 67696 socket10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 92013 socket10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 92013 socket10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 57908 ball10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 57908 ball10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 57908 ball10 -40 10 0 0 1 0 1 0 0 14 14
+pivot 57908 ball10 -40 10 0 0 0 1 1 0 0 14 14
+pivot 17114 ball10 40 10 0 0 1 0 -1 0 0 14 14
+pivot 17114 ball10 40 10 0 0 0 1 -1 0 0 14 14
+pivot 17114 ball10 -40 10 0 0 1 0 1 0 0 14 14
+pivot 17114 ball10 -40 10 0 0 0 1 1 0 0 14 14
+pivot 32474 ball10 0 0 0 1 0 0 0 1 0 14 14
+pivot 32474 ball10 0 0 0 0 0 1 0 1 0 14 14
+pivot 53585 ball10 0 0 0 1 0 0 0 1 0 14 14
+pivot 53585 ball10 0 0 0 0 0 1 0 1 0 14 14
+pivot 64276 ball10 0 0 -60 0 1 0 0 0 1 14 14
+pivot 64276 ball10 0 0 -60 1 0 0 0 0 1 14 14
+pivot 50923 ball10 20 0 -20 0 1 0 -0.70711 0 0.70711 14 14
+pivot 98577 ball10 0 0 0 0 1 0 1 0 0 14 14
+pivot 98577 ball10 0 0 0 0 0 1 1 0 0 14 14
+pivot 67695 socket10 0 0 -20 0 1 0 0 0 1 14 14
+pivot 67695 socket10 0 0 -20 1 0 0 0 0 1 14 14
+pivot 93571 socket10 0 0 -20 0 1 0 0 0 1 14 14
+pivot 93571 socket10 0 0 -20 1 0 0 0 0 1 14 14
+pivot 32174 socket10 0 0 -20 0 1 0 0 0 1 14 14
+pivot 32174 socket10 0 0 -20 1 0 0 0 0 1 14 14
+pivot 60176 socket10 0 0 -20 0 1 0 0 0 1 14 14
+pivot 60176 socket10 0 0 -20 1 0 0 0 0 1 14 14
+pivot 47296 socket10 0 0 40 0 1 0 0 0 -1 14 14
+pivot 47296 socket10 0 0 40 1 0 0 0 0 -1 14 14
+pivot 47296 socket10 0 0 -40 0 1 0 0 0 1 14 14
+pivot 47296 socket10 0 0 -40 1 0 0 0 0 1 14 14
+pivot 50898 socket10 0 0 60 0 1 0 0 0 -1 14 14
+pivot 50898 socket10 0 0 60 1 0 0 0 0 -1 14 14
+pivot 50898 socket10 0 0 -60 0 1 0 0 0 1 14 14
+pivot 50898 socket10 0 0 -60 1 0 0 0 0 1 14 14
+pivot 3730 socket8 0 4 -22 0 1 0 0 0 1 11 11
+pivot 3730 socket8 0 4 -22 1 0 0 0 0 1 11 11
+pivot 3183a socket8 0 4 -22 0 1 0 0 0 1 11 11
+pivot 3183a socket8 0 4 -22 1 0 0 0 0 1 11 11
+pivot 30395 ball8 0 0 0 1 0 0 0 1 0 11 11
+pivot 30395 ball8 0 0 0 0 0 1 0 1 0 11 11
+hole 48723 0 4 0 0 1 0 16 1
+# looked like a clip and is none
+noclip 30093
+noclip 4596
+noclip 30036
+noclip 40687
+noclip 67928
+noclip 69945
+noclip 14682
+noclip 42448
+noclip 2566
+# one part in another (B in A: where, B's turn there, the axis it may turn about, the room they share)
+fit 60596 60616b -32 0 0 1 0 0 0 1 0 0 0 1 0 1 0 6 70
+fit 60596 60623 -32 0 0 1 0 0 0 1 0 0 0 1 0 1 0 6 70
+fit 60596 92589 -32 0 0 1 0 0 0 1 0 0 0 1 0 1 0 6 70
+fit 60596 57895 0 4.25 0 1 0 0 0 1 0 0 0 1 1 0 0 3 45
+fit 51239 51266 0 4.25 0 1 0 0 0 1 0 0 0 1 1 0 0 3 35
+fit 42205 42509 0 4.25 0 1 0 0 0 1 0 0 0 1 1 0 0 3 65
+fit 60594 60603 0 8 0 1 0 0 0 1 0 0 0 1 1 0 0 3 45
+fit 60592 60601 0 0 0 1 0 0 0 1 0 0 0 1 0 1 0 3 3
+fit 60593 60602 0 0 0 1 0 0 0 1 0 0 0 1 0 1 0 3 3
+fit 4033 4034 0 0 0 1 0 0 0 1 0 0 0 1 0 1 0 3 3
+fit 4181 4183 0 0 0 1 0 0 0 1 0 0 0 1 0 1 0 3 3
+fit 4182 4183 0 0 60 -1 0 0 0 1 0 0 0 -1 0 1 0 3 3
+fit 4345b 4346 0 0 0 1 0 0 0 1 0 0 0 1 1 0 0 4 22 0 46 -24
+fit 15391 15392 0 -35.7 -10.7 1 0 0 0 0.97437 0.22495 0 -0.22495 0.97437 1 0 0 9 10
+fit 15403 15392 0 -15 -27 1 0 0 0 0.980785 -0.19509 0 0.19509 0.980785 1 0 0 9 10
+fit 4719 92851 0 30 0 0 0 1 0 1 0 1 0 0 1 0 0 8 10
+fit 4719 92851 0 30 -86 0 0 1 0 1 0 1 0 0 1 0 0 8 10
+fit 50859b 50862 0 -3.7 63.5 0 0 1 0 1 0 1 0 0 1 0 0 8 15
+fit 50859b 50862 0 -3.7 -43.5 0 0 1 0 1 0 1 0 0 1 0 0 8 15
+fit 50860 50859b 0 0 0 1 0 0 0 1 0 0 0 1 0 1 0 3 3
+fit 4532 4533 -24 4 -17 0 0 1 0 1 0 -1 0 0 0 1 0 6 25
+hole 2479 0 4 0 0 1 0 8 0
+hole 32174 10 0 0 1 0 0 20 1
+hole 32174 -10 0 0 1 0 0 20 1
+hole 47296 10 0 -20 1 0 0 20 1
+hole 47296 -10 0 -20 1 0 0 20 1
+hole 47296 10 0 20 1 0 0 20 1
+hole 47296 -10 0 20 1 0 0 20 1
+# nohole PART x y z (the piece's own frame): cross-shaped or round inside, but no hole a shaft can use
+nohole 2637 0 10 16.8
+nohole 2637 0 10 37.2
+nohole 2637 0 10 57.8
+nohole 2637 0 10 78.2
+nohole 2637 0 10 98.8
+nohole 2637 0 10 119.2
+nohole 2637 0 10 139.8
+nohole 2637 0 10 160.2
+nohole 2637 0 10 180.8
+nohole 2637 0 10 201.2
+nohole 2637 0 10 221.8
+nohole 2637 0 10 242.2
+nohole 2637 0 10 262.8
+nohole 2637 0 10 283.2
+nohole 3475b 12 12 -30
+nohole 3475b -12 12 -30
+nohole 98302 -10 11.8 -30
+nohole 98302 10 11.8 -30
+nohole 17114 23.6 14 -0
+nohole 17114 -23.6 14 -0
+nohole 57908 -23.6 14 -0
+nohole 57908 23.6 14 -0
+nohole 57909 23.6 14 -0
+nohole 64276 0 12.8 45.5
+nohole 50923 6.8 12.8 6.8
+nohole 76138 0 58.8 0
+nohole 76138 0 36.2 -0
+nohole 14682 0 12.4 -21
+nohole 60176 0 10 0
+noseat 18591
+flat 75937 20 20 8
+swing 60596 60616b
+swing 60596 60623
+swing 60596 92589
+swing 4345b 4346
+swing 4532 4533

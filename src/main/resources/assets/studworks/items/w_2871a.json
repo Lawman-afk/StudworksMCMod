@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "studworks:item/w_2871a",
+    "model": {
+      "type": "studworks:piece",
+      "mould": "w_2871a"
+    }
+  }
+}

@@ -95,6 +95,14 @@ public final class TrueShape {
     static boolean inside(BrickWorld.Placed p, double wx, double wy, double wz, double play) {
         double l = p.piece().lduPerBlock();
         if (!of(p)) {
+            // a round plate, brick or tile is round, though its box is square (a ring's rim refused one, 2026-12-22)
+            if (p.piece().shape().body() == Mould.Body.ROUND) {
+                Vector3f q = local(p, wx, wy, wz, l);
+                double r = p.piece().shape().width() * 10 - play * l;
+                if (q.x * q.x + q.z * q.z > r * r) {
+                    return false;
+                }
+            }
             Obb pt = Obb.of(wx, wy, wz, new double[][] {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, new double[] {1e-6, 1e-6, 1e-6});
             for (Obb o : Obb.of(p)) {
                 if (o.intersects(pt, play)) {
@@ -103,19 +111,37 @@ public final class TrueShape {
             }
             return false;
         }
-        // into the piece's own frame (LDU), then a ray along x: inside if it crosses its faces an odd number of times
-        Vector3f q = new Vector3f((float) ((wx - p.cell().getX()) * l - p.piece().x()), (float) ((wy - p.cell().getY()) * l - p.piece().y()),
-                (float) ((wz - p.cell().getZ()) * l - p.piece().z()));
-        new Quaternionf(p.piece().rotation()).conjugate().transform(q);
+        // into the piece's own frame (LDU), then a ray along x: inside if it crosses its faces an odd number of times. Some
+        // files leave a hinge's teeth or a ring's end open, so a ray past them miscounts (a plate would not go on a stud
+        // beside one, 2026-12-22): a second ray, up, must agree, or a third, along z, decides.
+        Vector3f q = local(p, wx, wy, wz, l);
+        // (what reaches into its own stud, as a rod's end, is the stud: what sits on the stud has room for it)
+        for (Mould.Stud s : p.piece().shape().allStuds()) {
+            float dx = q.x - s.x(), dy = q.y - s.y(), dz = q.z - s.z(), up = dx * s.nx() + dy * s.ny() + dz * s.nz();
+            double r = Mould.STUD_DIAMETER / 2.0;
+            if (up > 0 && up <= Mould.STUD_HEIGHT && dx * dx + dy * dy + dz * dz - up * up <= r * r) {
+                return false;
+            }
+        }
         Meshes.Mesh mesh = Meshes.of(p.piece().shape().key());
-        int hits = crossings(mesh.tris(), q) + crossings(mesh.hidden(), q);
-        return (hits & 1) == 1;
+        boolean x = odd(mesh, q, 1, 1.3e-3f, 2.7e-3f), y = odd(mesh, q, 2.3e-3f, 1, 1.7e-3f);
+        return x == y ? x : odd(mesh, q, 1.9e-3f, 3.1e-3f, 1);
     }
 
-    /** How many of these faces a ray along x from q crosses. */
-    private static int crossings(float[] t, Vector3f q) {
+    /** A world point (blocks) in a piece's own frame (LDU). */
+    private static Vector3f local(BrickWorld.Placed p, double wx, double wy, double wz, double l) {
+        Vector3f q = new Vector3f((float) ((wx - p.cell().getX()) * l - p.piece().x()), (float) ((wy - p.cell().getY()) * l - p.piece().y()),
+                (float) ((wz - p.cell().getZ()) * l - p.piece().z()));
+        return new Quaternionf(p.piece().rotation()).conjugate().transform(q);
+    }
+
+    private static boolean odd(Meshes.Mesh mesh, Vector3f q, float dx, float dy, float dz) {
+        return (crossings(mesh.tris(), q, dx, dy, dz) + crossings(mesh.hidden(), q, dx, dy, dz) & 1) == 1;
+    }
+
+    /** How many of these faces a ray from q crosses (its way a hair off the axes: never along an edge). */
+    private static int crossings(float[] t, Vector3f q, float dx, float dy, float dz) {
         int hits = 0;
-        final float dx = 1, dy = 1.3e-3f, dz = 2.7e-3f;                // (a hair off the axes: never along an edge)
         for (int i = 0; i + 8 < t.length; i += 9) {
             float e1x = t[i + 3] - t[i], e1y = t[i + 4] - t[i + 1], e1z = t[i + 5] - t[i + 2];
             float e2x = t[i + 6] - t[i], e2y = t[i + 7] - t[i + 1], e2z = t[i + 8] - t[i + 2];

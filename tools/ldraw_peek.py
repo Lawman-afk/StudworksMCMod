@@ -10,32 +10,64 @@ side (looking along -x), top (looking along +y, down).
 import math
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
+import zipfile
 
 from PIL import Image, ImageDraw
 
 BASE = "https://library.ldraw.org/library/official/"
 
 
+class Unreachable(Exception):
+    """The library did not answer for a file (not: it has no such file)."""
+
+
 def fetch(cache, name):
+    """A file's text; "" only if the library truly has no such file (a refused or dropped request is tried again, then
+    raised: kept as empty, it would leave faces out of a part unnoticed)."""
     name = name.lower().replace("\\", "/")
+    if cache.endswith(".zip"):                                  # (the library's own complete.zip: every file at once)
+        return from_zip(cache, name)
     path = os.path.join(cache, name.replace("/", "__"))
     if os.path.exists(path):
         return open(path, encoding="utf-8", errors="replace").read()
+    text = ""
     for prefix in ("parts/", "p/"):
-        url = BASE + prefix + name
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "ldraw-peek/1.0"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                text = r.read().decode("utf-8", errors="replace")
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(text)
-            return text
-        except Exception:
-            continue
+        for attempt in range(5):
+            try:
+                req = urllib.request.Request(BASE + prefix + name.replace(" ", "%20"), headers={"User-Agent": "ldraw-peek/1.0"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    text = r.read().decode("utf-8", errors="replace")
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    break
+                time.sleep(1.5 * (attempt + 1))
+            except OSError:
+                time.sleep(1.5 * (attempt + 1))
+        else:
+            raise Unreachable(name)
+        if text:
+            break
     with open(path, "w", encoding="utf-8") as f:
-        f.write("")
-    return ""
+        f.write(text)
+    return text
+
+
+_ZIPS = {}
+
+
+def from_zip(cache, name):
+    if cache not in _ZIPS:
+        z = zipfile.ZipFile(cache)
+        _ZIPS[cache] = (z, {n.lower(): n for n in z.namelist() if n.lower().endswith(".dat")}, {})
+    z, names, texts = _ZIPS[cache]
+    if name not in texts:
+        n = names.get("ldraw/parts/" + name) or names.get("ldraw/p/" + name)
+        texts[name] = z.read(n).decode("utf-8", errors="replace") if n else ""
+    return texts[name]
 
 
 def mul(a, b):

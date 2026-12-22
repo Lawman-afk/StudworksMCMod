@@ -3,7 +3,7 @@
 For each part: every triangle of the part and the files it uses (the LDraw library, cached), less its studs (the mod
 draws studs itself, as on every piece), turned into the mod's frame (x the same, y up from the part's lowest point, z
 toward the front: LDraw's -z), written as a small binary the mod reads on both sides:
-  "SWM3", int faces seen from one side (wound counter-clockwise from outside), 12 floats each (four corners; a
+  "SWM5", int faces seen from one side (wound counter-clockwise from outside), 12 floats each (four corners; a
   triangle's third corner twice; LDU); int faces seen from both sides (files without LDraw's back-face marks);
   int boxes, then 6 floats a box (x0 y0 z0 x1 y1 z1): the body for walking, aiming and overlap, as layers 4 LDU high,
   each the bounds of the part within it (layers alike are merged).
@@ -15,22 +15,25 @@ The LDraw library is CC BY 4.0: the mod credits it.
     python tools/ldraw_mesh.py CACHE_DIR PART=key [PART=key ...]
 """
 import numpy as np
+import json
 import math
+import re
 import os
 import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seen as gaps
 import ldraw_peek as lp  # noqa: E402
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "studworks", "meshes")
+OUT = os.environ.get("STUDWORKS_MESH_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "studworks", "meshes")
 STUDS = ("stud.dat", "stud2.dat", "stud2a.dat", "stud6.dat", "stud6a.dat", "stud10.dat", "stud13.dat", "stud15.dat", "stud17a.dat",
          "studp01.dat", "studel.dat", "studline.dat", "stud12.dat", "stud16.dat", "stud18a.dat", "stud20.dat", "stud22.dat", "stud22a.dat",
          "studa.dat", "studh.dat", "studhl.dat", "studhr.dat")
 SKIP_TUBES = True
 HIDDEN = []
 TUBE_RUNS = []     # (each hidden tube: its first and last face in HIDDEN, its base's middle, the way on into the part, its scale)
-NOTE = ("stud", "clip", "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger", "axl2hol", "axl2ho", "axl3hol", "connhol")
+NOTE = ("stud", "clip", "clh", "joint", "wpin", "axl",  "bar", "axle", "peghole", "connect", "confric", "beamhole", "npeghol", "axlehol", "handle", "finger", "axl2hol", "axl2ho", "axl3hol", "connhol")
 
 
 def det(m):
@@ -69,6 +72,9 @@ def walk(cache, name, m, t, tris, notes, depth=0, invert=False, certified=True):
             mm = lp.mul(m, [a[0:3], a[3:6], a[6:9]])
             tt = lp.apply(m, t, (x, y, z))
             base = sub.split("/")[-1]
+            if tris is not HIDDEN:
+                note_cylinder(base, mm, tt)
+                note_pivot(base, mm, tt)
             if any(base.startswith(k) for k in NOTE) and depth < 6:
                 at_ = tt
                 if base in ("clip2.dat", "clip9.dat"):
@@ -236,6 +242,380 @@ def _odd(q, tris, d):
     c = np.cross(s, e1)
     v = c @ dv * inv
     return int(np.count_nonzero((v >= 0) & (u + v <= 1) & (np.einsum("ij,ij->i", e2, c) * inv > 0))) % 2 == 1
+
+
+# ---- Pins, axles, bars, bar holes: found along the lines of the part's own cylinders and measured on its true solid ----
+
+_CYL = re.compile(r"^\d+-\d+cyl[ioc]2?\.dat$")
+AXLES = ("axle.dat", "axlehol8.dat", "axlehol9.dat", "axleend.dat", "axleend2.dat", "axleend20.dat", "axlesphe.dat", "axleho10.dat", "axleho12.dat")
+PINS = ("connect", "confric")
+CYLS_CONV = []
+PIN_TITLE = [False]
+WHEEL = [False]
+KEEP_HOLES = set()
+CYLS = []           # (kind "bar" | "pin" | "axle", a point on the line, its direction), LDraw frame
+
+
+def note_cylinder(base, mm, tt):
+    ax = (mm[0][1], mm[1][1], mm[2][1])
+    if _CYL.match(base):
+        rx, rz = math.sqrt(sum(mm[i][0] ** 2 for i in range(3))), math.sqrt(sum(mm[i][2] ** 2 for i in range(3)))
+        if abs(rx - rz) < 0.05 and abs(rx - 4) < 0.3:
+            CYLS.append(("bar", tt, ax))
+        elif abs(rx - rz) < 0.05 and abs(rx - 6) < 0.3:
+            CYLS.append(("six", tt, ax))
+    elif base in AXLES:
+        CYLS.append(("axle", tt, ax if not base.startswith("axleend") else tuple(2.5 * a for a in ax)))
+    elif base.startswith(PINS) and not base.startswith(("connhol", "confricrib")):
+        CYLS.append(("pin", tt, ax))
+
+
+def unit(v):
+    n = math.sqrt(sum(c * c for c in v)) or 1
+    return tuple(c / n for c in v)
+
+
+def crossings(q, d, T, stops):
+    """Where the line through q along d is inside the part, as its ends in turn (in, out, in, out). A face crossed says by
+    its winding whether the line goes in or out there, so a part not quite sealed (a pin's open foot on a brick's
+    face, an axle's on a collar) still reads right: a way out or in that is missing is found by going along the
+    connectors' own cylinders from there ({@code stops}: the stretch each fills) as far as they join on."""
+    a, e1, e2 = T
+    p = np.cross(d, e2)
+    dt = np.einsum("ij,ij->i", e1, p)
+    ok = np.abs(dt) > 1e-9
+    a, e1, e2, p, dt = a[ok], e1[ok], e2[ok], p[ok], dt[ok]
+    inv = 1 / dt
+    s = q - a
+    u = np.einsum("ij,ij->i", s, p) * inv
+    c = np.cross(s, e1)
+    v = c @ d * inv
+    k = (u >= 0) & (v >= 0) & (u + v <= 1)
+    t = (np.einsum("ij,ij->i", e2, c) * inv)[k]
+    into = dt[k] > 0
+
+    def reach(x, way):
+        going = True
+        while going:
+            going = False
+            for lo, hi in stops:
+                if way < 0 and lo < x - 0.05 and hi > x - 1.2 or way > 0 and hi > x + 0.05 and lo < x + 1.2:
+                    x, going = lo if way < 0 else hi, True
+        return x
+    out, start, last = [], None, -1e9
+    for i in np.lexsort((into, t)):                              # (out before in at one place)
+        at = float(t[i])
+        if into[i]:
+            if start is None:
+                start = at
+        elif start is not None:
+            if at - start > 0.01:
+                out += [start, at]
+            start = None
+        elif not out or at - last > 0.05:
+            x = max(reach(at, -1), last)
+            if x < at - 0.05:
+                out += [x, at]
+        last = at
+    if start is not None:
+        x = reach(start, 1)
+        if x > start + 0.05:
+            out += [start, x]
+    return np.array(out)
+
+
+def line_solid(c, u, p1, p2, offs, T, stops=()):
+    """For each offset (a, b) from a line: where the ray beside it is inside the part."""
+    return [crossings(c + p1 * (a + 0.013) + p2 * (b + 0.021), u, T, stops) for a, b in offs]
+
+
+def rod_skin(m, ways, T):
+    """Whether m is inside a bar by its skin: looking out from it, each way the first face is 4 off and faces out."""
+    a, e1, e2 = T
+    for d in ways:
+        d = d + np.array([0.011, 0.007, 0.013])
+        p = np.cross(d, e2)
+        dt = np.einsum("ij,ij->i", e1, p)
+        ok = np.abs(dt) > 1e-9
+        s = m - a[ok]
+        inv = 1 / dt[ok]
+        x = np.einsum("ij,ij->i", s, p[ok]) * inv
+        c = np.cross(s, e1[ok])
+        v = c @ d * inv
+        t = np.einsum("ij,ij->i", e2[ok], c) * inv
+        k = (x >= 0) & (v >= 0) & (x + v <= 1) & (t > 0.05)
+        if not k.any():
+            return False
+        j = np.argmin(np.where(k, t, 1e9))
+        if dt[ok][j] > 0 or not 3.5 < t[j] < 4.2:
+            return False
+    return True
+
+
+bores = []          # (round Technic holes drawn of plain cylinders, found by lines_of)
+
+
+def lines_of(tris, tops, taken):
+    """Shaft runs, bar runs and bar holes along the noted cylinders' lines (mod frame).
+    tops: the part's studs; taken: its Technic holes. Gives shafts {x, y, z, axis, length, cross}, bars {middle, axis,
+    length, free ends (1: +, 2: -)} and bar holes {mouth, way out, depth, through}, and what looks like a joint and
+    was not taken."""
+    P = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+    T = (P[:, 0], P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    ring = [(math.cos(math.pi * (k + 0.21) / 4), math.sin(math.pi * (k + 0.21) / 4)) for k in range(8)]
+    lines = []
+    for kind, c, full in CYLS_CONV:
+        u = np.array(unit(full))
+        c = np.array(c, dtype=float)
+        ends = (c, c + (np.array(full) if kind != "pin" else u * -20.0))
+        for l in lines:
+            if abs(l[1] @ u) > 0.9995:
+                rel = c - l[0]
+                if np.linalg.norm(rel - l[1] * (rel @ l[1])) < 0.15:
+                    l[2].add(kind)
+                    l[3].append(sorted(float((e - l[0]) @ l[1]) for e in ends))
+                    break
+        else:
+            lines.append([c, u, {kind}, [sorted(float((e - c) @ u) for e in ends)]])
+    shafts, bars, holes, grips = [], [], [], []
+    bores.clear()
+    for c, u, kinds, stops in lines:
+        p1 = np.array([1.0, 0, 0]) if abs(u[0]) < 0.9 else np.array([0, 1.0, 0])
+        p1 = p1 - u * (p1 @ u)
+        p1 /= np.linalg.norm(p1)
+        p2 = np.cross(u, p1)
+        if "axle" in kinds:
+            # the cross's own turn about its line: the way its arms lie (tried at quarter and eighth turns)
+            best, bt = -1, 0
+            for k in range(8):
+                a = math.pi / 16 * k
+                q = [np.array([math.cos(a + math.pi / 2 * j), math.sin(a + math.pi / 2 * j)]) * 5.2 for j in range(4)]
+                ts = line_solid(c, u, p1, p2, q, T, stops)
+                ln = min(sum(t[1::2] - t[::2]) if len(t) else 0 for t in ts)
+                d = line_solid(c, u, p1, p2, [tuple(np.array([math.cos(a + math.pi / 4 + math.pi / 2 * j), math.sin(a + math.pi / 4 + math.pi / 2 * j)]) * 5.2) for j in range(4)], T, stops)
+                ln -= max(sum(t[1::2] - t[::2]) if len(t) else 0 for t in d)
+                if ln > best + 0.5:
+                    best, bt = ln, a
+            p1, p2 = p1 * math.cos(bt) + p2 * math.sin(bt), p2 * math.cos(bt) - p1 * math.sin(bt)
+        groups = {"c": [(0, 0)], "r2.6": [(2.6 * a, 2.6 * b) for a, b in ring], "r3.4": [(3.4 * a, 3.4 * b) for a, b in ring], "r4.9": [(4.9 * a, 4.9 * b) for a, b in ring],
+                  "r7": [(7.1 * a, 7.1 * b) for a, b in ring], "r5.2": [(5.2 * a, 5.2 * b) for a, b in ring],
+                  "x": [(5.2, 0), (-5.2, 0), (0, 5.2), (0, -5.2)], "d": [(3.9, 3.9), (-3.9, 3.9), (3.9, -3.9), (-3.9, -3.9)]}
+        ray = {g: line_solid(c, u, p1, p2, o, T, stops) for g, o in groups.items()}
+        cuts = np.unique(np.round(np.concatenate([t for ts in ray.values() for t in ts] + [np.zeros(1)]), 2))
+        if len(cuts) < 2:
+            continue
+        mids = (cuts[:-1] + cuts[1:]) / 2
+
+        def count(g):
+            return sum((np.searchsorted(t, mids) % 2).astype(int) for t in ray[g])
+        n = {g: count(g) for g in ray}
+        if "bar" in kinds:                                      # (a rod between two closed blocks: only its skin tells)
+            for i in np.nonzero((cuts[1:] - cuts[:-1] > 3) & (n["c"] + n["r3.4"] + n["r4.9"] == 0))[0]:
+                if rod_skin(c + u * mids[i], (p1, p2, -p1, -p2), T):
+                    n["c"][i], n["r2.6"][i], n["r3.4"][i] = 1, 8, 8
+
+        def runs(ok, gap=0.0):
+            out = []
+            for i in np.nonzero(ok)[0]:
+                a, b = cuts[i], cuts[i + 1]
+                if out and a - out[-1][1] <= gap + 1e-6:
+                    out[-1][1] = b
+                else:
+                    out.append([a, b])
+            return out
+        clear = n["c"] + n["r2.6"] + n["r3.4"] == 0
+
+        def open_at(t):
+            i = np.searchsorted(cuts, t) - 1
+            return i < 0 or i >= len(mids) or n["c"][i] + n["r2.6"][i] + n["r3.4"][i] + n["r5.2"][i] == 0
+        shaft_run = []
+        if "axle" in kinds:
+            slim = (n["d"] == 0) & (n["r7"] == 0)
+            whole_x = slim & (n["x"] == 4)
+            for a, b in runs(whole_x, 0.6):
+                k = (mids > (shaft_run[-1][1] if shaft_run else a)) & (mids < a)
+                if shaft_run and a - shaft_run[-1][1] < 4 and np.all(slim[k] & (n["c"][k] == 1)):
+                    shaft_run[-1] = (shaft_run[-1][0], b, True)      # (a notch between: one axle, its middle whole there)
+                else:
+                    shaft_run.append((a, b, True))
+        if "pin" in kinds or "six" in kinds and PIN_TITLE[0]:   # (a pin drawn of plain cylinders: told by the part's name)
+            for a, b in runs((n["r5.2"] >= 4) & (n["r7"] == 0) & (n["d"] > 0), 1.6):
+                shaft_run.append((a, b, False))
+        for a, b, cross in shaft_run:
+            if b - a < 5:
+                continue
+            if cross:                                            # (its rounded tips: 0.5 short of the full length)
+                for x, y in runs(n["c"] == 1, 0.05):
+                    if x <= b and b < y < b + 1.5 and open_at(y + 0.6):
+                        b = y + 0.5
+                    if y >= a and a - 1.5 < x < a and open_at(x - 0.6):
+                        a = x - 0.5
+            fa, fb = open_at(a - 0.6), open_at(b + 0.6)          # (a free tip: nothing on the line past it)
+            if not fa and not fb and b - a < 14:
+                continue
+            ln = b - a
+            # (a run ends short of its length at its base: the collar, or the rounded foot of an axle)
+            whole = math.ceil((ln - 1.0) / 10) * 10 if ln % 10 > 5 else round(ln / 10) * 10
+            whole = max(10, whole)
+            if fa and fb:
+                start, way = a + (ln - whole) / 2, 1
+            elif fb:
+                start, way = b, -1
+            else:
+                start, way = a, 1
+            left, at = whole, start
+            while left > 0:
+                seg = 20 if left >= 20 else 10
+                m = c + u * (at + way * seg / 2)
+                shafts.append((*m, *u, float(seg), 1.0 if cross else 0.0))
+                at += way * seg
+                left -= seg
+        # a round hole drawn of plain cylinders (a wheel's, a panel's): right through, or in a wheel open to one side
+        if "six" in kinds and not shaft_run:
+            for a, b in runs((n["c"] + n["r2.6"] + n["r3.4"] + n["r5.2"] == 0) & (n["r7"] >= 6), 1.2):
+                if b - a < 7 or any(abs(np.array(h[3:6]) @ u) > 0.999 and np.linalg.norm((np.array(h[:3]) - c) - u * ((np.array(h[:3]) - c) @ u)) < 1 for h in taken):
+                    continue
+                if any(abs(np.array(st[3:]) @ u) > 0.999 and np.linalg.norm((np.array(st[:3]) - c) - u * ((np.array(st[:3]) - c) @ u)) < 1 for st in tops):
+                    continue
+
+                def far(t, way):
+                    return all(open_at(t + way * d) for d in (0.7, 3, 9))
+                if (far(a, -1) and far(b, 1)) or WHEEL[0] and (far(a, -1) or far(b, 1)):
+                    m = c + u * (a + b) / 2
+                    bores.append((*m, *u, round(float(b - a), 1), 0.0))
+        on_shaft = [(a - 1, b + 1) for a, b, _ in shaft_run]
+        on_line = []                                            # (a bar on this line: what is round it is no clip)
+        if "bar" in kinds:
+            for a, b in runs((n["r2.6"] == 8) & (n["r3.4"] == 8) & (n["r4.9"] <= 2), 0.3):
+                if b - a < 5.5 or any(a > x and b < y for x, y in on_shaft):
+                    continue
+                ends = (1 if open_at(b + 4) and open_at(b + 6) else 0) + (2 if open_at(a - 4) and open_at(a - 6) else 0)
+                # (a rounded tip: the bar goes on to where its middle ends)
+                core = runs(n["c"] + (n["r2.6"] >= 4) > 0, 0.05)
+                for x, y in core:
+                    if ends & 1 and x <= b and b < y < b + 4:
+                        b = y
+                    if ends & 2 and y >= a and a - 4 < x < a:
+                        a = x
+                on_line.append((a, b))
+                if b - a < 7.5 and not ends:
+                    continue
+                bars.append((*(c + u * (a + b) / 2), *u, round(float(b - a), 2), float(ends)))
+            # a clip: round most of the bar, open to the outside on one side
+            side = np.array([(np.searchsorted(t, mids) % 2) for t in ray["r4.9"]]) + np.array([(np.searchsorted(t, mids) % 2) for t in ray["r7"]])
+            gap = np.zeros(len(mids), dtype=bool)
+            for k in range(8):
+                gap |= (side[k] == 0) & (side[(k + 1) % 8] == 0)
+            loose = (n["c"] + n["r2.6"] == 0) & (n["r3.4"] <= 3)   # (a clip's lips stand a little into the bar's room)
+            for a, b in runs(loose & gap & (n["r4.9"] >= 3), 0.6):
+                if 5 < b - a < 10.5 and not shaft_run and not any(a < y - 0.5 and b > x + 0.5 for x, y in on_line):
+                    grips.append((*(c + u * (a + b) / 2), *u))
+            for a, b in runs(clear & ~gap & (n["r4.9"] >= 6), 0.6):
+                if b - a < 5.5 or shaft_run:                    # (a pin's own bore is no place for a bar here)
+                    continue
+                at_stud = False
+                for st in tops:
+                    rel = np.array(st[:3]) - c
+                    if abs(np.array(st[3:]) @ u) > 0.999 and np.linalg.norm(rel - u * (rel @ u)) < 1 and a - 6 < rel @ u < b + 6:
+                        at_stud = True                          # (an open stud's: HollowStuds has it)
+                if at_stud or any(abs(np.array(h[3:6]) @ u) > 0.999 and np.linalg.norm((np.array(h[:3]) - c) - u * ((np.array(h[:3]) - c) @ u)) < 1 for h in taken):
+                    continue
+
+                def mouth(t):
+                    i = np.searchsorted(cuts, t) - 1
+                    return i < 0 or i >= len(mids) or bool(clear[i])
+                oa, ob = mouth(a - 0.3) and mouth(a - 3), mouth(b + 0.3) and mouth(b + 3)
+                thr = 1.0 if oa and ob else 0.0
+                if oa:
+                    holes.append((*(c + u * a), *(-u), round(float(b - a), 2), thr))
+                if ob:
+                    holes.append((*(c + u * b), *u, round(float(b - a), 2), thr))
+    return shafts, bars, holes, grips
+
+
+# ---- Pivots: click hinges, ball joints, wheel pins, wheels in tyres ----
+
+# a finger's own pivot in its primitive's frame, the way back to the body, and its kind (the nubs a finger turns on)
+FINGERS = {**{k: ((0, 0, -10), (0, 0, 1), "f1") for k in ("clh1", "clh3", "clh6", "clh6d", "clh6u", "clh15")},
+           **{k: ((0, -7, 0), (0, 1, 0), "f1") for k in ("clh2", "clh9", "clh12", "clh13")},
+           "clh8": ((0, 0, -7), (0, 0, 1), "f1"),
+           **{k: ((0, 0, 4), (0, 0, -1), "f2") for k in ("clh4", "clh7", "clh10", "clh11")},
+           **{k: ((0, 0, 10), (0, 0, -1), "f2") for k in ("clh5", "clh14")}}      # (for arms: six longer)
+MATE = {"f1": "f2", "f2": "f1", "ball8": "socket8", "socket8": "ball8", "wpin": "whub", "whub": "wpin", "stub": "fork", "fork": "stub", "cap": "face", "face": "cap", "ball10": "socket10", "socket10": "ball10",
+        "swivel_base": "swivel_top", "swivel_top": "swivel_base", "lever_base": "lever_stick", "lever_stick": "lever_base"}
+PAIRS = [l for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pivots.txt"), encoding="utf-8").read().splitlines() if l and l[0] != "#"]
+PIVS = []           # (kind, point, axis, arm, reach, half), LDraw frame
+
+
+def note_pivot(base, mm, tt):
+    b = base[:-4]
+    if b == "8-8sphe" and 7.8 < math.dist((0, 0, 0), [mm[i][0] for i in range(3)]) < 8.2:
+        for ax in ((0, 1, 0), (1, 0, 0)):                       # (a towball drawn as a plain ball; its arm: see main)
+            PIVS.append(("ball8", tuple(tt), ax, None, 11, 11))
+        return
+
+    def pt(p):
+        return lp.apply(mm, tt, p)
+
+    def way(v):
+        return tuple(sum(mm[i][k] * v[k] for k in range(3)) for i in range(3))
+    if b in FINGERS:
+        at, arm, kind = FINGERS[b]
+        PIVS.append((kind, pt(at), way((1, 0, 0)), way(arm), 8, 11))
+    elif b == "joint8ball" or b.startswith("joint8socket") and b != "joint8socket3":
+        k = "ball8" if b == "joint8ball" else "socket8"
+        for ax in ((0, 1, 0), (1, 0, 0)):                       # (a ball turns every way: about either, by the anchor key)
+            PIVS.append((k, pt((0, 0, 0)), way(ax), way((0, 0, 1)), 11, 11))
+    elif b in ("wpin", "wpin2a", "wpin5a"):
+        PIVS.append(("wpin", pt((0, 0, 0)), way((0, -1, 0)), way((1, 0, 0)), 5.5, 14))
+    elif b in ("wpinhol2", "wpinhole"):
+        PIVS.append(("whub", pt((0, -1, 0)), way((0, -1, 0)), way((-1, 0, 0)), 5.5, 14))
+        if b == "wpinhole":
+            PIVS.append(("whub", pt((0, 0, 0)), way((0, 1, 0)), way((-1, 0, 0)), 5.5, 14))
+
+
+def pivots_of(ybot):
+    out = []
+    for kind, p, ax, arm, reach, half in PIVS:
+        q = (p[0], ybot - p[1], -p[2])
+        u, r = unit((ax[0], -ax[1], -ax[2])), unit((arm[0], -arm[1], -arm[2]))
+        if any(o[0] == kind and math.dist(o[1], q) < 0.5 and abs(sum(o[2][k] * u[k] for k in range(3))) > 0.99 for o in out):
+            continue                                            # (a two-finger hinge is two halves on one pivot)
+        out.append((kind, q, u, r, reach, half))
+    return out
+
+
+def stud_seat(x, z, tris, lo, top, firm=False, origin=None):
+    """The height a stud goes in at under (x, z), or None: from below, its round room (radius 5.4, 3 high) is empty all the
+    way up to there, and it is held there: something beside it (radius 6.7 to 8) on at least two sides across from one
+    another, or round it. origin: the part's top plane; a seat within 1.6 of a whole number of plates down from it is
+    there (a wall that dips past the plane, a curve running into it, reads a little low)."""
+    P = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+    near = (P[:, :, 0].min(1) < x + 13) & (P[:, :, 0].max(1) > x - 13) & (P[:, :, 2].min(1) < z + 13) & (P[:, :, 2].max(1) > z - 13)
+    P = P[near]
+    if not len(P):
+        return None
+    T = (P[:, 0], P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    up = np.array([0.0, 1.0, 0.0])
+    room = [(0, 0)] + [(r * math.cos(a), r * math.sin(a)) for r in (3, 5.4) for a in [math.pi * (k + 0.21) / 4 for k in range(8)]]
+    rays = [crossings(np.array([x + a + 0.013, lo - 5, z + b + 0.021]), up, T, ()) for a, b in room]
+    ceil = min([float(r[0]) + lo - 5 for r in rays if len(r)] or [top])     # (how high the stud's room is open)
+    walls = [[crossings(np.array([x + r * math.cos(a) + 0.013, lo - 5, z + r * math.sin(a) + 0.021]), up, T, ()) for r in (6.7, 8.3)]
+             for a in [math.pi * k / 8 for k in range(16)]]
+    levels = sorted({round(float(v), 2) for v in P[:, :, 1].ravel() if lo - 0.01 <= v <= ceil - 2.9})
+    def grip(y):
+        return [any((np.searchsorted(r, y + 1.5 - lo + 5) % 2) for r in pair) for pair in walls]
+    for y in levels:
+        held = grip(y)
+        if firm and not (sum(held) >= 7 and all(any(held[(q + d) % 16] for d in (-1, 0, 1)) for q in (0, 4, 8, 12))):
+            continue                                            # (found by looking, not by a tube: held on all four sides)
+        if any(held[k] and any(held[(k + 8 + d) % 16] for d in (-1, 0, 1)) for k in range(8)):
+            if origin is not None:
+                whole = origin - 8 * round((origin - y) / 8)
+                if abs(whole - y) <= 1.6 and whole <= ceil - 2.4 and sum(grip(whole)) >= 4:
+                    return whole
+            return y
+    return None
 
 
 def tube_seen(base, up, radius, foot, drawn, solid):
@@ -528,6 +908,8 @@ def main():
         tris, notes = [], []
         HIDDEN.clear()
         TUBE_RUNS.clear()
+        CYLS.clear()
+        PIVS.clear()
         walk(cache, part + ".dat", ident, (0, 0, 0), tris, notes)
         hidden_raw = list(HIDDEN)
         if not tris:
@@ -577,6 +959,122 @@ def main():
         # every corner low in the part (below its middle), for each hole's height
         low = [p for t in flat + hid for p in t if p[1] < (lo[1] + hi[1]) / 2]
         studs_, holes_, tech_, clips_ = joints(notes, ybot, lo, hi, bottom, low)
+        head = lp.fetch(cache, part + ".dat").splitlines()[0]
+        moved = re.match(r"0 ~moved to (\S+)", head, re.I)
+        real = moved.group(1).lower() if moved else part         # (the part's own number, for the tables)
+        WHEEL[0] = bool(re.search(r"\bWheel\b", lp.fetch(cache, real + ".dat").splitlines()[0]))
+        PIN_TITLE[0] = bool(re.search(r"\bPin\b", lp.fetch(cache, part + ".dat").splitlines()[0])) 
+        CYLS_CONV[:] = [(k, (c[0], ybot - c[1], -c[2]), (d[0], -d[1], -d[2])) for k, c, d in CYLS]
+        shafts_, bars_, barholes_, grips_ = lines_of(joints.tris, studs_, tech_)
+        tech_ = tech_ + bores
+        # a wheel's hub drawn of a plain cylinder (4 round, open to one face): a wheel pin goes in there
+        if WHEEL[0] and not tech_ and not any(p[0] == "whub" for p in PIVS):
+            for kind, c, d in CYLS:
+                if kind == "bar" and abs(c[0]) + abs(c[1]) < 0.1 and abs(d[2]) > 7.5:
+                    z = max(c[2], c[2] + d[2], key=abs)
+                    PIVS.append(("whub", (0, 0, z), (0, 0, 1), (1, 0, 0), 5.5, 14))
+                    break
+        # pivots the files don't mark: tyres on their rims, and those of tools/pivots.txt
+        for line in PAIRS:
+            f = line.split()
+            if f[0] == "tyre" and real in f[1:3]:
+                w = f[1] == real
+                PIVS.append((("r" if w else "t") + f[1] + ":" + f[2], (0, 0, float(f[3 if w else 4])), (0, 0, 1), (0, 1, 0), 130, 60))
+            elif f[0] == "fit" and real in f[1:3]:              # (B in A: where, B's turn there, the axis, reach and half)
+                v = list(map(float, f[3:23]))
+                at = v[17:20] if len(v) > 17 else [0.0, 0.0, 0.0]        # (where the axis goes through B, in B's own frame)
+                pair = f[1] + ":" + f[2] + ":%g:%g:%g" % tuple(v[:3]) + (":swing" if "swing " + f[1] + " " + f[2] in PAIRS else "")
+                o, R, ax = v[:3], v[3:12], v[12:15]
+                arm = (0, 1, 0) if abs(ax[1]) < 0.5 else (0, 0, 1)
+                if f[1] == real:
+                    PIVS.append(("r" + pair, tuple(o[i] + sum(R[3 * i + k] * at[k] for k in range(3)) for i in range(3)), tuple(ax), arm, v[15], v[16]))
+                if f[2] == real:
+                    back = lambda q: tuple(sum(R[3 * i + k] * q[i] for i in range(3)) for k in range(3))
+                    PIVS.append(("t" + pair, tuple(at), back(ax), back([-q for q in arm]), v[15], v[16]))
+            elif f[0] == "hole" and f[1] == real:               # (middle, way, length, 1: for an axle)
+                v = list(map(float, f[2:10]))
+                tech_ = tech_ + [(v[0], ybot - v[1], -v[2], v[3], -v[4], -v[5], v[6], v[7])]
+            elif f[0] == "pivot" and f[1] == real:
+                v = list(map(float, f[3:14]))
+                PIVS.append((f[2], tuple(v[:3]), tuple(v[3:6]), tuple(v[6:9]), v[9], v[10]))
+        gone = [tuple(map(float, l.split()[2:5])) for l in PAIRS if l.startswith("nohole " + real + " ")]     # (looked at: no hole a shaft can use; in the piece's own frame)
+        off = lambda t: any(math.dist(t[:3], g) < 3 for g in gone)
+        tech_, barholes_ = [t for t in tech_ if not off(t)], [t for t in barholes_ if not off(t)]
+        for i, v in enumerate(PIVS):
+            if v[3] is None:                                    # the way back to the body's middle, square to the axis
+                w = [0.0 if abs(v[2][k]) > 0.5 else (lo[k] + hi[k]) / 2 - (v[1][0], ybot - v[1][1], -v[1][2])[k] for k in range(3)]
+                k = max(range(3), key=lambda k: abs(w[k]))
+                a = [0.0, 0.0, 0.0]
+                a[k if abs(w[k]) > 1 else 2] = math.copysign(1.0, w[k] or 1)
+                PIVS[i] = (*v[:3], (a[0], -a[1], -a[2]), *v[4:])
+        pivots_ = pivots_of(ybot)
+
+        def on(a, ua, b, ub, near=1.0):
+            """Whether two joints lie on one line."""
+            rel = [a[k] - b[k] for k in range(3)]
+            al = sum(rel[k] * ub[k] for k in range(3))
+            return abs(sum(ua[k] * ub[k] for k in range(3))) > 0.999 and math.sqrt(max(0, sum(r * r for r in rel) - al * al)) < near
+        # an axle is not an axle hole (they share primitives); a wheel's pin hole is not a bar's
+        tech_ = [t for t in tech_ if not any(on(t, t[3:6], h, h[3:6]) and abs(sum((t[k] - h[k]) * h[3 + k] for k in range(3))) < (t[6] + h[6]) / 2 - 2 for h in shafts_)]
+        barholes_ = [h for h in barholes_ if not any(p[0] == "whub" and on(h, h[3:6], p[1], p[2]) for p in pivots_)]
+        # stud holes: only where a stud truly goes in and is held (a pin, a bar, a tyre has none), at its own height
+        loose_holes, found = [], []
+        if key not in KEEP_HOLES:
+            seated = []
+            for x_, z_, y_ in holes_:
+                y2 = stud_seat(x_, z_, joints.tris, min(p[1] for t in joints.tris for p in t), hi[1], origin=ybot)
+                if y2 is None:
+                    loose_holes.append((x_, z_, y_))
+                else:
+                    seated.append((x_, z_, y2))
+            # beside holes a whole number of plates down, one that isn't is a curve's face (under an arch)
+            level = [abs((ybot - h[2]) / 8 - round((ybot - h[2]) / 8)) < 0.04 for h in seated]
+            if any(level):
+                loose_holes += [h for h, ok in zip(seated, level) if not ok]
+                seated = [h for h, ok in zip(seated, level) if ok]
+            holes_ = seated
+            # and where a stud goes in though nothing said so: on the stud grid of the holes there are, or of the part's
+            # studs, or (with neither) on the grid that takes the most
+            x0, z0 = [int(math.floor(v / 10)) * 10 for v in (lo[0], lo[2])]
+            grid = lambda q: (int(round(q[0])) % 20, int(round(q[1])) % 20)
+            sure = {grid(h) for h in holes_ if all(abs(h[k] / 10 - round(h[k] / 10)) < 0.02 for k in (0, 1))}
+            sure = sure or ({grid((q[0], q[2])) for q in studs_ if q[4] > 0.9 and abs(q[0] / 10 - round(q[0] / 10)) + abs(q[2] / 10 - round(q[2] / 10)) < 0.02} if not holes_ else set())
+            tries = {}
+            if hi[0] - lo[0] < 330 and hi[2] - lo[2] < 330 and (sure or not holes_):
+                for gx in range(x0, int(hi[0]) + 1, 10):
+                    for gz in range(z0, int(hi[2]) + 1, 10):
+                        g = grid((gx, gz))
+                        if (sure and g not in sure) or gx - 5 < lo[0] - 1 or gx + 5 > hi[0] + 1 or gz - 5 < lo[2] - 1 or gz + 5 > hi[2] + 1:
+                            continue
+                        if any(math.hypot(gx - h[0], gz - h[1]) < 19 for h in holes_) or any(abs(t_[4]) > 0.99 and math.hypot(gx - t_[0], gz - t_[2]) < 3 for t_ in tech_):
+                            continue
+                        y2 = stud_seat(gx, gz, joints.tris, min(p[1] for t in joints.tris for p in t), hi[1], True, ybot)
+                        plates = (y2 - ybot) / 8 if y2 is not None else 0.5
+                        if abs(plates - round(plates)) < 0.08:   # (a whole number of plates down from its top: a real seat)
+                            y2 = ybot + 8 * round(plates)
+                            tries.setdefault(g, []).append((gx, gz, y2))
+            found = [h for g in tries if g in sure for h in tries[g]] if sure else max(tries.values(), key=len, default=[])
+            holes_ = holes_ + found
+        for fw, fd, fh in [map(float, l.split()[2:5]) for l in PAIRS if l.startswith("flat " + real + " ")]:                            # (its rods' ends stand a hair over the plate's corners in the file: no bar to a plate on top)
+            cut = []
+            for x0, y0, z0, x1, y1, z1 in boxes:
+                if y1 <= fh or x0 >= fw or x1 <= -fw or z0 >= fd or z1 <= -fd:
+                    cut.append((x0, y0, z0, x1, y1, z1))
+                    continue
+                if y0 < fh:
+                    cut.append((x0, y0, z0, x1, fh, z1))
+                xs, zs, t = (max(x0, -fw), min(x1, fw)), (max(z0, -fd), min(z1, fd)), max(y0, fh)
+                cut += [c for c in ((x0, t, z0, xs[0], y1, z1), (xs[1], t, z0, x1, y1, z1), (xs[0], t, z0, xs[1], y1, zs[0]), (xs[0], t, zs[1], xs[1], y1, z1))
+                        if c[3] - c[0] > 0.05 and c[5] - c[2] > 0.05]
+            boxes = cut
+        if "noseat " + real in PAIRS:                          # (looked at: a cone's hollow, no stud's seat)
+            holes_ = []
+        # clips by their shape, measured; one the primitives name where no clip's shape is, is told of
+        odd_clips = [c_ for c_ in clips_ if not any(math.dist(c_[:3], g[:3]) < 1.5 and abs(sum(c_[3 + k] * g[3 + k] for k in range(3))) > 0.99 for g in grips_)]
+        new_clips = [g for g in grips_ if not any(math.dist(c_[:3], g[:3]) < 1.5 and abs(sum(c_[3 + k] * g[3 + k] for k in range(3))) > 0.99 for c_ in clips_)]
+        if "noclip " + real in PAIRS:                          # (looked at: a ring, a groove, no clip)
+            new_clips = []
+        clips_ = [c_ for c_ in clips_ if c_ not in odd_clips or not new_clips] + new_clips
         # the tubes that show: drawn with the part (the joints and boxes above are the same either way)
         shown = set()
         for first, last, at, d, _ in TUBE_RUNS:
@@ -598,8 +1096,16 @@ def main():
                    for t in split([(p[0], ybot - p[1], -p[2]) for p in poly])]
             if vol < 0:
                 hid = [[t[0], t[2], t[1]] for t in hid]
+        # no gaps: a face whose back can be seen gets a back, for drawing only (the solid stays closed as it is); a hidden tube wall seen there is drawn after all
+        hid_ = [list(map(list, t)) for t in hid]
+        turn, show, feet = gaps.close(one_polys, both_polys, hid_, studs_)
+        if show:
+            one_polys = one_polys + [hid_[k] for k in sorted(show)]
+            hid = [t for k, t in enumerate(hid_) if k not in show]
+        backs = [rev(one_polys[k]) for k in sorted(turn)] + [q for k in sorted(feet) for q in gaps.foot(*studs_[k][:6])]
+        closed = (len(turn), len(show), len(feet))
         with open(os.path.join(OUT, key + ".bin"), "wb") as f:
-            f.write(b"SWM3")
+            f.write(b"SWM5")
             for group in (one_polys, both_polys):           # (faces of four corners: a triangle's third twice)
                 f.write(struct.pack(">i", len(group)))
                 for t in group:
@@ -619,6 +1125,18 @@ def main():
             f.write(struct.pack(">i", len(hid)))
             for t in hid:
                 f.write(struct.pack(">9f", *(c for p in t for c in p)))
+            for group, n in ((shafts_, 8), (bars_, 8), (barholes_, 8)):
+                f.write(struct.pack(">i", len(group)))
+                for g in group:
+                    f.write(struct.pack(">%df" % n, *map(float, g)))
+            f.write(struct.pack(">i", len(pivots_)))
+            for kind, q, u, r, reach, half in pivots_:
+                mate = MATE.get(kind) or (("t" if kind[0] == "r" else "r") + kind[1:])
+                f.write(struct.pack(">b", len(kind)) + kind.encode() + struct.pack(">b", len(mate)) + mate.encode() + struct.pack(">11f", *q, *u, *r, reach, half))
+            f.write(struct.pack(">i", len(backs)))
+            for t in backs:
+                q = list(t) if len(t) == 4 else list(t) + [t[2]]
+                f.write(struct.pack(">12f", *(c for p in q for c in p)))
         title = lp.fetch(cache, part + ".dat").splitlines()[0][2:].strip()
         print("== %s %s -> %s: %d one-sided + %d two-sided faces (volume %s), %d boxes; bounds x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f; LDraw origin y %.1f"
               % (part, title, key, len(one_polys), len(both_polys), "flipped" if vol < 0 else "ok", len(boxes), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], ybot))
@@ -626,6 +1144,24 @@ def main():
             print("   tubes: %d of %d drawn" % (tubes_drawn, len(TUBE_RUNS)))
         print("   joints: %d studs, holes %s, technic %s, clips %s" % (len(studs_), [tuple(round(c, 1) for c in h) for h in holes_],
               [tuple(round(c, 1) for c in t) for t in tech_], [tuple(round(c, 1) for c in c_) for c_ in clips_]))
+        def short(gs):
+            return [tuple(round(float(c), 1) for c in g) for g in gs]
+        print("   lines: shafts %s, bars %s, bar holes %s; pivots %s; stud holes dropped %s; clips told only by name %s, only by shape %s" % (short(shafts_), short(bars_), short(barholes_), [(k, *short([q, u])) for k, q, u, *_ in pivots_], short(loose_holes), short(odd_clips), short(new_clips)))
+        # what looks like a joint and is none: connectors' own lines no joint lies on
+        lost = []
+        all_ = [(g[:3], g[3:6]) for g in (*studs_, *tech_, *clips_, *shafts_, *bars_, *barholes_)] + [(q, u) for _, q, u, *_ in pivots_]
+        for kind, c, d in CYLS_CONV:
+            ln, u = math.sqrt(sum(x * x for x in d)), unit(d)
+            if (kind in ("pin", "axle") or ln > 5.5) and not any(on(c, u, a, b, 1.5) for a, b in all_) and not any(on(c, u, l[1], l[2], 1.5) and l[0] == kind for l in lost):
+                lost.append((kind, tuple(round(x, 1) for x in c), tuple(round(x, 2) for x in u), round(ln, 1)))
+        for base, p, d in notes:
+            if re.match(r"clh\d|clip|joint|wpin|connhol|peghole|axlehol|axl", base) and not re.match(r"axlehol[89]|axleh?end", base):
+                c, u = (p[0], ybot - p[1], -p[2]), unit((d[0], -d[1], -d[2]))
+                if not any(on(c, u, a, b, 1.5) or math.dist(c, a) < (12 if base.startswith("clh") else 4) for a, b in all_) and not any(l[0] == base for l in lost):
+                    lost.append((base, tuple(round(x, 1) for x in c), tuple(round(x, 2) for x in u), 0))
+        print("   AUDIT " + json.dumps({"part": part, "key": key, "title": title, "faces": len(one_polys) + len(both_polys), "boxes": len(boxes), "closed": closed, "b": [*map(lambda v: round(float(v), 1), (*lo, *hi))],
+              "studs": len(studs_), "holes": len(holes_), "dropped": len(loose_holes), "found": short(found), "tech": short(tech_), "clips": short(clips_), "shafts": short(shafts_), "bars": short(bars_), "barholes": short(barholes_),
+              "pivots": [(k, *short([q, u, r])) for k, q, u, r, *_ in pivots_], "oddclips": short(odd_clips), "newclips": short(new_clips), "lost": lost}))
         seen = set()
         for base, p, d in notes:
             mp = (round(p[0], 1), round(ybot - p[1], 1), round(-p[2], 1))
@@ -636,7 +1172,7 @@ def main():
                 print("   %-14s at %s dir %s" % (base, mp, md))
 
 
-def many(cache, args, workers=10):
+def many(cache, args, workers=15):
     """Draws many parts at once, each worker its own share (each part writes only its own file)."""
     import subprocess
     here = os.path.abspath(__file__)

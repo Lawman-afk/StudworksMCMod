@@ -113,8 +113,12 @@ public final class BrickWorld {
      * body boxes of a shaft piece are its segments, in order).
      */
     private static boolean overlap(Placed a, List<Obb> aBoxes, Placed b, List<Obb> bBoxes) {
-        boolean aShaft = !a.piece().shape().shafts().isEmpty(), bShaft = !b.piece().shape().shafts().isEmpty();
-        List<org.joml.Vector3d[]> joins = Connect.barJoins(a, b);
+        if (Connect.home(a, b)) {
+            return false;
+        }
+        boolean aShaft = segmentBoxes(a), bShaft = segmentBoxes(b);
+        List<org.joml.Vector3d[]> joins = new ArrayList<>(Connect.barJoins(a, b));
+        joins.addAll(Connect.shaftJoins(a, b));
         boolean trueShape = TrueShape.of(a) || TrueShape.of(b);
         if (!aShaft && !bShaft && joins.isEmpty() && !trueShape) {
             return Obb.any(aBoxes, bBoxes, PLAY);
@@ -135,6 +139,11 @@ public final class BrickWorld {
             }
         }
         return false;
+    }
+
+    /** Whether a piece's body boxes are its pin or axle segments, in order (a pin or axle drawn from its file has its own). */
+    private static boolean segmentBoxes(Placed p) {
+        return !p.piece().shape().shafts().isEmpty() && Meshes.of(p.piece().shape().key()) == null;
     }
 
     /**

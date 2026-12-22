@@ -14,7 +14,7 @@ import dev.studworks.brick.Mould.Top;
  * moulds are only ever added at the end.
  */
 public final class Moulds {
-    public static final List<Mould> ALL = List.of(
+    private static final List<Mould> FIRST = List.of(
             // Bricks
             new Mould("3005", "brick_1x1", Kind.BRICK, 1, 1, 3),
             new Mould("3004", "brick_1x2", Kind.BRICK, 2, 1, 3),
@@ -1046,6 +1046,9 @@ public final class Moulds {
             new Mould("64680", "w_64680", Kind.TILE, 2, 7, 12),
             new Mould("87611", "w_87611", Kind.BRICK, 6, 10, 3),
             new Mould("6082", "w_6082", Kind.BRICK, 10, 4, 18));
+
+    /** Every mould (an index into this is what a piece stores: only ever add at the end). */
+    public static final List<Mould> ALL = java.util.stream.Stream.concat(FIRST.stream(), MoreMoulds.all().stream()).toList();
 
     private static final Map<String, Integer> BY_PART = new HashMap<>();
 
