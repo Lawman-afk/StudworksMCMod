@@ -835,3 +835,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | A set's colours come in by LDraw's own list, the nearest the palette has | light-blue windows came in grey |
 | 2026-12-22 | Logo: Minecraft's grass block built from bricks (4x4 studs, three bricks and a plate high is a true cube); stripe in plain brick colours | block mods show the real thing; the stripe is the user's signature. The final pick is the user's |
 | 2026-12-22 | The logo is the red 2x2 brick; the banner stays | the user's pick: "Brick is the best logo. The banners good too." |
+| 2026-12-22 | The page, banner and gallery show what sets the mod apart: the range of pieces and the sizes | "make sure to mention what makes our brick mod special ... it covers most pieces, the scale can change completely" |
