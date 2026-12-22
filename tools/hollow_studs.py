@@ -32,8 +32,11 @@ def measure(job):
     cache, part = job
     eye, studs, tris = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [], []
     walk(cache, part + ".dat", eye, (0, 0, 0), studs)
+    # (studs drawn by hand in the file: pivots.txt gives their bore)
+    own = [float(v) for l in open("tools/pivots.txt", encoding="utf-8") if l.startswith("cutstud " + part + " ") and float(l.split()[5]) > 0
+           for v in l.split()[2:6]]
     if not studs:
-        return part, []
+        return part, own
     lp.flatten(cache, part + ".dat", eye, (0, 0, 0), tris)
     P = np.array(tris, dtype=float).reshape(-1, 3, 3)
     a, e1, e2 = P[:, 0], P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]
@@ -54,7 +57,7 @@ def measure(job):
         first = float(hits.min()) if len(hits) else 1e9
         depth = -reach if first > reach - 0.5 else first
         out += [*pos, round(depth, 1)]
-    return part, out
+    return part, out + own
 
 
 def main():

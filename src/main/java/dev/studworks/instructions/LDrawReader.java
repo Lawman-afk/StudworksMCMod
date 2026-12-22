@@ -174,7 +174,29 @@ public final class LDrawReader {
         if ((code & 0xFF000000) == 0x02000000) {
             return Palette.nearest(code & 0xFFFFFF, false);
         }
-        return 6;                                           // a colour the palette doesn't know: light grey
+        int[] known = COLOURS.get(code);
+        return known != null ? Palette.nearest(known[0], known[1] == 1) : 6;   // (a code LDraw doesn't know: light grey)
+    }
+
+    /** Every colour LDraw knows (studworks/ldraw_colours.txt, from its LDConfig.ldr): code to {rgb, 1 when see-through}. */
+    private static final java.util.Map<Integer, int[]> COLOURS = colours();
+
+    private static java.util.Map<Integer, int[]> colours() {
+        java.util.Map<Integer, int[]> out = new java.util.HashMap<>();
+        try (java.io.InputStream in = LDrawReader.class.getResourceAsStream("/studworks/ldraw_colours.txt")) {
+            if (in == null) {
+                throw new IllegalStateException("studworks/ldraw_colours.txt is missing");
+            }
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                String[] f = line.split(" ");
+                if (f.length == 3) {
+                    out.put(Integer.parseInt(f[0]), new int[] {Integer.parseInt(f[1], 16), f[2].equals("t") ? 1 : 0});
+                }
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out;
     }
 
     /** The model set on the ground: lowest point at y = 0, its middle moved to x = z = 0 by whole studs. */

@@ -99,7 +99,7 @@ public final class Palette {
             new Colour("trans_clear", 47, 0xFCFCFC, true),
             new Colour("trans_red", 36, 0xC91A09, true),
             new Colour("trans_dark_blue", 33, 0x0020A0, true),
-            new Colour("trans_light_blue", 41, 0xAEEFEC, true),
+            new Colour("trans_light_blue", 43, 0xAEEFEC, true),
             new Colour("trans_green", 34, 0x237841, true),
             new Colour("trans_bright_green", 35, 0x56E646, true),
             new Colour("trans_yellow", 46, 0xF5CD2F, true),
