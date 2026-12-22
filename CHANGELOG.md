@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Real sets go together whole: a piece at its place in the book's set is let in even where the design presses parts tight.
+- Placing and taking pieces in detailed builds is many times quicker.
+- Building files that carry their own drawn parts are read rightly; older makes of a part count as that part; figures and
+  the drawn stretches of bent hoses are left out.
+
 ## 0.1.0
 
 - First release: nearly 1,800 toy-brick pieces in 64 colours, nine of them see-through, at brick size: four studs to a block.

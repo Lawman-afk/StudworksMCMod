@@ -30,7 +30,7 @@ MANUAL = {line.strip() for line in (HERE / "manual.txt").read_text(encoding="utf
 DROP = [re.compile(p) for p in (
     r"docs/BACKPORT\.md", r"tools/backport/.*",
     # The mod page's photographer and pictures: main only (the page's pictures come from 26.3).
-    r"src/main/java/dev/studworks/devworld/Showcase\.java", r"docs/screenshots/.*", r"docs/page/.*",
+    r"src/main/java/dev/studworks/devworld/(Showcase|SetAudit)\.java", r"docs/screenshots/.*", r"docs/page/.*",
 )]
 OWN = {"build.gradle", "gradle.properties"}
 

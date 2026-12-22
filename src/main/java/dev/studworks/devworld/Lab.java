@@ -2934,8 +2934,43 @@ public final class Lab {
         });
     }
 
+    /** A set whose parts press closer than loose building allows goes up whole at its places, and only there. */
+    private static void tightSetChecks(ServerLevel level) {
+        dev.studworks.instructions.Instructions set;
+        try {
+            set = dev.studworks.instructions.LDrawReader.read("test_tight.mpd",
+                    Files.readAllBytes(Minecraft.getInstance().gameDirectory.toPath().resolve("../tools/test_tight.mpd")));
+        } catch (IOException e) {
+            check(false, "the tight set was read (" + e + ")");
+            return;
+        }
+        check(set.pieceCount() == 21 && set.missing().isEmpty(), "a part drawn inside the file is one piece, an old make is the part, a figure's leg is left out ("
+                + set.pieceCount() + ", " + set.missing() + ")");
+        BlockPos at = bookBase.offset(0, 40, 0);
+        var book = new dev.studworks.instructions.BookData("test_tight", "", 0, java.util.Optional.of(at), 0, 4);
+        List<BrickWorld.Placed> put = new ArrayList<>();
+        int loose = 0, again = 0, beside = 0;
+        for (var step : set.steps()) {
+            for (var p : step) {
+                BrickWorld.Placed placed = dev.studworks.instructions.Model.place(p, at, 0, 4).owned();
+                loose += BrickWorld.blocked(level, placed) == null ? 1 : 0;
+                if (dev.studworks.instructions.SetFit.blocked(level, set, book, placed) == null && BrickWorld.placeFitted(level, placed)) {
+                    put.add(placed);
+                    again += dev.studworks.instructions.SetFit.blocked(level, set, book, placed) == null ? 1 : 0;
+                    var q = placed.piece();
+                    var moved = new BrickWorld.Placed(placed.cell(), new dev.studworks.brick.Piece(q.mould(), q.colour(), q.x() + 3, q.y(), q.z(), q.qx(), q.qy(), q.qz(), q.qw(), 4)).owned();
+                    beside += dev.studworks.instructions.SetFit.blocked(level, set, book, moved) == null ? 1 : 0;
+                }
+            }
+        }
+        check(loose < 21 && put.size() == 21, "the set's pieces all go to their places (" + put.size() + "), by loose building's rules " + loose);
+        check(again == 0 && beside == 0, "none goes in twice (" + again + ") or a little beside its place (" + beside + ")");
+        BrickWorld.removeAll(level, put);
+    }
+
     /** The book's checks: the set as read, the server's copy, the base, the snapped piece. */
     private static void bookChecks(ServerLevel level) {
+        tightSetChecks(level);
         check(parsed != null, "the test set was read (" + (parsed == null ? parseError : parsed.steps().size() + " steps") + ")");
         if (parsed == null) {
             return;

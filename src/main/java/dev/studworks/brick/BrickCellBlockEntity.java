@@ -319,12 +319,61 @@ public class BrickCellBlockEntity extends BlockEntity {
         if (parts.isEmpty()) {
             return Shapes.empty();
         }
-        // Joined unoptimised and tidied once (joining one by one tidies every step: slow with many slices).
-        VoxelShape joined = Shapes.empty();
-        for (AABB part : parts) {
-            joined = Shapes.joinUnoptimized(joined, Shapes.create(part), net.minecraft.world.phys.shapes.BooleanOp.OR);
+        VoxelShape joined = union(parts);
+        return parts.size() == 1 ? joined : union(joined.toAabbs());    // (a second time: only the edges still needed)
+    }
+
+    /**
+     * Many boxes as one shape, made in one go on the grid of their own edges. (Joined one by one, each join walks the
+     * whole shape again: a block full of small parts in a real set took 20 ms at every piece placed; 2026-12-22.)
+     */
+    private static VoxelShape union(java.util.Collection<AABB> boxes) {
+        if (boxes.size() == 1) {
+            return Shapes.create(boxes.iterator().next());
         }
-        return joined.optimize();
+        double[] xs = edges(boxes, net.minecraft.core.Direction.Axis.X), ys = edges(boxes, net.minecraft.core.Direction.Axis.Y),
+                zs = edges(boxes, net.minecraft.core.Direction.Axis.Z);
+        if (xs.length < 2 || ys.length < 2 || zs.length < 2) {
+            return Shapes.empty();
+        }
+        var grid = new net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape(xs.length - 1, ys.length - 1, zs.length - 1);
+        for (AABB b : boxes) {
+            int x1 = edge(xs, b.maxX), y1 = edge(ys, b.maxY), z1 = edge(zs, b.maxZ);
+            for (int x = edge(xs, b.minX); x < x1; x++) {
+                for (int y = edge(ys, b.minY); y < y1; y++) {
+                    for (int z = edge(zs, b.minZ); z < z1; z++) {
+                        if (!grid.isFull(x, y, z)) {
+                            grid.fill(x, y, z);
+                        }
+                    }
+                }
+            }
+        }
+        return dev.studworks.mixin.ArrayVoxelShapeInvoker.studworks$of(grid, xs, ys, zs);
+    }
+
+    /** The boxes' edges along an axis, in order, those closer than a ten-millionth of a block taken as one. */
+    private static double[] edges(java.util.Collection<AABB> boxes, net.minecraft.core.Direction.Axis axis) {
+        double[] all = new double[boxes.size() * 2];
+        int n = 0;
+        for (AABB b : boxes) {
+            all[n++] = b.min(axis);
+            all[n++] = b.max(axis);
+        }
+        java.util.Arrays.sort(all);
+        int kept = 0;
+        for (double v : all) {
+            if (kept == 0 || v - all[kept - 1] > 1e-7) {
+                all[kept++] = v;
+            }
+        }
+        return java.util.Arrays.copyOf(all, kept);
+    }
+
+    /** Which of the edges a box's edge became: the last at or below it. */
+    private static int edge(double[] edges, double v) {
+        int i = java.util.Arrays.binarySearch(edges, v);
+        return i >= 0 ? i : Math.max(0, -i - 2);
     }
 
     /** A big piece's studs, solid too (at the normal size they are too low to matter): each in the cell it stands on. */
