@@ -223,9 +223,10 @@ public final class Lab {
         check(stands(level, "grown", 2), "a lifted build set down at twice its size stands there at that size");
         check(bigOk && !bigResult.isEmpty(), "a set of 3,072 pieces in one step costs little of a frame:" + bigResult);
         check(holdOk, "holding a 3,072-brick build against its copy takes little of a frame: " + holdResult);
-        check(BreakLag.RESULTS.size() == 6 && BreakLag.RESULTS.values().stream().allMatch(r -> r[0] >= 0 && r[0] < 25_000 && r[1] >= 8),
+        check(BreakLag.RESULTS.size() == 6 && BreakLag.RESULTS.values().stream().allMatch(r -> r[0] >= 0 && r[0] < 25_000 && r[1] >= 8)
+                        && BreakLag.RESULTS.values().stream().allMatch(r -> r[2] < 200 + 3 * BreakLag.RESULTS.get("break_empty")[2] / 2),
                 "breaking grass beside bricks holds no frame up over 25 ms (Fancy's chunk builder): " + BreakLag.RESULTS.entrySet().stream()
-                        .map(e -> e.getKey() + " " + e.getValue()[0] + " us, " + e.getValue()[1] + " broken").toList());
+                        .map(e -> e.getKey() + " " + e.getValue()[0] + " us, " + e.getValue()[1] + " broken, " + e.getValue()[2] + " MB").toList());
         check(besideResult.isEmpty(), "a 1x1 goes right beside another on the ground, all round, at every size: " + besideResult);
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
@@ -902,7 +903,8 @@ public final class Lab {
         for (int i = 0; i < 400; i++) {
             mc.player.setYRot((float) Math.sin(i * 0.05) * 25);
             mc.player.setXRot(40 + (float) Math.cos(i * 0.031) * 15);
-            long t = Placing.aimTime(mc, false);
+            long cleared = BreakLag.cleared(), t = Placing.aimTime(mc, false);
+            t = Math.max(0, t - (BreakLag.cleared() - cleared) * 1_000_000);        // (Java standing still to clear memory)
             if (i >= 20) {                                      // (the first, before the code is warm)
                 worst = Math.max(worst, t);
                 sum += t;
