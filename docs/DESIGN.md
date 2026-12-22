@@ -838,3 +838,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | The page, banner and gallery show what sets the mod apart: the range of pieces and the sizes | "make sure to mention what makes our brick mod special ... it covers most pieces, the scale can change completely" |
 | 2026-12-22 | A piece going where the book's set puts it may touch the set's other pieces | real designs press parts tighter than the loose checks allow, in hundreds of small ways |
 | 2026-12-22 | Pictures of real sets name no set and no maker; their files' authors are credited | "import some actual sets and build those" ; section 11 |
+| 2026-12-22 | The banner is the street of real sets; the page opens on a mixed scene | "change the banner to use the street image in the back instead, and then make a new image" |

@@ -334,6 +334,25 @@ public final class Showcase {
         out.add(new View("street_low", new Vec3(x + 21.5, y + 2.2, z - 3.5), 62f, -9f, false, as, none));
         out.add(new View("street_left", new Vec3(x - 13.5, y + 2.2, z - 3.5), -62f, -9f, false, as, none));
         out.add(new View("street_shop", new Vec3(x + 0.5, y + 2.6, z - 5), 0f, -8f, false, as, none));
+        shots(out, "banner", new Vec3(x + 4, y + 4.6, z - 16.5), 0f, 0f, l -> {
+            clear(l);
+            hold(l, ItemStack.EMPTY);
+            street(l, base.offset(-12, 0, 2), 4, 8);
+            villager(l, -8.0, 0, 0.8, 190);
+            villager(l, 16.5, 0, 0.8, 170);
+        });
+        // Sets of every kind together: a cafe, a house, a lighthouse and a truck.
+        shots(out, "village", new Vec3(x + 3.5, y + 2.6, z - 7.2), 0f, -11f, l -> {
+            clear(l);
+            hold(l, ItemStack.EMPTY);
+            put(l, "5770", base.offset(-9, 0, 2), 2, 4, 999);
+            put(l, "4955", base.offset(-2, 0, -2), 2, 4, 999);
+            put(l, "10182", base.offset(3, 0, 2), 1, 4, 999, 30);
+            put(l, "5891", base.offset(12, 0, 2), 2, 4, 999);
+            villager(l, 5.2, 0, -0.6, 180);
+        });
+        out.add(new View("village_low", new Vec3(x + 9.5, y + 2.2, z - 7.5), 30f, -8f, false, as, none));
+        out.add(new View("village_left", new Vec3(x - 4.5, y + 2.4, z - 7.5), -26f, -7f, false, as, none));
         shots(out, "table", new Vec3(x + 4, y + 2.1, z - 1.6), 0f, 14f, l -> {
             clear(l);
             for (int i = 0; i < 4; i++) {
