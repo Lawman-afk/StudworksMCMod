@@ -5,3 +5,5 @@ src/main/java/dev/studworks/client/PieceItemRenderer.java
 src/main/java/dev/studworks/client/StudworksClient.java
 src/main/resources/assets/studworks/blockstates/brick_cell.json
 src/main/templates/META-INF/neoforge.mods.toml
+src/main/java/dev/studworks/gametest/ServerTest.java
+src/main/resources/data/studworks/structure/gametest/empty.nbt
