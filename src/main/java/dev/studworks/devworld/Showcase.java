@@ -195,15 +195,16 @@ public final class Showcase {
 
     /** Clears the site, for the next thing set out on it. */
     private static void clear(ServerLevel level) {
-        for (BlockPos p : BlockPos.betweenClosed(base.offset(-4, 0, -4), base.offset(17, 14, 11))) {
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-10, 0, -8), base.offset(18, 14, 17))) {
             if (!level.getBlockState(p).isAir()) {
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             }
         }
-        for (BlockPos p : BlockPos.betweenClosed(base.offset(-4, -1, -4), base.offset(17, -1, 11))) {
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-10, -1, -8), base.offset(18, -1, 17))) {
             level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);   // (grass under a solid block turns to dirt)
         }
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), "kill @e[type=item]");
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(), "kill @e[type=villager,tag=show]");
     }
 
     /** On the server: a still day, the site by the spawn, the views. */
@@ -218,9 +219,9 @@ public final class Showcase {
         int y = base.getY();
         Studworks.LOGGER.info("Showcase: the scene at {} in {}", base, level.getBiome(base).getRegisteredName());
         // The ground under the models levelled, the plants between them and the camera cut (the rest is left as made).
-        for (int dx = -4; dx <= 17; dx++) {
-            for (int dz = -13; dz <= 11; dz++) {
-                for (int dy = 0; dy < 4; dy++) {
+        for (int dx = -10; dx <= 18; dx++) {
+            for (int dz = -13; dz <= 17; dz++) {
+                for (int dy = 0; dy < 6; dy++) {
                     level.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
                 }
                 level.setBlock(base.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
@@ -269,12 +270,181 @@ public final class Showcase {
                         put(l, "truck", base.offset(12 - s[1] - (s[0] == 1 ? 3 : s[0] == 2 ? 1 : 0), 0, 0), 2, s[0], 99);
                     }
                 }, none)));
+        views.addAll(special(x, y, z, as, none));
         List<View> dusk = List.of(new View("dusk", new Vec3(x + 5.6, y + 2.2, z - 5.0), 0f, 2f, false, l -> {
             clear(l);
             scene(l);
             l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput(), "time set 12700");
         }, none));
         views.addAll(dusk);
+    }
+
+    /** What sets the mod apart: one set at any size, every piece there is, every colour, Technic. */
+    private static List<View> special(double x, double y, double z, Consumer<ServerLevel> as, Consumer<Minecraft> none) {
+        return List.of(
+                new View("hero_ready", new Vec3(x + 4.6, y + 3.2, z - 9.0), 0f, 6f, false, l -> {
+                    clear(l);
+                    hold(l, ItemStack.EMPTY);
+                    put(l, "cottage", base, 2, 4, 99);
+                    put(l, "cottage", base.offset(-5, 0, 0), 2, 8, 99);
+                    put(l, "cottage", base.offset(-3, 0, -3), 2, 16, 99);
+                    put(l, "cottage", base.offset(0, 0, -5), 2, 32, 99);
+                    put(l, "truck", base.offset(11, 0, 1), 2, 1, 99);
+                    put(l, "truck", base.offset(10, 0, -3), 2, 4, 99);
+                    villager(l, 9.0, 0, -0.6, 180);
+                }, none),
+                new View("hero", new Vec3(x + 4.6, y + 3.2, z - 9.0), 0f, 6f, false, as, none),
+                new View("tiny", new Vec3(x + 0.7, y + 2.2, z - 5.2), -8f, 13f, false, l -> {
+                    clear(l);
+                    put(l, "cottage", base, 2, 4, 99);
+                    level(l, base.offset(-1, 0, -3));
+                    put(l, "cottage", base.offset(-1, 1, -3), 2, 32, 99);
+                }, none),
+                new View("giant_ready", new Vec3(x + 6.6, y + 2.3, z - 5.6), 0f, -6f, false, l -> {
+                    clear(l);
+                    put(l, "cottage", base, 2, 2, 99);
+                    villager(l, 7.0, 0.1, 3.6, 180);
+                }, none),
+                new View("giant", new Vec3(x + 6.6, y + 2.3, z - 5.6), 0f, -6f, false, as, none),
+                new View("pieces_ready", new Vec3(x + 4.0, y + 8.0, z - 12.0), 0f, 31f, false, l -> {
+                    clear(l);
+                    everyPiece(l);
+                }, none),
+                new View("pieces_wait", new Vec3(x + 4.0, y + 8.0, z - 12.0), 0f, 31f, false, as, none),
+                new View("pieces", new Vec3(x + 4.0, y + 8.0, z - 12.0), 0f, 31f, false, as, none),
+                new View("pieces_low", new Vec3(x + 4.3, y + 2.7, z - 4.0), 0f, 22f, false, as, none),
+                new View("some_ready", new Vec3(x + 4.5, y + 2.7, z - 2.0), 0f, 24f, false, l -> {
+                    clear(l);
+                    somePieces(l);
+                }, none),
+                new View("some_wait", new Vec3(x + 4.5, y + 2.7, z - 2.0), 0f, 24f, false, as, none),
+                new View("some", new Vec3(x + 4.5, y + 2.7, z - 2.0), 0f, 24f, false, as, none),
+                new View("colours", new Vec3(x + 4.0, y + 3.5, z - 3.3), 0f, 22f, false, l -> {
+                    clear(l);
+                    everyColour(l);
+                }, none));
+    }
+
+    private static void level(ServerLevel l, BlockPos at) {
+        l.setBlock(at, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+    }
+
+    /** A villager standing still, to tell the size of things by. */
+    private static void villager(ServerLevel level, double dx, double dy, double dz, int yaw) {
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
+                String.format(java.util.Locale.ROOT, "summon minecraft:villager %.2f %.2f %.2f {NoAI:1b,Silent:1b,Tags:[\"show\"],Rotation:[%df,0f]}",
+                        base.getX() + dx, base.getY() + dy, base.getZ() + dz, yaw));
+    }
+
+    /** A piece with its lowest north-west corner at a place measured from the base, in blocks. */
+    private static boolean lay(ServerLevel level, int mould, int colour, int scale, double dx, double dy, double dz) {
+        AABB b = new BrickWorld.Placed(BlockPos.ZERO, new dev.studworks.brick.Piece(mould, colour, 0, 0, 0, 0, 0, 0, 1, scale)).box();
+        int l = dev.studworks.brick.Mould.STUD * scale;
+        double x = base.getX() + dx - b.minX, y = base.getY() + dy - b.minY, z = base.getZ() + dz - b.minZ;
+        BlockPos cell = BlockPos.containing(x, y, z);
+        return BrickWorld.place(level, new BrickWorld.Placed(cell, new dev.studworks.brick.Piece(mould, colour,
+                (float) ((x - cell.getX()) * l), (float) ((y - cell.getY()) * l), (float) ((z - cell.getZ()) * l), 0, 0, 0, 1, scale)));
+    }
+
+    /** The solid colours from red round to red again, the greys left out. */
+    private static List<Integer> rainbow() {
+        List<Integer> all = new ArrayList<>();
+        for (int i = 0; i < dev.studworks.brick.Palette.ALL.size(); i++) {
+            var c = dev.studworks.brick.Palette.get(i);
+            float[] h = hsb(c.rgb());
+            if (!c.transparent() && h[1] > 0.55f && h[2] > 0.5f) {
+                all.add(i);
+            }
+        }
+        all.sort(Comparator.comparing(i -> hsb(dev.studworks.brick.Palette.get(i).rgb())[0]));
+        return all;
+    }
+
+    private static float[] hsb(int rgb) {
+        return java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+    }
+
+    /** Every piece the mod has, at half size: the small ones in front, in the colours of the rainbow from side to side. */
+    private static void everyPiece(ServerLevel level) {
+        int scale = 8;
+        double width = 27.5, gap = 0.09;
+        record Size(int mould, AABB box) {}
+        List<Size> all = new ArrayList<>();
+        for (int i = 0; i < Moulds.ALL.size(); i++) {
+            all.add(new Size(i, new BrickWorld.Placed(BlockPos.ZERO, new dev.studworks.brick.Piece(i, 0, 0, 0, 0, 0, 0, 0, 1, scale)).box()));
+        }
+        all.sort(Comparator.comparingDouble(s -> s.box().getZsize() + 0.6 * s.box().getYsize()));
+        List<Integer> colours = rainbow();
+        double x = 0, z = -8, deep = 0;
+        int done = 0;
+        for (Size s : all) {
+            if (x + s.box().getXsize() > width) {
+                x = 0;
+                z += deep + gap;
+                deep = 0;
+            }
+            int colour = colours.get((int) Math.min(colours.size() - 1, (x + s.box().getXsize() / 2) / width * colours.size()));
+            if (lay(level, s.mould(), colour, scale, x - 9.7, 0, z)) {
+                done++;
+            } else {
+                Studworks.LOGGER.warn("Showcase: {} doesn't go in the field", Moulds.get(s.mould()).key());
+            }
+            x += s.box().getXsize() + gap;
+            deep = Math.max(deep, s.box().getZsize());
+        }
+        Studworks.LOGGER.info("Showcase: every piece: {} of {}, {} blocks deep", done, all.size(), z + deep + 8);
+    }
+
+    /** Some of the pieces nobody expects, small ones in front. */
+    private static void somePieces(ServerLevel level) {
+        String[] rows = {
+                "40234 7,11602 25,92586 6,87621 13,5904 5,11127 41,48812 71,38801 10,67337 1",
+                "95354 72,3648b 4,4790 70,4738a 70,3649 14,56908 71,14518 71,30150 28",
+                "2551 6,87752 43,3403c01 1,4285b 15,30239 2,98835 4,4617b 25",
+                "3470 2,60808 19,3471 288,4594 47,6082 72,3778 10,47674 25,7307 15,2566 2,41897 0"};
+        double z = 0;
+        for (String row : rows) {
+            List<String[]> parts = java.util.Arrays.stream(row.split(",")).map(p -> p.split(" ")).filter(p -> {
+                boolean known = Moulds.byPart(p[0]) >= 0;
+                if (!known) {
+                    Studworks.LOGGER.warn("Showcase: no piece {}", p[0]);
+                }
+                return known;
+            }).toList();
+            List<AABB> boxes = parts.stream().map(p -> new BrickWorld.Placed(BlockPos.ZERO,
+                    new dev.studworks.brick.Piece(Moulds.byPart(p[0]), 0, 0, 0, 0, 0, 0, 0, 1, 4)).box()).toList();
+            double gap = 0.3, x = 4.5 - (boxes.stream().mapToDouble(AABB::getXsize).sum() + gap * (boxes.size() - 1)) / 2;
+            double deep = boxes.stream().mapToDouble(AABB::getZsize).max().orElse(0);
+            for (int i = 0; i < parts.size(); i++) {
+                int ldraw = Integer.parseInt(parts.get(i)[1]), colour = 0;
+                for (int c = 0; c < dev.studworks.brick.Palette.ALL.size(); c++) {
+                    colour = dev.studworks.brick.Palette.get(c).ldraw() == ldraw ? c : colour;
+                }
+                if (!lay(level, Moulds.byPart(parts.get(i)[0]), colour, 4, x, 0, z + (deep - boxes.get(i).getZsize()) / 2)) {
+                    Studworks.LOGGER.warn("Showcase: {} doesn't go among the some", parts.get(i)[0]);
+                }
+                x += boxes.get(i).getXsize() + gap;
+            }
+            z += deep + 0.35;
+        }
+    }
+
+    /** A 2 x 4 brick in every colour, in steps: eight across, the see-through ones on top. */
+    private static void everyColour(ServerLevel level) {
+        List<Integer> all = new ArrayList<>();
+        for (int i = 0; i < dev.studworks.brick.Palette.ALL.size(); i++) {
+            all.add(i);
+        }
+        all.sort(Comparator.<Integer>comparingInt(i -> dev.studworks.brick.Palette.get(i).transparent() ? 1 : 0)
+                .thenComparingInt(i -> hsb(dev.studworks.brick.Palette.get(i).rgb())[1] < 0.2f ? 0 : 1)
+                .thenComparingDouble(i -> hsb(dev.studworks.brick.Palette.get(i).rgb())[0]));
+        int mould = Moulds.byPart("3001");
+        for (int i = 0; i < all.size(); i++) {
+            int row = i / 8;
+            for (int h = 0; h <= row; h++) {
+                lay(level, mould, all.get(i), 4, i % 8, h * 0.3, row * 0.5);
+            }
+        }
     }
 
     /** The cottage, the lighthouse and the truck, a Brick Press and a Brick Bin beside them. */
