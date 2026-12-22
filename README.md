@@ -1,27 +1,45 @@
 # Studworks
 
-![Studworks: a cottage, a lighthouse and a pickup truck built from toy bricks in a plains valley of a normally generated world, with the title and the tagline "Toy bricks that click together, and sets to build."](docs/branding/banner.jpg)
+![Studworks: a brick truck big enough to walk under beside a small one and a villager, and the same cottage at four sizes, in a plains valley, with the title and the tagline "Nearly 1,800 pieces, 64 colours, six sizes."](docs/branding/banner.jpg)
 
-**Toy building bricks at brick size: nearly 1,800 different pieces in 64 colours that click together stud by stud, and an
-instruction book that walks you through whole sets.**
-
-Four studs to a block. Pieces sit on each other's studs, hang under them, plug into Technic holes, swing on hinges and
-turn on axles, the way the real ones do. Build freely, or open a set's building file in the **Instruction Book** and put
-it together one step at a time.
+**Nearly every toy brick you can think of, in Minecraft, at almost any size: 1,798 different pieces in 64 colours that click
+together stud by stud, and an instruction book that walks you through whole sets.**
 
 **NeoForge** for Minecraft **26.3**, **26.1.2** and **1.21.1** · **Forge** for **1.20.1**
 
-## Bricks that click
+## What makes it special
 
-![A yellow brick in the hand, its outline shown on the studs where it will click on](docs/screenshots/click.jpg)
+- **It has the pieces.** Not a handful of bricks: 1,798 of them. Count every piece in the 13,800 or so real sets released
+  since 2000 and Studworks has about **97%** of them (figures and stickers aside).
+- **Any build, any size.** The same model can fill a single block or tower over you.
+- **It builds sets with you.** Open a set's building file and the Instruction Book shows each step in place, piece by piece.
+- **Pieces join as the real ones do.** Studs on any side, Technic pins and axles, clips and bars, hinges, ball joints and
+  turntables, not only bricks stacked on a grid.
 
-- **It goes where you aim.** A see-through preview shows the piece on the studs before you place it: in its own colour
-  when it fits, red when something is in the way.
-- **Any way round:** **R** turns the piece, **V** picks which of its studs, holes or ends goes on the spot you aim at.
-- **Nearly 1,800 pieces:** bricks, plates, tiles, slopes, curves, arches, windows and doors that open, wheels and tyres,
-  hinges, clips and bars, Technic beams, pins, axles and gears, plants and animals.
-- **64 colours**, nine of them see-through, with shader packs too.
-- Pieces take their true shape: you walk up slopes, look through arches and stand inside what you build.
+## Every piece you need
+
+![All 1,798 pieces of the mod laid out on the grass in the colours of the rainbow, small ones in front](docs/screenshots/pieces.jpg)
+
+*Every piece in the mod, laid out in one field.*
+
+Bricks, plates, tiles, slopes, curves and arches, and then everything else: windows and doors that open, wheels and tyres,
+gears, beams, propellers, windscreens, boats, treasure chests, trees, flowers and animals.
+
+![A closer look at the field: tyres, gears, doors, gates, wedges, wheels and Technic parts](docs/screenshots/pieces_close.jpg)
+
+About two in five of those sets can be built down to the last piece, and a typical set has 99% of its pieces here.
+
+## From one block to a giant
+
+![A cottage of 258 pieces, and the same cottage again small enough to stand on a crafting table](docs/screenshots/one_block.jpg)
+
+*The same cottage twice, 258 pieces each. The small one fits in a single block.*
+
+Six sizes, from four times normal to an eighth. **B** makes a piece smaller and **Shift+B** bigger. The **Build Lifter**
+picks up a whole finished build and sets it down at another size, so you can build a house once and keep it as a model on
+your table, or build a model and move in.
+
+![The cottage at twice its normal size, a villager standing at its door](docs/screenshots/giant.jpg)
 
 ## Build a set, step by step
 
@@ -36,12 +54,20 @@ it together one step at a time.
 
 Parts the mod doesn't have yet are shown as grey stand-ins; put any piece there and the step counts as done.
 
-## Six sizes
+## Bricks that click
 
-![The same truck at all six sizes, from four blocks wide down to an eighth of a block](docs/screenshots/sizes.jpg)
+![A yellow brick in the hand, its outline shown on the studs where it will click on](docs/screenshots/click.jpg)
 
-**B** makes a piece smaller and **Shift+B** bigger, from four times normal to an eighth. The **Build Lifter** picks up a
-whole joined build so you can move it, turn it or set it down at another size.
+- **It goes where you aim.** A see-through preview shows the piece on the studs before you place it: in its own colour
+  when it fits, red when something is in the way.
+- **Any way round:** **R** turns the piece, **V** picks which of its studs, holes or ends goes on the spot you aim at.
+- Pieces take their true shape: you walk up slopes, look through arches and stand inside what you build.
+
+## 64 colours
+
+![A 2 by 4 brick in each of the 64 colours, in steps, the see-through ones on top](docs/screenshots/colours.jpg)
+
+Nine of them are see-through, with shader packs too.
 
 ## In survival
 
