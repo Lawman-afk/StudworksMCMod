@@ -1,5 +1,5 @@
 """The mod page's banner, laid out as the user's other mods' are: a picture of a normally generated world (the showcase
-run's `hero`: one cottage at four sizes and one truck at two, `gradlew runShowcase -PshotSize=1920x1080`, devworld/Showcase) with the
+run's `banner`: four real sets side by side, `gradlew runShowcase -PshowViews=sets -PshotSize=1920x1080`, devworld/Showcase) with the
 title, the stripe in the mod's colours and the tagline over it. Two layouts: `scene`, 1800 x 600, and `wide`, 1600 x 400.
 
     python tools/branding/banner.py [--source <png>] [--top <row>] [--focus <x>] [--out <folder>] [--no-docs]
@@ -15,7 +15,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 import style as S
 
-SOURCE = S.ROOT / "run" / "screenshots" / "showcase_hero.png"
+SOURCE = S.ROOT / "run" / "screenshots" / "showcase_banner.png"
 BANNER = S.ROOT / "docs" / "branding" / "banner.jpg"
 
 
@@ -93,7 +93,7 @@ def wide_banner(src: Image.Image, focus: int, cap: float = 74, left: float = 90,
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=str(SOURCE))
-    ap.add_argument("--top", type=int, default=290)
+    ap.add_argument("--top", type=int, default=270)
     ap.add_argument("--focus", type=int, default=1000)
     ap.add_argument("--out", default=str(S.ROOT / "build" / "branding"))
     ap.add_argument("--no-docs", action="store_true", help="leave docs/branding/banner.jpg as it is")
