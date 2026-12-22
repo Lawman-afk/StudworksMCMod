@@ -18,14 +18,16 @@ import net.minecraft.world.phys.AABB;
  * underside is covered. A shrunk set has thousands of pieces in a block or two; most of their faces are inside it.
  */
 final class Hidden {
-    private static final int GRID = 12;
+    /** Boxes are looked up by a grid of so many to the block. */
+    private final int grid;
 
     private record Box(AABB box, @Nullable Piece of) {}
 
     private final Map<Long, List<Box>> near = new HashMap<>();
     private final Vector3f v = new Vector3f();
 
-    Hidden(List<Piece> pieces, List<AABB> covers) {
+    Hidden(List<Piece> pieces, List<AABB> covers, int grid) {
+        this.grid = grid;
         covers.forEach(b -> add(b, null));
         for (Piece p : pieces) {
             if (!Palette.get(p.colour()).transparent() && !p.shape().holePoints().isEmpty()) {
@@ -45,8 +47,8 @@ final class Hidden {
         }
     }
 
-    private static int at(double v) {
-        return (int) Math.floor(v * GRID);
+    private int at(double v) {
+        return (int) Math.floor(v * grid);
     }
 
     private static long key(int x, int y, int z) {

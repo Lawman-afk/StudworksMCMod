@@ -257,13 +257,8 @@ public final class SWNetwork {
             if (copy && !player.getAbilities().instabuild) {
                 return;                                         // (the copier is creative's)
             }
-            for (BrickWorld.Placed g : copy ? java.util.List.<BrickWorld.Placed>of() : group) {
-                if (level.getBlockEntity(g.cell()) instanceof BrickCellBlockEntity owner) {
-                    int i = owner.pieces().indexOf(g.piece());
-                    if (i >= 0) {
-                        BrickWorld.remove(level, g.cell(), i);
-                    }
-                }
+            if (!copy) {
+                BrickWorld.removeAll(level, group);
             }
             String id = dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).add(build);
             tool.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, build.parts().size()));
@@ -535,14 +530,7 @@ public final class SWNetwork {
             moved.add(BrickWorld.at(g.piece().mould(), g.piece().colour(), to.x, to.y, to.z,
                     new org.joml.Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), g.piece().scale()));
         }
-        for (BrickWorld.Placed g : group) {
-            if (level.getBlockEntity(g.cell()) instanceof BrickCellBlockEntity owner) {
-                int i = owner.pieces().indexOf(g.piece());
-                if (i >= 0) {
-                    BrickWorld.remove(level, g.cell(), i);
-                }
-            }
-        }
+        BrickWorld.removeAll(level, group);
         if (BrickWorld.placeAll(level, moved)) {
             return null;
         }

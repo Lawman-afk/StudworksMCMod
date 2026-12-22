@@ -82,7 +82,13 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
         }
     }
 
+    private @org.jspecify.annotations.Nullable String laidOut;
+
     private void layout() {
+        if (query.equals(laidOut)) {
+            return;
+        }
+        laidOut = query;
         List<Integer> out = new ArrayList<>();
         for (int m = 0; m < Moulds.ALL.size(); m++) {
             if (ScreenBits.matches(m, query)) {

@@ -88,7 +88,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("sizes1", "sizes2", "sizes3", "sizes4", "sizes5", "ends1", "ends2", "ends3", "ends4", "shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
+    private static final Set<String> PICTURES = Set.of("big_base", "big_step", "mini_lift", "mini_on", "mini_side", "sizes1", "sizes2", "sizes3", "sizes4", "sizes5", "ends1", "ends2", "ends3", "ends4", "shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -150,6 +150,7 @@ public final class Lab {
         mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
         mc.options.framerateLimit().set(260);                   // unlimited, for the frame-rate readings
         mc.options.enableVsync().set(false);
+        mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // (else 30 fps after a minute with no input)
         if (!built) {
             built = true;
             server.execute(() -> build(server.overworld()));
@@ -218,6 +219,8 @@ public final class Lab {
         check(stands(level, "ground", 8) && stands(level, "on", 8) && Connect.joined(HAND_SIZES.get("ground"), HAND_SIZES.get("on")) && stands(level, "mini", 32),
                 "a brick put on the ground takes the size chosen, one put on it takes the brick's size, whatever is chosen (" + HAND_SIZES + ")");
         check(stands(level, "grown", 2), "a lifted build set down at twice its size stands there at that size");
+        check(bigOk && !bigResult.isEmpty(), "a set of 3,072 pieces in one step costs little of a frame:" + bigResult);
+        check(holdOk, "holding a 3,072-brick build against its copy takes little of a frame: " + holdResult);
         check(besideResult.isEmpty(), "a 1x1 goes right beside another on the ground, all round, at every size: " + besideResult);
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
@@ -752,6 +755,7 @@ public final class Lab {
             }
         }
         dev.studworks.brick.Assembly mini = new dev.studworks.brick.Assembly(tower);
+        miniBuild = mini;
         long t0 = System.nanoTime();
         miniAt = new BlockPos(-7, ground, 25);
         boolean set = BrickWorld.placeAll(level, mini.place(0, BrickWorld.at(tower.getFirst().mould(), tower.getFirst().colour(), -7 * 640 + 40, ground * 640.0, 25 * 640 + 20, new org.joml.Quaternionf(), 32)));
@@ -772,6 +776,28 @@ public final class Lab {
                 (t2 - t1) / 1000000, joinedAll, (t3 - t2) / 1000000, boxes, bytes / 1024, (t5 - t4) / 20000);
         check(set && joinedAll == 3072 && boxes > 0 && boxes < 80 && bytes < 1_000_000 && (t5 - t4) / 20 < 3_000_000, "a 3,072-brick miniature sets down in one block, is one build, and stays light ("
                 + joinedAll + " joined, " + boxes + " boxes, " + bytes / 1024 + " KB, " + (t5 - t4) / 20000 + " us to aim at)");
+        // one brick changed in it: found, taken, put back, its cell drawn again
+        {
+            long[] took = new long[3], faces = new long[1];
+            boolean fine = set && level.getBlockEntity(miniAt) instanceof BrickCellBlockEntity;
+            for (int i = 0; i < 6 && fine; i++) {
+                var cell = (BrickCellBlockEntity) level.getBlockEntity(miniAt);
+                int top = cell.pieces().size() - 1;
+                Piece was = cell.pieces().get(top);
+                long a = System.nanoTime();
+                BrickWorld.remove(level, miniAt, top);
+                long b = System.nanoTime();
+                fine = BrickWorld.place(level, new BrickWorld.Placed(miniAt, was));
+                long c = System.nanoTime();
+                faces[0] = 0;
+                dev.studworks.client.PieceMesher.mesh(((BrickCellBlockEntity) level.getBlockEntity(miniAt)).pieces(), List.of(), (v0, v1, v2, v3, n, f, col) -> faces[0]++);
+                long d = System.nanoTime();
+                took = new long[] {(b - a) / 1000, (c - b) / 1000, (d - c) / 1000};
+            }
+            String r = "take " + took[0] + " us, place " + took[1] + " us, draw again " + took[2] + " us (" + faces[0] + " faces)";
+            Studworks.LOGGER.info("Lab timing: one brick of 3,072: {}", r);
+            check(fine && took[0] < 20_000 && took[1] < 20_000 && took[2] < 100_000, "changing one brick of a 3,072-brick miniature is quick: " + r);
+        }
         // big pieces are drawn block by block: the shares' faces add up to the whole, none outside its block
         StringBuilder cut = new StringBuilder();
         for (String part : new String[] {"3001", "91405", "3811", "3308", "3941", "2417"}) {
@@ -864,8 +890,98 @@ public final class Lab {
         besideResult = tried > 150 && wrong == 0 ? "" : tried + " aims, " + wrong + " wrong" + bad;
     }
 
+    /** Holding 3,072 bricks against their copy: the work of each frame while the aim sweeps over it, and of a click. */
+    private static void holdTimes(Minecraft mc) {
+        long worst = 0, sum = 0, click = 0;
+        int frames = 0, fit = 0;
+        for (int i = 0; i < 400; i++) {
+            mc.player.setYRot((float) Math.sin(i * 0.05) * 25);
+            mc.player.setXRot(40 + (float) Math.cos(i * 0.031) * 15);
+            long t = Placing.aimTime(mc, false);
+            if (i >= 20) {                                      // (the first, before the code is warm)
+                worst = Math.max(worst, t);
+                sum += t;
+                frames++;
+            }
+            if (i % 20 == 19) {
+                click = Math.max(click, Placing.aimTime(mc, true));
+                fit += Placing.buildState().startsWith("FITS") ? 1 : 0;
+            }
+        }
+        holdResult = "a frame " + sum / frames / 1000 + " us, at worst " + worst / 1000 + " us, a click " + click / 1000 + " us at worst, " + fit + " of 20 fit, " + Placing.buildState();
+        holdOk = sum / frames < 2_500_000 && worst < 12_000_000 && click < 150_000_000 && fit > 0;
+        Studworks.LOGGER.info("Lab timing: holding 3,072 bricks: {}", holdResult);
+    }
+
+    private static String holdResult = "not run";
+    private static boolean holdOk;
     private static String besideResult = "not run";
     private static BlockPos miniAt;
+    private static dev.studworks.brick.Assembly miniBuild;
+    private static final int BIG_SLOT = 6;
+    private static String bigResult = "";
+    private static boolean bigOk = true;
+
+    private static void bigBook(Minecraft mc, boolean have) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        mc.player.getInventory().setSelectedSlot(have ? BIG_SLOT : 0);
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            p.getInventory().setSelectedSlot(have ? BIG_SLOT : 0);
+            p.getInventory().setItem(BIG_SLOT, have ? new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get())
+                    : net.minecraft.world.item.ItemStack.EMPTY);
+        });
+    }
+
+    private static void bigImport(Minecraft mc) {
+        StringBuilder f = new StringBuilder("0 Big\n");
+        for (int c = 0; c < 24; c++) {
+            for (int i = 0; i < 8; i++) {
+                for (int j = 0; j < 16; j++) {
+                    f.append("1 ").append(new int[] {4, 1, 2, 14, 15}[(i + j + c) % 5]).append(' ').append(i * 80 - 280).append(' ').append(-c * 24).append(' ').append(j * 40 - 300)
+                            .append(" 1 0 0 0 1 0 0 0 1 3001.dat\n");
+                }
+            }
+        }
+        try {
+            Path file = mc.gameDirectory.toPath().resolve("lab_big.ldr");
+            Files.writeString(file, f);
+            int n = dev.studworks.client.BookScreen.importFile(BIG_SLOT, file).pieceCount();
+            bigOk &= n == 3072;
+        } catch (IOException | RuntimeException e) {
+            bigOk = false;
+            Studworks.LOGGER.error("Lab: the big set couldn't be imported", e);
+        }
+    }
+
+    private static void bookTimes(Minecraft mc, String what) {
+        long worst = 0, sum = 0;
+        for (int i = 0; i < 200; i++) {
+            mc.player.setYRot((float) Math.sin(i * 0.05) * 25);
+            long t = Placing.bookTime(mc);
+            worst = Math.max(worst, t);
+            sum += t;
+        }
+        String r = what + ": " + sum / 200000 + " us a frame, at worst " + worst / 1000 + " us, " + Placing.bookState();
+        bigOk &= sum / 200 < 2_000_000 && worst < 25_000_000 && !Placing.bookState().startsWith("0");
+        bigResult += " " + r + ";";
+        Studworks.LOGGER.info("Lab timing: a set of 3,072 pieces, {}", r);
+    }
+
+    /** The 3,072-brick miniature in a Build Copier ({@code false}: the copier empty). */
+    private static void holdMini(Minecraft mc, boolean full) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            var stack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_COPIER.get());
+            if (full) {
+                stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(),
+                        new dev.studworks.tool.LiftRef(dev.studworks.brick.LiftedBuilds.of(server).add(miniBuild), miniBuild.parts().size()));
+            }
+            p.getInventory().setItem(p.getInventory().getSelectedSlot(), stack);
+        });
+    }
+
     /** What the size views put down by aiming, as a right-click does. */
     private static final java.util.Map<String, BrickWorld.Placed> HAND_SIZES = new java.util.HashMap<>();
 
@@ -2352,6 +2468,12 @@ public final class Lab {
                     HAND_SIZES.put("grown", Placing.setDownNow(mc));
                     Placing.setSize(4);
                 }),
+                new View("mini_lift", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 45f, mc -> holdMini(mc, false)),
+                new View("mini_hold", new Vec3(-6.5, ground + 2.4, 22.0), 0f, 60f, mc -> holdMini(mc, true)),
+                new View("mini_on", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 40f, mc -> {}),
+                new View("mini_side", new Vec3(-6.5, ground + 2.0, 22.6), 0f, 35f, mc -> {}),
+                new View("mini_time", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 40f, mc -> {}),
+                new View("mini_timed", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 40f, Lab::holdTimes),
                 new View("beside", new Vec3(-45, ground, -8), 0f, 60f, Lab::beside),
                 new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
@@ -2631,6 +2753,26 @@ public final class Lab {
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4));
                     ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                 }),
+                // A set of 3,072 pieces in one step (a file without steps): choosing its base, and its step's ghost.
+                new View("big_book", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> bigBook(mc, true)),
+                new View("big_import", new Vec3(-45, ground + 2.4, 12), 0f, 50f, Lab::bigImport),
+                new View("big_base", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> {}),
+                new View("big_place", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> {
+                    bookTimes(mc, "choosing its base");
+                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BIG_SLOT, java.util.Optional.of(BlockPos.containing(-45, ground, 14)), 0, 16));
+                }),
+                new View("big_step", new Vec3(-45, ground + 2.4, 12), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> {
+                    // (into the off hand: the book a player builds from first, before the little car's in the hotbar)
+                    ServerPlayer p = mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst();
+                    p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, p.getInventory().getItem(BIG_SLOT).copy());
+                    p.getInventory().setItem(BIG_SLOT, net.minecraft.world.item.ItemStack.EMPTY);
+                })),
+                new View("big_done", new Vec3(-45, ground + 2.4, 12), 0f, 30f, mc -> {
+                    bookTimes(mc, "its step");
+                    bigBook(mc, false);
+                    mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst()
+                            .setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY));
+                }),
                 // (last: they leave the creative inventory open)
                 new View("inv_search", new Vec3(0, ground + 3, 0), 0f, 0f, mc -> creativeTab(mc, net.minecraft.world.item.CreativeModeTabs.searchTab())),
                 new View("inv_tab", new Vec3(0, ground + 3, 0), 0f, 0f, mc -> creativeTab(mc, dev.studworks.registry.SWRegistry.TAB.get())));
@@ -2835,8 +2977,60 @@ public final class Lab {
             menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MAKE);
             check(press.inventory().getItem(dev.studworks.make.BrickPressBlockEntity.OUTPUT).getCount() == 10 && press.materials().plastic() == 4,
                     "a 16x16 plate (11 plastic a batch) isn't made from 4 plastic, and the output keeps its bricks");
+            // Every piece and every colour can be chosen, and the choice of one leaves the other alone.
+            int wrong = 0;
+            for (int i = 0; i < Moulds.ALL.size() + dev.studworks.brick.Palette.ALL.size(); i++) {
+                boolean c = i >= Moulds.ALL.size();
+                int m0 = press.mould(), c0 = press.colour(), want = c ? i - Moulds.ALL.size() : i;
+                menu.clickMenuButton(player, (c ? dev.studworks.make.BrickPressMenu.BUTTON_COLOUR : dev.studworks.make.BrickPressMenu.BUTTON_MOULD) + want);
+                wrong += (c ? press.colour() == want && press.mould() == m0 : press.mould() == want && press.colour() == c0) ? 0 : 1;
+            }
+            check(wrong == 0, "the Brick Press's buttons choose every piece and every colour (" + wrong + " wrong)");
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_COLOUR + 2);
+            menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MOULD + Moulds.byPart("3001"));
+            var bin0 = (dev.studworks.make.BrickBinBlockEntity) level.getBlockEntity(binPos);
+            var binMenu = new dev.studworks.make.BrickBinMenu(0, player.getInventory(), bin0, new net.minecraft.world.inventory.SimpleContainerData(
+                    dev.studworks.make.Materials.SYNCED));
+            StringBuilder binWrong = new StringBuilder();
+            var kept = new ArrayList<net.minecraft.world.item.ItemStack>();
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                kept.add(player.getInventory().getItem(i));
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+            for (int m = 0; m < Moulds.ALL.size(); m++) {
+                int c = m % dev.studworks.brick.Palette.ALL.size();
+                bin0.inventory().setItem(0, PieceItem.stack(m, c, 3));
+                for (boolean one : new boolean[] {true, false}) {
+                    binMenu.clickMenuButton(player, dev.studworks.make.BrickBinMenu.take(m, c, one));
+                    var got = player.getInventory().getItem(0);
+                    if (!(got.getItem() instanceof PieceItem pi) || pi.mould() != m || PieceItem.colour(got) != c || got.getCount() != (one ? 1 : 2)) {
+                        binWrong.append(' ').append(m);
+                    }
+                    player.getInventory().clearContent();
+                }
+            }
+            for (int i = 0; i < kept.size(); i++) {
+                player.getInventory().setItem(i, kept.get(i));
+            }
+            check(binWrong.isEmpty() && bin0.stock().isEmpty(), "the Brick Bin hands out the very piece taken, for every piece:" + binWrong);
         } finally {
             player.getAbilities().instabuild = true;
+        }
+        // Pieces in worlds are kept by their mould's and colour's number: those must never move, only more be added.
+        try {
+            for (boolean colours : new boolean[] {false, true}) {
+                List<String> now = colours ? dev.studworks.brick.Palette.ALL.stream().map(dev.studworks.brick.Palette.Colour::key).toList()
+                        : Moulds.ALL.stream().map(dev.studworks.brick.Mould::key).toList();
+                Path file = Minecraft.getInstance().gameDirectory.toPath().resolve(colours ? "../tools/colour_order.txt" : "../tools/mould_order.txt");
+                List<String> before = Files.exists(file) ? Files.readAllLines(file) : List.of();
+                boolean same = before.size() <= now.size() && now.subList(0, before.size()).equals(before);
+                check(same, (colours ? "colours" : "moulds") + " keep the numbers worlds know them by (" + before.size() + " kept, " + now.size() + " now)");
+                if (same && now.size() > before.size()) {
+                    Files.write(file, now);
+                }
+            }
+        } catch (IOException e) {
+            check(false, "the lists of moulds and colours can be read: " + e);
         }
         // Stock the press and the bin for the user to try.
         press.inventory().setItem(dev.studworks.make.BrickPressBlockEntity.INPUT, new net.minecraft.world.item.ItemStack(SWRegistry.PLASTIC.get(), 64));

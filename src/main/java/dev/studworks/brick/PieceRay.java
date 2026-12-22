@@ -86,7 +86,7 @@ public final class PieceRay {
     public static @Nullable Hit find(BlockGetter level, BlockPos pos, Vec3 from, Vec3 to) {
         Hit best = null;
         double bestDist = Double.MAX_VALUE;
-        for (BrickCellBlockEntity.Held held : BrickWorld.heldIn(level, pos)) {
+        for (BrickCellBlockEntity.Held held : BrickWorld.heldAlong(level, pos, from, to)) {
             BrickWorld.Placed placed = held.placed;
             int ldu = placed.piece().lduPerBlock();
             AABB near = held.box.inflate(6.0 / ldu);

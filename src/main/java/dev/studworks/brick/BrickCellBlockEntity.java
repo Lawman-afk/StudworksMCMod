@@ -47,11 +47,14 @@ public class BrickCellBlockEntity extends BlockEntity {
     static final class Held {
         final BrickWorld.Placed placed;
         final AABB box;
+        /** All the room it takes: its body and its studs. */
+        final AABB reach;
         private @Nullable List<Obb> obbs;
 
         Held(BrickWorld.Placed placed) {
             this.placed = placed;
             this.box = placed.box();
+            this.reach = placed.piece().fullBox().move(placed.cell().getX(), placed.cell().getY(), placed.cell().getZ()).minmax(box);
         }
 
         List<Obb> obbs() {
@@ -64,6 +67,11 @@ public class BrickCellBlockEntity extends BlockEntity {
 
     private final List<Piece> pieces = new ArrayList<>();
     private @Nullable List<Held> held;
+    /** Which of {@link #held} reach into each slab of this block, along x, y and z; null in a cell of few pieces. */
+    private java.util.BitSet @Nullable [] slabs;
+    private static final int SLABS = 16, FEW = 24;
+    /** LDU a block of its biggest-scaled piece. */
+    private int leastLdu;
     private @Nullable List<BigPiece> big;
     /** Offsets from this cell to each cell owning a piece that reaches in here. */
     private final Set<BlockPos> owners = new LinkedHashSet<>();
@@ -86,8 +94,99 @@ public class BrickCellBlockEntity extends BlockEntity {
                 list.add(new Held(new BrickWorld.Placed(worldPosition, p)));
             }
             held = list;
+            slabs = null;
+            if (list.size() > FEW) {
+                slabs = new java.util.BitSet[3 * SLABS];
+                leastLdu = Integer.MAX_VALUE;
+                for (int i = 0; i < slabs.length; i++) {
+                    slabs[i] = new java.util.BitSet(list.size());
+                }
+                for (int i = 0; i < list.size(); i++) {
+                    index(i, list.get(i).reach);
+                }
+            }
         }
         return held;
+    }
+
+    /** The slab a coordinate falls in; what reaches past this block counts in the outermost (so does a question out there). */
+    private static int slab(double v) {
+        return (int) Math.clamp(Math.floor(v * SLABS), 0, SLABS - 1);
+    }
+
+    private void index(int i, AABB b) {
+        leastLdu = Math.min(leastLdu, held.get(i).placed.piece().lduPerBlock());
+        double[] lo = {b.minX - worldPosition.getX(), b.minY - worldPosition.getY(), b.minZ - worldPosition.getZ()};
+        double[] hi = {b.maxX - worldPosition.getX(), b.maxY - worldPosition.getY(), b.maxZ - worldPosition.getZ()};
+        for (int a = 0; a < 3; a++) {
+            for (int s = slab(lo[a]); s <= slab(hi[a]); s++) {
+                slabs[a * SLABS + s].set(i);
+            }
+        }
+    }
+
+    /** Marks this cell's own pieces that may reach into a box (none missed; a few more may be marked). */
+    private void mark(AABB b, java.util.BitSet out) {
+        double[] lo = {b.minX - worldPosition.getX(), b.minY - worldPosition.getY(), b.minZ - worldPosition.getZ()};
+        double[] hi = {b.maxX - worldPosition.getX(), b.maxY - worldPosition.getY(), b.maxZ - worldPosition.getZ()};
+        java.util.BitSet all = null;
+        for (int a = 0; a < 3; a++) {
+            java.util.BitSet on = new java.util.BitSet();
+            for (int s = slab(lo[a]); s <= slab(hi[a]); s++) {
+                on.or(slabs[a * SLABS + s]);
+            }
+            if (all == null) {
+                all = on;
+            } else {
+                all.and(on);
+            }
+        }
+        out.or(all);
+    }
+
+    /** Adds this cell's own pieces whose room meets a box, in their order (a miniature's cell holds thousands: only those near it are looked at). */
+    void near(AABB box, List<Held> out) {
+        List<Held> list = held();
+        if (slabs == null) {
+            for (Held h : list) {
+                if (h.reach.intersects(box)) {
+                    out.add(h);
+                }
+            }
+            return;
+        }
+        java.util.BitSet on = new java.util.BitSet();
+        mark(box, on);
+        for (int i = on.nextSetBit(0); i >= 0; i = on.nextSetBit(i + 1)) {
+            if (list.get(i).reach.intersects(box)) {
+                out.add(list.get(i));
+            }
+        }
+    }
+
+    /** Adds this cell's own pieces a ray may meet, aimed at within {@code grow} LDU of them. */
+    void along(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, double grow, List<Held> out) {
+        List<Held> list = held();
+        if (slabs == null) {
+            out.addAll(list);
+            return;
+        }
+        java.util.BitSet on = new java.util.BitSet();
+        int steps = (int) Math.ceil(from.distanceTo(to) * 8);
+        for (int i = 0; i < steps; i++) {
+            AABB part = new AABB(from.lerp(to, i / (double) steps), from.lerp(to, (i + 1) / (double) steps)).inflate(grow / leastLdu);
+            mark(part, on);
+        }
+        for (int i = on.nextSetBit(0); i >= 0; i = on.nextSetBit(i + 1)) {
+            out.add(list.get(i));
+        }
+    }
+
+    /** Calls for each cell owning a piece that reaches in here. */
+    void eachOwner(java.util.function.Consumer<BlockPos> to) {
+        for (BlockPos o : owners) {
+            to.accept(worldPosition.offset(o));
+        }
     }
 
     /** The cells (absolute) whose pieces reach into this one. */
@@ -104,7 +203,22 @@ public class BrickCellBlockEntity extends BlockEntity {
     }
 
     void addPiece(Piece piece) {
+        List<Held> kept = held;
         pieces.add(piece);
+        changed();
+        if (kept != null && slabs == null && kept.size() < FEW || kept != null && slabs != null) {
+            // (building a miniature by hand: one more piece, the rest as they were)
+            kept.add(new Held(new BrickWorld.Placed(worldPosition, piece)));
+            held = kept;
+            if (slabs != null) {
+                index(kept.size() - 1, kept.getLast().reach);
+            }
+        }
+    }
+
+    /** Takes these very pieces out, all at once. */
+    void removePieces(Set<Piece> gone) {
+        pieces.removeIf(gone::contains);
         changed();
     }
 
@@ -350,16 +464,14 @@ public class BrickCellBlockEntity extends BlockEntity {
         List<AABB> out = new ArrayList<>();
         java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (Piece p : pieces) {
-            AABB body = p.bodyBox().move(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
-            AABB studs = body.inflate(1.0 / p.lduPerBlock()).expandTowards(0, Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
-            for (BlockPos pos : BrickWorld.cells(studs)) {
-                for (BrickWorld.Placed other : BrickWorld.piecesIn(level, pos)) {
-                    if (!other.cell().equals(worldPosition) && !Palette.get(other.piece().colour()).transparent() && !other.piece().shape().holePoints().isEmpty()
-                            && seen.add(other.piece())) {   // (a bar or pin in a stud hides none)
-                        for (AABB b : other.piece().bodyBoxes()) {
-                            out.add(b.move(other.cell().getX() - worldPosition.getX(), other.cell().getY() - worldPosition.getY(),
-                                    other.cell().getZ() - worldPosition.getZ()));
-                        }
+            AABB near = p.bodyBox().move(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()).inflate((Mould.STUD_HEIGHT + 1) / (double) p.lduPerBlock());
+            for (Held h : BrickWorld.near(level, near, worldPosition)) {
+                BrickWorld.Placed other = h.placed;
+                if (!Palette.get(other.piece().colour()).transparent() && !other.piece().shape().holePoints().isEmpty()
+                        && seen.add(other.piece())) {           // (a bar or pin in a stud hides none)
+                    for (AABB b : other.piece().bodyBoxes()) {
+                        out.add(b.move(other.cell().getX() - worldPosition.getX(), other.cell().getY() - worldPosition.getY(),
+                                other.cell().getZ() - worldPosition.getZ()));
                     }
                 }
             }
@@ -405,6 +517,14 @@ public class BrickCellBlockEntity extends BlockEntity {
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null && !level.isClientSide() && !BrickWorld.isClearing(worldPosition)) {
             BrickWorld.destroyed(level, worldPosition, this);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && level.isClientSide()) {
+            BrickWorld.changed();
         }
     }
 
@@ -458,10 +578,11 @@ public class BrickCellBlockEntity extends BlockEntity {
         modelData = ModelData.EMPTY;
         if (level != null && level.isClientSide()) {
             // The cells these pieces cover (before and now) have new shapes; this cell's model is redrawn.
-            BrickWorld.invalidateFootprints(level, worldPosition, before);
-            BrickWorld.invalidateFootprints(level, worldPosition, pieces);
-            BrickWorld.refreshBelow(level, worldPosition, before);
-            BrickWorld.refreshBelow(level, worldPosition, pieces);
+            BrickWorld.changed();
+            List<Piece> all = new ArrayList<>(before);
+            all.addAll(pieces);
+            BrickWorld.invalidateFootprints(level, worldPosition, all);
+            BrickWorld.refreshBelow(level, worldPosition, all);
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
         }

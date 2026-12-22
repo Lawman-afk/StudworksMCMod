@@ -85,16 +85,36 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
         }
     }
 
+    /** What {@link #shown} was laid out for. */
+    private String laidOut = "";
+    private int keptCount;
+
+    /** Lays the pieces out again if anything they depend on changed (a creative bin's are over 100,000: never each frame). */
     private void layout() {
+        String now = creative() + "/" + byColour + "/" + menu.bin().news() + "/" + query;
+        if (now.equals(laidOut)) {
+            return;
+        }
+        laidOut = now;
+        keptCount = pieces();
         List<Entry> out = new ArrayList<>();
         if (creative()) {
-            for (int m = 0; m < Moulds.ALL.size(); m++) {
-                for (int c = 0; c < Palette.ALL.size(); c++) {
-                    if (ScreenBits.matches(m, c, query)) {
-                        out.add(new Entry(m, c, -1));
-                    }
+            int moulds = Moulds.ALL.size(), colours = Palette.ALL.size();
+            boolean[] mould = new boolean[moulds], colour = new boolean[colours];
+            for (int m = 0; m < moulds; m++) {
+                mould[m] = ScreenBits.matches(m, query);
+            }
+            for (int c = 0; c < colours; c++) {
+                colour[c] = ScreenBits.matchesColour(c, query);
+            }
+            for (int i = 0; i < moulds * colours; i++) {        // (already in order)
+                int m = byColour ? i % moulds : i / colours, c = byColour ? i / moulds : i % colours;
+                if (mould[m] || colour[c]) {
+                    out.add(new Entry(m, c, -1));
                 }
             }
+            shown = out;
+            return;
         } else {
             for (Map.Entry<Integer, Integer> e : menu.bin().stock().entrySet()) {
                 int m = e.getKey() >> 8, c = e.getKey() & 0xFF;
@@ -151,7 +171,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.text(font, title, titleLabelX, titleLabelY, ScreenBits.TEXT, false);
         Component kept = creative() ? Component.translatable("studworks.bin.creative")
-                : Component.translatable("studworks.bin.kept", pieces(), menu.plastic());
+                : Component.translatable("studworks.bin.kept", keptCount, menu.plastic());
         g.text(font, kept, 28, 21, ScreenBits.TEXT, false);
         // The counts over the tiles (in front of the items).
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
@@ -190,8 +210,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(event.x(), event.y(), tx, ty, 18, 18)) {
                 Entry e = shown.get(scroll * COLS + i);
-                int mode = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0;
-                button(BrickBinMenu.TAKE + (mode << 16) + (e.mould() << 8) + e.colour());
+                button(BrickBinMenu.take(e.mould(), e.colour(), event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT));
                 ScreenBits.click();
                 return true;
             }

@@ -82,6 +82,69 @@ public final class BrickWorld {
         return out;
     }
 
+    /** Every piece whose room (studs too) meets a box, once each; those of the cell {@code except} left out. */
+    static List<BrickCellBlockEntity.Held> near(BlockGetter level, AABB box, @Nullable BlockPos except) {
+        List<BlockPos> owners = owners(level, box);
+        if (owners.isEmpty()) {
+            return List.of();
+        }
+        List<BrickCellBlockEntity.Held> out = new ArrayList<>();
+        for (BlockPos o : owners) {
+            if (!o.equals(except) && level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                owner.near(box, out);
+            }
+        }
+        return out;
+    }
+
+    /** As {@link #near(BlockGetter, AABB, BlockPos)}, the pieces only. */
+    public static List<Placed> piecesNear(BlockGetter level, AABB box) {
+        List<Placed> out = new ArrayList<>();
+        for (BrickCellBlockEntity.Held h : near(level, box, null)) {
+            out.add(h.placed);
+        }
+        return out;
+    }
+
+    /** The cells owning the pieces that reach into the blocks a box is in, once each. */
+    private static List<BlockPos> owners(BlockGetter level, AABB box) {
+        List<BlockPos> out = new ArrayList<>(4);
+        for (BlockPos pos : cells(box)) {
+            if (level.getBlockState(pos).is(SWRegistry.CELL.get()) && level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                cell.eachOwner(o -> {
+                    if (!out.contains(o)) {
+                        out.add(o);
+                    }
+                });
+            }
+        }
+        return out;
+    }
+
+    /** The pieces reaching into a block that a ray may meet. */
+    static List<BrickCellBlockEntity.Held> heldAlong(BlockGetter level, BlockPos pos, net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to) {
+        List<BrickCellBlockEntity.Held> out = new ArrayList<>();
+        if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            cell.eachOwner(o -> {
+                if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                    owner.along(from, to, 6, out);
+                }
+            });
+        }
+        return out;
+    }
+
+    /** On a client: how often its bricks have changed (what was worked out from them is worked out again then). */
+    private static int changes;
+
+    public static int changes() {
+        return changes;
+    }
+
+    static void changed() {
+        changes++;
+    }
+
     /** Why a piece can't go where it was aimed, or null when it can. */
     public static @Nullable String blocked(Level level, Placed placed) {
         AABB box = placed.box();
@@ -89,29 +152,32 @@ public final class BrickWorld {
             return "out_of_world";
         }
         AABB tight = box.deflate(0.5 / placed.piece().lduPerBlock());   // (real bricks have play: half an LDU)
-        boolean square = plainBox(placed);
-        List<Obb> body = null;
-        java.util.Set<Piece> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        boolean cells = false;
         for (BlockPos pos : cells(box)) {
             BlockState state = level.getBlockState(pos);
             if (state.is(SWRegistry.CELL.get())) {
-                for (BrickCellBlockEntity.Held held : heldIn(level, pos)) {
-                    Placed other = held.placed;
-                    if (!held.box.intersects(tight) || !seen.add(other.piece())) {
-                        continue;
-                    }
-                    if (square && plainBox(other)) {
-                        return "piece";                         // (one square box each: the boxes are the bodies)
-                    }
-                    if (body == null) {
-                        body = Obb.of(placed);
-                    }
-                    if (overlap(placed, body, other, held.obbs())) {
-                        return "piece";
-                    }
-                }
+                cells = true;
             } else if (!state.isAir() && !(state.canBeReplaced() && state.getFluidState().isEmpty())) {
                 return "block";
+            }
+        }
+        if (cells) {
+            boolean square = plainBox(placed);
+            List<Obb> body = null;
+            for (BrickCellBlockEntity.Held held : near(level, tight, null)) {
+                Placed other = held.placed;
+                if (!held.box.intersects(tight)) {
+                    continue;
+                }
+                if (square && plainBox(other)) {
+                    return "piece";                             // (one square box each: the boxes are the bodies)
+                }
+                if (body == null) {
+                    body = Obb.of(placed);
+                }
+                if (overlap(placed, body, other, held.obbs())) {
+                    return "piece";
+                }
             }
         }
         String clash = Connect.clash(level, placed);
@@ -228,10 +294,20 @@ public final class BrickWorld {
             }
             owned.add(o);
         }
+        java.util.Set<BlockPos> touched = new java.util.LinkedHashSet<>();
         for (Placed o : owned) {
-            put(level, o);
+            put(level, o, touched);
         }
+        sync(level, touched);
         return true;
+    }
+
+    private static void sync(Level level, java.util.Set<BlockPos> touched) {
+        for (BlockPos pos : touched) {
+            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                cell.sync();
+            }
+        }
     }
 
     /**
@@ -264,11 +340,14 @@ public final class BrickWorld {
         if (blocked(level, placed) != null) {
             return false;
         }
-        return put(level, placed);
+        java.util.Set<BlockPos> touched = new java.util.LinkedHashSet<>();
+        boolean done = put(level, placed, touched);
+        sync(level, touched);
+        return done;
     }
 
-    /** Puts an owned piece into its cells, unchecked. */
-    private static boolean put(Level level, Placed placed) {
+    /** Puts an owned piece into its cells, unchecked; the cells to send are added to {@code touched}. */
+    private static boolean put(Level level, Placed placed, java.util.Set<BlockPos> touched) {
         List<BlockPos> cells = cells(placed.box());
         for (BlockPos pos : cells) {
             if (!level.getBlockState(pos).is(SWRegistry.CELL.get())) {
@@ -282,10 +361,10 @@ public final class BrickWorld {
         for (BlockPos pos : cells) {
             if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
                 cell.addOwner(placed.cell());
-                cell.sync();
             }
         }
-        owner.sync();
+        touched.addAll(cells);
+        touched.add(placed.cell());
         return true;
     }
 
@@ -295,24 +374,43 @@ public final class BrickWorld {
             return null;
         }
         Piece piece = owner.removePiece(index);
-        List<BlockPos> cells = cells(new Placed(ownerPos, piece).box());
-        if (!cells.contains(ownerPos)) {
-            cells.add(ownerPos);
+        java.util.Set<BlockPos> cells = new java.util.LinkedHashSet<>(cells(new Placed(ownerPos, piece).box()));
+        cells.add(ownerPos);
+        tidy(level, owner, cells);
+        return piece;
+    }
+
+    /** Takes placed pieces out of the world (server), all at once. */
+    public static void removeAll(Level level, List<Placed> group) {
+        java.util.Map<BlockPos, java.util.Set<Piece>> byOwner = new java.util.LinkedHashMap<>();
+        for (Placed g : group) {
+            byOwner.computeIfAbsent(g.cell(), k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(g.piece());
         }
+        byOwner.forEach((ownerPos, gone) -> {
+            if (level.getBlockEntity(ownerPos) instanceof BrickCellBlockEntity owner) {
+                java.util.Set<BlockPos> cells = new java.util.LinkedHashSet<>();
+                for (Piece p : gone) {
+                    cells.addAll(cells(new Placed(ownerPos, p).box()));
+                }
+                cells.add(ownerPos);
+                owner.removePieces(gone);
+                tidy(level, owner, cells);
+            }
+        });
+    }
+
+    /** After pieces of a cell went: the blocks they reached into forget it if none of its others is there, and empty ones are air again. */
+    private static void tidy(Level level, BrickCellBlockEntity owner, java.util.Set<BlockPos> cells) {
+        BlockPos ownerPos = owner.getBlockPos();
         for (BlockPos pos : cells) {
             if (!(level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell)) {
                 continue;
             }
             // Does any other piece of this owner still reach in here?
             AABB block = new AABB(pos);
-            boolean still = false;
-            for (Piece p : owner.pieces()) {
-                if (new Placed(ownerPos, p).box().deflate(1e-4).intersects(block)) {
-                    still = true;
-                    break;
-                }
-            }
-            if (!still) {
+            List<BrickCellBlockEntity.Held> there = new ArrayList<>();
+            owner.near(block, there);
+            if (there.stream().noneMatch(h -> h.box.deflate(1e-4).intersects(block))) {
                 cell.removeOwner(ownerPos);
             }
             cell.invalidateShape();
@@ -322,7 +420,6 @@ public final class BrickWorld {
                 cell.sync();
             }
         }
-        return piece;
     }
 
     /** Cells being cleared by {@link #destroyed} (their own removal must not start another). */
@@ -369,19 +466,22 @@ public final class BrickWorld {
      * and seams show where pieces meet).
      */
     static void refreshBelow(Level level, BlockPos ownerPos, List<Piece> pieces) {
+        java.util.Map<BlockPos, AABB> below = new java.util.LinkedHashMap<>();
         for (Piece p : pieces) {
             AABB b = new Placed(ownerPos, p).box();
             double e = 1.0 / p.lduPerBlock();
             AABB under = b.inflate(e).expandTowards(0, -Mould.STUD_HEIGHT / (double) p.lduPerBlock(), 0);
-            java.util.Set<BlockPos> done = new java.util.HashSet<>();
-            for (BlockPos pos : cells(under)) {
-                for (Placed below : piecesIn(level, pos)) {
-                    if (!below.cell().equals(ownerPos) && done.add(below.cell()) && level.getBlockEntity(below.cell()) instanceof BrickCellBlockEntity cell) {
-                        cell.refreshModel(under);
-                    }
+            for (BlockPos o : owners(level, under)) {
+                if (!o.equals(ownerPos)) {
+                    below.merge(o, under, AABB::minmax);
                 }
             }
         }
+        below.forEach((o, under) -> {                           // (each cell once, however many pieces are on it)
+            if (level.getBlockEntity(o) instanceof BrickCellBlockEntity cell) {
+                cell.refreshModel(under);
+            }
+        });
     }
 
     /**
@@ -390,13 +490,15 @@ public final class BrickWorld {
      * floating and untakeable, found by the user 2026-12-21).
      */
     static void invalidateFootprints(Level level, BlockPos ownerPos, List<Piece> pieces) {
+        java.util.Set<BlockPos> covered = new java.util.LinkedHashSet<>();
         for (Piece p : pieces) {
-            for (BlockPos pos : cells(new Placed(ownerPos, p).box())) {
-                if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
-                    cell.invalidateShape();
-                    if (!pos.equals(ownerPos)) {
-                        cell.redraw();
-                    }
+            covered.addAll(cells(new Placed(ownerPos, p).box()));
+        }
+        for (BlockPos pos : covered) {
+            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                cell.invalidateShape();
+                if (!pos.equals(ownerPos)) {
+                    cell.redraw();
                 }
             }
         }

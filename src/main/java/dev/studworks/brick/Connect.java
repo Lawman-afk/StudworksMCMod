@@ -892,8 +892,8 @@ public final class Connect {
         double r = 24.0 / l;
         AABB area = new AABB(seg.at.x / l - r, seg.at.y / l - r, seg.at.z / l - r, seg.at.x / l + r, seg.at.y / l + r, seg.at.z / l + r);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (BlockPos pos : BrickWorld.cells(area)) {
-            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+        {
+            for (BrickWorld.Placed p : BrickWorld.piecesNear(level, area)) {
                 if (p.piece() == shaftPiece.piece() || !sameSize(p, shaftPiece) || !done.add(p.piece()) || p.piece().shape().pinHoles().isEmpty()) {
                     continue;
                 }
@@ -1094,8 +1094,8 @@ public final class Connect {
         int l = Mould.STUD * scale;
         AABB area = new AABB((at.x - reach) / l, (at.y - reach) / l, (at.z - reach) / l, (at.x + reach) / l, (at.y + reach) / l, (at.z + reach) / l);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (BlockPos pos : BrickWorld.cells(area)) {
-            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+        {
+            for (BrickWorld.Placed p : BrickWorld.piecesNear(level, area)) {
                 if (p.piece().scale() == scale && done.add(p.piece())) {
                     out.addAll(studs(p));
                 }
@@ -1114,8 +1114,8 @@ public final class Connect {
         AABB around = h.piece().fullBox().move(h.cell().getX(), h.cell().getY(), h.cell().getZ()).inflate(Mould.STUD_HEIGHT / (double) l);
         List<Point> mine = null;
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (BlockPos pos : BrickWorld.cells(around)) {
-            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+        {
+            for (BrickWorld.Placed p : BrickWorld.piecesNear(level, around)) {
                 Piece pp = p.piece();
                 if (!done.add(pp) || pp == hp || pp.scale() != hp.scale()) {
                     continue;                                   // (another size never joins: studsHit keeps them apart)
@@ -1152,12 +1152,16 @@ public final class Connect {
         Piece hp = h.piece();
         int l = hp.lduPerBlock();
         AABB around = hp.fullBox().move(h.cell().getX(), h.cell().getY(), h.cell().getZ()).inflate(Mould.STUD_HEIGHT / (double) l);
+        List<BrickWorld.Placed> near = BrickWorld.piecesNear(level, around);
+        if (near.isEmpty() || near.size() == 1 && near.getFirst().piece() == hp) {
+            return null;
+        }
         List<Obb> hBody = null;
         List<Point> hStuds = studs(h);
         List<Obb> hStudBoxes = studBoxes(hStuds, l);
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (BlockPos pos : BrickWorld.cells(around)) {
-            for (BrickWorld.Placed p : BrickWorld.piecesIn(level, pos)) {
+        {
+            for (BrickWorld.Placed p : BrickWorld.piecesNear(level, around)) {
                 Piece pp = p.piece();
                 if (!done.add(pp) || pp == hp) {
                     continue;
@@ -1329,8 +1333,8 @@ public final class Connect {
     public static @Nullable TurnJoint turnJoint(BlockGetter level, BrickWorld.Placed p) {
         AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
         java.util.Set<Piece> done = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (BlockPos pos : BrickWorld.cells(around)) {
-            for (BrickWorld.Placed q : BrickWorld.piecesIn(level, pos)) {
+        {
+            for (BrickWorld.Placed q : BrickWorld.piecesNear(level, around.inflate(12.0 / p.piece().lduPerBlock()))) {   // (a joint's axis may lie off the body)
                 if (q.piece() == p.piece() || !sameSize(p, q) || !done.add(q.piece())) {
                     continue;
                 }

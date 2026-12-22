@@ -69,8 +69,59 @@ public final class BookClient {
     /** Quarter turns of a model whose base is being chosen. */
     private static int turns;
 
-    /** One ghost piece to draw: where, its colour (ARGB), its outline colour. */
-    public record Ghost(BrickWorld.Placed at, int argb, int outline, boolean standIn) {}
+    /** The ghost to draw: its faces (null while they are worked out), how see-through, and the pieces outlined. */
+    record Ghost(GhostMesh.@Nullable Stood faces, int alpha, List<BrickWorld.Placed> outlined) {}
+
+    /** The colour of a stand-in for a part the mod doesn't have (Model.place). */
+    private static final int STAND_IN = 0x808080;
+
+    /** The active book's step as it stands: worked out again when bricks change, not every frame. */
+    private record Left(Instructions set, int step, BlockPos base, int turns, int scale, int changes, List<Planned> pieces, List<BrickWorld.Placed> places,
+                        java.util.concurrent.CompletableFuture<GhostMesh> mesh) {
+        boolean of(Instructions s, BookData d) {
+            return set == s && step == d.step() && base.equals(d.base().get()) && turns == d.turns() && scale == d.scale();
+        }
+    }
+
+    private static @Nullable Left left;
+    private static GhostMesh.@Nullable Stood leftStood;
+    private static java.util.concurrent.@Nullable CompletableFuture<GhostMesh> leftStoodOf;
+    /** The whole model, while its base is being chosen. */
+    private static @Nullable Instructions modelOf;
+    private static int modelTurns, modelSize;
+    private static java.util.concurrent.@Nullable CompletableFuture<GhostMesh> model;
+    private static GhostMesh.@Nullable Stood modelStood;
+    private static @Nullable BlockPos modelAt;
+
+    private static Left left(Minecraft mc, Instructions set, BookData d) {
+        Left l = left;
+        if (l != null && l.of(set, d) && l.changes == BrickWorld.changes()) {
+            return l;
+        }
+        List<Planned> pieces = Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale());
+        if (l != null && l.of(set, d) && l.pieces.equals(pieces)) {
+            left = new Left(set, d.step(), l.base, l.turns, l.scale, BrickWorld.changes(), l.pieces, l.places, l.mesh);
+            return left;                                        // (bricks changed somewhere else: the same ghost)
+        }
+        List<BrickWorld.Placed> places = pieces.stream().map(p -> Model.place(p, d.base().get(), d.turns(), d.scale())).toList();
+        left = new Left(set, d.step(), d.base().get(), d.turns(), d.scale(), BrickWorld.changes(), pieces, places, mesh(pieces, d.turns(), d.scale()));
+        return left;
+    }
+
+    /** The ghost of a set's pieces, from its base block's corner. */
+    private static java.util.concurrent.CompletableFuture<GhostMesh> mesh(List<Planned> pieces, int turns, int scale) {
+        List<dev.studworks.brick.Piece> parts = new ArrayList<>(pieces.size());
+        for (Planned p : pieces) {
+            BrickWorld.Placed at = Model.place(p, BlockPos.ZERO, turns, scale);
+            int l = at.piece().lduPerBlock();
+            parts.add(at.piece().moved(at.cell().getX() * l, at.cell().getY() * l, at.cell().getZ() * l));
+        }
+        return GhostMesh.of(parts, i -> pieces.get(i).known() ? Palette.get(pieces.get(i).colour()).rgb() : STAND_IN);
+    }
+
+    private static org.joml.Vector3d corner(BlockPos p) {
+        return new org.joml.Vector3d(p.getX(), p.getY(), p.getZ());
+    }
 
     private BookClient() {}
 
@@ -105,6 +156,12 @@ public final class BookClient {
             sets.clear();
             arriving.clear();
             asked.clear();
+            left = null;
+            leftStood = null;
+            leftStoodOf = null;
+            modelOf = null;
+            model = null;
+            modelStood = null;
         });
     }
 
@@ -229,38 +286,46 @@ public final class BookClient {
     // --- the ghost ------------------------------------------------------------------------------------------------
 
     /** What to draw this frame: the active book's step (pieces not yet built), or a held book's whole model where it would stand. */
-    static List<Ghost> ghosts(Minecraft mc) {
-        List<Ghost> out = new ArrayList<>();
+    static @Nullable Ghost ghost(Minecraft mc) {
         if (mc.player == null || mc.level == null) {
-            return out;
+            return null;
         }
         InteractionHand hand = heldBook(mc);
         if (hand != null) {
             BookData d = InstructionBook.data(mc.player.getItemInHand(hand));
-            Instructions set = set(d.set());
-            BlockPos base = aimedBase(mc);
-            if (set != null && d.base().isEmpty() && base != null) {
-                for (List<Planned> s : set.steps()) {
-                    for (Planned p : s) {
-                        out.add(new Ghost(Model.place(p, base, turns, Placing.size()), 0x50000000 | Palette.get(p.colour()).rgb(), 0, !p.known()));
-                    }
+            Instructions set = d.base().isEmpty() ? set(d.set()) : null;
+            BlockPos base = set == null ? null : aimedBase(mc);
+            if (base != null) {
+                if (model == null || modelOf != set || modelTurns != turns || modelSize != Placing.size()) {
+                    modelOf = set;
+                    modelTurns = turns;
+                    modelSize = Placing.size();
+                    model = mesh(set.through(set.steps().size() - 1), turns, modelSize);
+                    modelStood = null;
                 }
-                return out;
+                GhostMesh m = model.getNow(null);
+                if (m != null && (modelStood == null || !base.equals(modelAt))) {
+                    modelStood = new GhostMesh.Stood(m, null, corner(base));
+                    modelAt = base;
+                }
+                return new Ghost(modelStood, 0x50, List.of());
             }
         }
         ItemStack book = InstructionBook.active(mc.player);
-        if (book == null) {
-            return out;
-        }
-        BookData d = InstructionBook.data(book);
-        Instructions set = set(d.set());
+        Instructions set = book == null ? null : set(InstructionBook.data(book).set());
         if (set == null) {
-            return out;
+            return null;
         }
-        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale())) {
-            out.add(new Ghost(Model.place(p, d.base().get(), d.turns(), d.scale()), 0x90000000 | Palette.get(p.colour()).rgb(), 0xE0FF2020, !p.known()));
+        Left l = left(mc, set, InstructionBook.data(book));
+        if (l.pieces.isEmpty()) {
+            return null;
         }
-        return out;
+        GhostMesh m = l.mesh.getNow(null);
+        if (m != null && leftStoodOf != l.mesh) {
+            leftStood = new GhostMesh.Stood(m, null, corner(l.base));
+            leftStoodOf = l.mesh;
+        }
+        return new Ghost(leftStoodOf == l.mesh ? leftStood : null, 0x90, l.places);
     }
 
     /**
@@ -285,11 +350,13 @@ public final class BookClient {
         double slack = Math.clamp(3.0 / d.scale(), 0.2, 3);      // (three studs, whatever their size)
         BrickWorld.Placed best = null;
         double bestScore = Double.MAX_VALUE;
-        for (Planned p : Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale())) {
+        Left l = left(mc, set, d);
+        for (int i = 0; i < l.pieces.size(); i++) {
+            Planned p = l.pieces.get(i);
             if (p.mould() != item.mould()) {
                 continue;
             }
-            BrickWorld.Placed at = Model.place(p, d.base().get(), d.turns(), d.scale());
+            BrickWorld.Placed at = l.places.get(i);
             Vec3 c = at.box().getCenter();
             double along = c.subtract(eye).dot(look);
             double dist = c.distanceToSqr(eye.add(look.scale(along)));
@@ -332,7 +399,7 @@ public final class BookClient {
         if (set == null) {
             return;
         }
-        List<Planned> left = Model.left(mc.level, set, d.step(), d.base().get(), d.turns(), d.scale());
+        List<Planned> left = left(mc, set, d).pieces;
         if (left.isEmpty() && d.step() + 1 >= set.steps().size()) {
             // The last step built: the model is finished, and the book's panel and ghosts go away (after the user's look).
             String done = d.set() + "@" + d.base().get().asLong();
@@ -349,7 +416,10 @@ public final class BookClient {
             counts.merge(key, 1, Integer::sum);
             first.putIfAbsent(key, p);
         }
-        int cols = 6, rows = Math.max(1, (counts.size() + cols - 1) / cols);
+        // No taller than half the screen: a file without steps may ask for hundreds of kinds at once.
+        int cols = 6, most = cols * Math.max(1, (g.guiHeight() / 2 - 26) / 22);
+        int more = counts.size() > most ? counts.size() - most + 1 : 0;
+        int rows = Math.max(1, (Math.min(counts.size(), most) + cols - 1) / cols);
         int w = 8 + cols * 34, h = 26 + rows * 22;
         g.fill(4, 4, 4 + w, 4 + h, 0xB0101418);
         g.outline(4, 4, w, h, 0xFFE03030);
@@ -362,6 +432,10 @@ public final class BookClient {
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
             Planned p = first.get(e.getKey());
             int x = 8 + (i % cols) * 34, y = 22 + (i / cols) * 22;
+            if (more > 0 && i == most - 1) {
+                g.text(mc.font, "+" + more, x + 4, y + 5, 0xFFB0B0B0);
+                break;
+            }
             if (p.known()) {
                 g.item(PieceItem.stack(p.mould(), p.colour(), 1), x, y);
             } else {

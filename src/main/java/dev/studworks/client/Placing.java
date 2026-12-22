@@ -83,7 +83,6 @@ public final class Placing {
     public static void setSize(int scale) {
         size = scale;
         buildSize = scale;
-        BUILD_FITS.clear();
     }
 
     /** Steps through the sizes and says which one is chosen. */
@@ -126,8 +125,10 @@ public final class Placing {
     private static final java.util.Map<String, byte[][]> BUILD_PARTS = new java.util.HashMap<>();
     private static final java.util.Set<String> ASKED = new java.util.HashSet<>();
     private static @Nullable String buildId;
-    /** The most pieces of a build drawn as ghosts (nearest the joining piece) and outlined before lifting. */
-    private static final int GHOSTS = 400, PREVIEW = 2000, FRAMES = 300;
+    /** The most pieces looked for before lifting, and outlined one by one. */
+    private static final int PREVIEW = 2000, FRAMES = 300;
+    /** How long a frame may spend on a big build's fit, or on finding the pieces to lift (the rest goes on next frame). */
+    private static final long SLICE = 1_500_000L;
 
     /** The lifted build a tool holds, once this client has it (asked for the first time it's needed). */
     static dev.studworks.brick.@Nullable Assembly clientBuild(ItemStack tool) {
@@ -142,21 +143,31 @@ public final class Placing {
         return a;
     }
 
-    /** The Build Lifter: the lifted build where it would go this frame (empty if none), whether it fits, and the part V chose. */
-    private static List<BrickWorld.Placed> build = List.of();
-    private static boolean buildFits;
+    /** What is known of the lifted build's place: nowhere aimed at, still working it out, or whether it fits. */
+    private enum Known { NOWHERE, NOT_YET, FITS, BLOCKED }
+
+    /** The Build Lifter: the lifted build's joining piece where it would go this frame, what is known of it, and the part V chose. */
+    private static BrickWorld.@Nullable Placed buildRef;
+    private static Known build = Known.NOWHERE;
     private static int buildPart;
+    /** Its ghost, once drawn up, and that ghost standing where the build would go. */
+    private static dev.studworks.brick.@Nullable Assembly buildOf;
+    private static java.util.concurrent.@Nullable CompletableFuture<GhostMesh> buildMesh;
+    private static GhostMesh.@Nullable Stood buildStood;
+    private static BrickWorld.@Nullable Placed buildStoodAt;
+    /** Each place tried for the build, kept until the bricks change (or a second is over: other blocks may have). */
+    private static final java.util.Map<BrickWorld.Placed, dev.studworks.brick.Assembly.Fit> BUILD_FITS = new java.util.HashMap<>();
+    private static int fitsChanges, fitsPart;
+    private static long fitsSince, notYetSince;
+    /** Whether a place tried this frame isn't worked out yet. */
+    private static boolean waiting;
     /** The Build Lifter, empty: the pieces a right-click would lift (the looked-at piece and all joined to it). */
     private static List<BrickWorld.Placed> liftPreview = List.of();
-    private static @Nullable Piece liftOf;
-    private static int liftAge;
-    /** Whether each place tried for the lifted build fits (by the reference part's place), kept a moment. */
-    private static final java.util.Map<BrickWorld.Placed, Boolean> BUILD_FITS = new java.util.HashMap<>();
-    private static dev.studworks.brick.@Nullable Assembly buildOf;
-    private static int buildAge;
+    private static dev.studworks.brick.Assembly.@Nullable Walk lift;
+    private static int liftChanges;
 
-    /** The book's ghost pieces this frame. */
-    private static List<BookClient.Ghost> book = List.of();
+    /** The book's ghost this frame. */
+    private static BookClient.@Nullable Ghost book;
 
     private Placing() {}
 
@@ -191,7 +202,6 @@ public final class Placing {
                     dev.studworks.brick.Assembly held = clientBuild(lifter(mc));
                     if (held != null && !held.isEmpty()) {
                         buildSize = step(mc, buildSize == 0 ? held.scale() : buildSize);
-                        BUILD_FITS.clear();
                     }
                 }
                 while (ANCHOR.consumeClick()) {
@@ -284,31 +294,36 @@ public final class Placing {
     }
 
     /**
-     * The Build Lifter's aim (sets {@link #build}, {@link #buildFits}, {@link #liftPreview}): empty, the pieces a
+     * The Build Lifter's aim (sets {@link #build}, {@link #buildRef}, {@link #liftPreview}): empty, the pieces a
      * right-click would lift; holding a build, where it goes (its part {@link #buildPart} placed as a held piece of
-     * that mould would be, turned by R, the rest following), the first place all of it fits.
+     * that mould would be, turned by R, the rest following), the first place all of it fits. {@code until}: the
+     * {@code System.nanoTime()} to stop at; what isn't known by then goes on next frame, the last place shown meanwhile.
      */
-    private static void aimLifter(Minecraft mc, ItemStack tool) {
-        List<BrickWorld.Placed> kept = build;
-        build = List.of();
-        buildFits = false;
+    private static void aimLifter(Minecraft mc, ItemStack tool, long until) {
+        Known before = build;
+        build = Known.NOWHERE;
         liftPreview = List.of();
         dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(tool);
         if (ref == null) {
             buildId = null;
+            buildOf = null;
+            buildMesh = null;
+            buildStood = null;
+            BUILD_FITS.clear();
             PieceRay.Hit h = PieceRay.look(mc.player);
             if (h == null) {
-                liftOf = null;
+                lift = null;
                 return;
             }
-            if (h.piece() != liftOf || ++liftAge > 40) {
-                liftOf = h.piece();
-                liftAge = 0;
-                liftCache = dev.studworks.brick.Assembly.connected(mc.level, new BrickWorld.Placed(h.owner(), h.piece()), PREVIEW);
+            if (lift == null || liftChanges != BrickWorld.changes() || !lift.has(h.piece())) {
+                liftChanges = BrickWorld.changes();
+                lift = new dev.studworks.brick.Assembly.Walk(new BrickWorld.Placed(h.owner(), h.piece()), PREVIEW, java.util.Set.of());
             }
-            liftPreview = liftCache;
+            lift.run(mc.level, until);
+            liftPreview = lift.found();
             return;
         }
+        lift = null;
         if (!ref.id().equals(buildId)) {
             buildId = ref.id();
             buildPart = 0;                                      // (a new build: its lowest piece joins first)
@@ -325,48 +340,72 @@ public final class Placing {
             }
             a = sized;
         }
-        BlockHitResult hr = surface(mc);
-        if (a != buildOf || ++buildAge > 10) {
-            BUILD_FITS.clear();
+        int k = Math.floorMod(buildPart, a.parts().size());
+        if (a != buildOf) {
             buildOf = a;
-            buildAge = 0;
+            List<Piece> parts = a.parts();
+            buildMesh = GhostMesh.of(parts, i -> Palette.get(parts.get(i).colour()).rgb());
+            buildStood = null;
+            BUILD_FITS.clear();
+            before = Known.NOWHERE;
+        }
+        long now = System.nanoTime();
+        if (fitsPart != k || fitsChanges != BrickWorld.changes() || now - fitsSince > 1_000_000_000L || BUILD_FITS.size() > 200) {
+            if (fitsPart != k) {
+                before = Known.NOWHERE;
+                buildStood = null;
+            }
+            fitsPart = k;
+            fitsChanges = BrickWorld.changes();
+            fitsSince = now;
+            BUILD_FITS.clear();
         }
         dev.studworks.brick.Assembly whole = a;
-        int k = Math.floorMod(buildPart, a.parts().size());
         Piece pk = a.parts().get(k);
-        BrickWorld.Placed at0 = aimFor(mc, hr, pk.mould(), pk.colour(), at -> BUILD_FITS.computeIfAbsent(at, x -> {
-            for (BrickWorld.Placed b : whole.place(k, x)) {
-                BrickWorld.Placed o = b.owned();
-                if (!BrickWorld.inAir(mc.level, o) && BrickWorld.blocked(mc.level, o) != null) {
-                    return false;
-                }
-            }
-            return true;
-        }), -1, false, a.scale(), true);
-        if (at0 != null) {
-            build = kept;
-            if (!at0.equals(buildRef) || buildAll.size() != a.parts().size() || build.isEmpty()) {
-                buildAll = a.place(k, at0);
-                // The ghosts: the pieces nearest the joining one (a whole model would be too many to draw each frame).
-                List<BrickWorld.Placed> near = new ArrayList<>(buildAll);
-                AABB c0 = at0.box();
-                near.sort(java.util.Comparator.comparingDouble(b -> b.box().getCenter().distanceToSqr(c0.getCenter())));
-                build = near.size() > GHOSTS ? List.copyOf(near.subList(0, GHOSTS)) : near;
-                AABB all = null;
-                for (BrickWorld.Placed b : buildAll) {
-                    all = all == null ? b.box() : all.minmax(b.box());
-                }
-                buildBox = all;
-            }
-            buildFits = fits;
-            buildRef = at0;
+        waiting = false;
+        BrickWorld.Placed at = aimFor(mc, surface(mc), pk.mould(), pk.colour(), p -> {
+            Boolean ok = BUILD_FITS.computeIfAbsent(p, x -> whole.new Fit(k, x)).run(mc.level, until);
+            waiting |= ok == null;
+            return ok != null && ok;
+        }, -1, false, a.scale(), true);
+        if (at == null) {
+            buildRef = null;
+            return;
+        }
+        if (!waiting) {
+            build = fits ? Known.FITS : Known.BLOCKED;
+            buildRef = at;
+            notYetSince = 0;
+            return;
+        }
+        // Not known yet: where it last was, for a moment; then where it is aimed, in its own colours but fainter.
+        if (notYetSince == 0) {
+            notYetSince = now;
+        }
+        if (before != Known.NOWHERE && before != Known.NOT_YET && buildRef != null && now - notYetSince < 120_000_000L) {
+            build = before;
+        } else {
+            build = Known.NOT_YET;
+            buildRef = at;
         }
     }
 
-    private static List<BrickWorld.Placed> liftCache = List.of();
-    private static BrickWorld.@Nullable Placed buildRef;
-    private static List<BrickWorld.Placed> buildAll = List.of();
-    private static @Nullable AABB buildBox;
+    /** The lifted build's ghost where it would go (null while it is still being drawn up). */
+    private static GhostMesh.@Nullable Stood buildGhost() {
+        if (buildRef == null || buildOf == null || buildMesh == null) {
+            return null;
+        }
+        if (buildStood == null || !buildRef.equals(buildStoodAt)) {
+            GhostMesh m = buildMesh.getNow(null);
+            if (m == null) {
+                return null;
+            }
+            dev.studworks.brick.Assembly.Frame f = buildOf.frame(Math.floorMod(buildPart, buildOf.parts().size()), buildRef);
+            buildStood = new GhostMesh.Stood(m, f.turn(), new org.joml.Vector3d(f.origin()).div(Mould.STUD * (double) buildOf.scale()));
+            buildStoodAt = buildRef;
+        }
+        return buildStood;
+    }
 
     /** The anchor for the held mould (none if it was chosen for another). */
     private static int anchorFor(int mould) {
@@ -387,15 +426,15 @@ public final class Placing {
                 event.setSwingHand(hit != null);
                 if (hit != null) {
                     ClientPacketDistributor.sendToServer(new SWNetwork.Lift(hit.owner(), hit.index(), hit.piece()));
-                    liftOf = null;
+                    lift = null;
                 }
             } else if (mc.hasShiftDown() && (dev.studworks.tool.BuildLifter.isCopier(tool)
                     || PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK))) {
                 event.setSwingHand(true);
                 ClientPacketDistributor.sendToServer(new SWNetwork.Unload());
             } else {
-                aimLifter(mc, tool);
-                if (!build.isEmpty() && buildFits && buildRef != null) {
+                aimLifter(mc, tool, Long.MAX_VALUE);
+                if (build == Known.FITS && buildRef != null) {
                     event.setSwingHand(true);
                     ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()),
                             buildRef.cell(), buildRef.piece()));
@@ -680,12 +719,39 @@ public final class Placing {
         if (tool == null) {
             return null;
         }
-        aimLifter(mc, tool);
-        if (build.isEmpty() || !buildFits || buildRef == null) {
+        aimLifter(mc, tool, Long.MAX_VALUE);
+        if (build != Known.FITS || buildRef == null) {
             return null;
         }
         ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()), buildRef.cell(), buildRef.piece()));
         return buildRef;
+    }
+
+    /** Dev check (devworld.Lab): the lifted build's ghost and fit as they are: faces drawn, and what is known. */
+    public static String buildState() {
+        GhostMesh m = buildMesh == null ? null : buildMesh.getNow(null);
+        return build + " " + (m == null ? -1 : m.faces()) + (m != null && m.cut ? " cut" : "");
+    }
+
+    /** Dev check (devworld.Lab): one frame's work on the book's ghost and callout, in nanoseconds. */
+    public static long bookTime(Minecraft mc) {
+        long t = System.nanoTime();
+        book = BookClient.ghost(mc);
+        return System.nanoTime() - t;
+    }
+
+    public static String bookState() {
+        return book == null || book.faces() == null ? "0 faces" : book.faces().faces() + " faces" + (book.faces().cut ? " cut" : "");
+    }
+
+    /** Dev check (devworld.Lab): one frame's work on the held thing, in nanoseconds; {@code all}: as a click does, to the end. */
+    public static long aimTime(Minecraft mc, boolean all) {
+        ItemStack tool = lifter(mc);
+        long t = System.nanoTime();
+        if (tool != null) {
+            aimLifter(mc, tool, all ? Long.MAX_VALUE : t + SLICE);
+        }
+        return System.nanoTime() - t;
     }
 
     /** Dev check (devworld.Lab): where a piece would go from here at a size, and if it fits; {@code old}: aimed by the game's own ray. */
@@ -725,18 +791,18 @@ public final class Placing {
         aimed = hand == null ? null : aim(mc, mc.player.getItemInHand(hand));
         ItemStack tool = hand == null ? lifter(mc) : null;
         if (tool != null) {
-            aimLifter(mc, tool);
+            aimLifter(mc, tool, System.nanoTime() + SLICE);
         } else {
-            build = List.of();
+            build = Known.NOWHERE;
             liftPreview = List.of();
         }
         looked = hand == null && tool == null && mc.player != null ? PieceRay.look(mc.player) : null;
-        book = BookClient.ghosts(mc);
-        if (aimed == null && looked == null && book.isEmpty() && build.isEmpty() && liftPreview.isEmpty()) {
+        book = BookClient.ghost(mc);
+        if (aimed == null && looked == null && book == null && build == Known.NOWHERE && liftPreview.isEmpty()) {
             return;
         }
         cam = event.getLevelRenderState().cameraRenderState.pos;
-        if (aimed != null || !book.isEmpty() || !build.isEmpty()) {
+        if (aimed != null || book != null || build != Known.NOWHERE) {
             STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.debugQuads(), GHOST));
         }
         STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.linesTranslucent(), OUTLINE));
@@ -763,16 +829,14 @@ public final class Placing {
 
     /** The held piece where it would go, in its colour (red if it doesn't fit), see-through. */
     private static void ghost(PoseStack.Pose pose, VertexConsumer buffer) {
-        for (BookClient.Ghost g : book) {
-            if (g.standIn()) {
-                // A part the mod doesn't have yet: a grey 1x1 brick on the stud nearest where it goes (Model.place).
-                piece(pose, buffer, g.at(), 0x80808080);
-            } else {
-                piece(pose, buffer, g.at(), g.argb());
-            }
+        if (book != null && book.faces() != null) {
+            book.faces().draw(buffer, cam, book.alpha(), -1);
         }
-        for (BrickWorld.Placed b : build) {
-            piece(pose, buffer, b, (0x90 << 24) | (buildFits ? Palette.get(b.piece().colour()).rgb() : 0xE02020));
+        if (build != Known.NOWHERE) {
+            GhostMesh.Stood g = buildGhost();
+            if (g != null) {
+                g.draw(buffer, cam, build == Known.NOT_YET ? 0x58 : 0x90, build == Known.BLOCKED ? 0xE02020 : -1);
+            }
         }
         BrickWorld.Placed at = aimed;
         if (at != null) {
@@ -783,7 +847,7 @@ public final class Placing {
     private static void piece(PoseStack.Pose pose, VertexConsumer buffer, BrickWorld.Placed at, int argb) {
         float ox = (float) (at.cell().getX() - cam.x), oy = (float) (at.cell().getY() - cam.y), oz = (float) (at.cell().getZ() - cam.z);
         List<AABB> none = new ArrayList<>();
-        PieceMesher.piece(at.piece(), none, PieceMesher.GHOST_INSET * Math.clamp(at.piece().scale() / 4f, 0.5f, 2.5f), (a, b, c, d, n, facing, colour) -> {
+        PieceMesher.piece(at.piece(), none, GhostMesh.inset(at.piece()), (a, b, c, d, n, facing, colour) -> {
             float shade = switch (facing) {
                 case UP -> 1f;
                 case DOWN -> 0.5f;
@@ -804,9 +868,13 @@ public final class Placing {
 
     /** A thin outline round the piece that would be taken, or round the ghost. */
     private static void outline(PoseStack.Pose pose, VertexConsumer buffer) {
-        for (BookClient.Ghost g : book) {
-            if (g.outline() != 0) {
-                frame(pose, buffer, g.at().cell(), g.at().piece(), g.outline());
+        if (book != null) {
+            for (int i = 0; i < Math.min(FRAMES, book.outlined().size()); i++) {
+                BrickWorld.Placed p = book.outlined().get(i);
+                frame(pose, buffer, p.cell(), p.piece(), 0xE0FF2020);
+            }
+            if (book.faces() != null && book.faces().cut) {
+                box(pose, buffer, book.faces().box, 0x90FFFFFF);
             }
         }
         if (aimed != null) {
@@ -839,10 +907,12 @@ public final class Placing {
             }
             box(pose, buffer, all, 0xB0FFFFFF);                 // (a big build: its box, past the first pieces' frames)
         }
-        if (!build.isEmpty() && buildRef != null) {
-            frame(pose, buffer, buildRef.cell(), buildRef.piece(), buildFits ? 0xF0FFD020 : 0xE0FF3030);
-            if (buildAll.size() > build.size() && buildBox != null) {
-                box(pose, buffer, buildBox, buildFits ? 0x90FFFFFF : 0xC0FF3030);   // (the whole build, beyond the drawn ghosts)
+        if (build != Known.NOWHERE && buildRef != null) {
+            int white = build == Known.BLOCKED ? 0xC0FF3030 : 0x90FFFFFF;
+            frame(pose, buffer, buildRef.cell(), buildRef.piece(), build == Known.BLOCKED ? 0xE0FF3030 : 0xF0FFD020);
+            GhostMesh.Stood g = buildGhost();
+            if (g != null && buildOf != null && buildOf.parts().size() > FRAMES) {
+                box(pose, buffer, g.box, white);                // (a big build: around all of it)
             }
         }
     }

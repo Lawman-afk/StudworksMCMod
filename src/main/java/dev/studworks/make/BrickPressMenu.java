@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
  * choice. Choosing and making arrive as menu button ids.
  */
 public class BrickPressMenu extends AbstractContainerMenu {
-    public static final int BUTTON_MAKE = 0, BUTTON_MAKE_ALL = 1, BUTTON_MOULD = 1000, BUTTON_COLOUR = 2000;
+    public static final int BUTTON_MAKE = 0, BUTTON_MAKE_ALL = 1, BUTTON_COLOUR = 1000, BUTTON_MOULD = 2000;   // (the moulds last: there are ever more)
     // Slot frames (the item sits 1 px in), mirrored in tools/gui.py and client.BrickPressScreen.
     public static final int INPUT_X = 7, INPUT_Y = 16, OUTPUT_X = 151, OUTPUT_Y = 108, INVENTORY_X = 7, INVENTORY_Y = 150;
 

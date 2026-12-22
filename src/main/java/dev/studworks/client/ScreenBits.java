@@ -58,9 +58,11 @@ final class ScreenBits {
     }
 
     static boolean matches(int mould, int colour, String query) {
-        if (matches(mould, query)) {
-            return true;
-        }
+        return matches(mould, query) || matchesColour(colour, query);
+    }
+
+    /** Whether a colour's name matches a search. */
+    static boolean matchesColour(int colour, String query) {
         String c = Component.translatable("colour.studworks." + Palette.get(colour).key()).getString().toLowerCase(Locale.ROOT);
         return !query.isBlank() && c.contains(query.toLowerCase(Locale.ROOT).strip());
     }

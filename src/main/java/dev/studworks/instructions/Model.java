@@ -11,6 +11,7 @@ import dev.studworks.brick.Piece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** A set's pieces placed in the world: its base block, quarter turns and size (DESIGN §3, §6). */
 public final class Model {
@@ -51,22 +52,13 @@ public final class Model {
         AABB box = want.box();
         if (!p.known()) {
             AABB inside = box.deflate(TOL / scale);
-            for (BlockPos pos : BrickWorld.cells(box)) {
-                for (BrickWorld.Placed have : BrickWorld.piecesIn(level, pos)) {
-                    if (have.box().intersects(inside)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            return BrickWorld.piecesNear(level, inside).stream().anyMatch(have -> have.box().intersects(inside));
         }
-        for (BlockPos pos : BrickWorld.cells(box)) {
-            for (BrickWorld.Placed have : BrickWorld.piecesIn(level, pos)) {
-                if (have.piece().mould() == p.mould() && have.piece().scale() == scale && same(have.box(), box, TOL / scale)) {
-                    return true;
-                }
+        Vec3 c = box.getCenter();                               // (a piece in that very place holds its box's middle)
+        for (BrickWorld.Placed have : BrickWorld.piecesNear(level, new AABB(c, c).inflate(TOL / scale))) {
+            if (have.piece().mould() == p.mould() && have.piece().scale() == scale && same(have.box(), box, TOL / scale)) {
+                return true;
             }
-            break;                                          // (every piece reaching in is listed by its first cell)
         }
         return false;
     }

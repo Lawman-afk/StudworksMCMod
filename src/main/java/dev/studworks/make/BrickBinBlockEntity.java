@@ -60,6 +60,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     private final Materials materials = new Materials(this::changed);
     /** Pieces by (mould << 8 | colour). */
     private final Map<Integer, Integer> stock = new TreeMap<>();
+    /** On a client: how often the stock has come from the server (a screen lays it out again then). */
+    private int news;
     private final MachineInventory inventory = new MachineInventory(1, (slot, stack) -> accepts(stack), this::taken);
     private final AutomationView automation = new AutomationView(inventory, new int[] {INPUT}, new int[0]);
 
@@ -118,6 +120,10 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    public int news() {
+        return news;
     }
 
     public Map<Integer, Integer> stock() {
@@ -341,6 +347,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         inventory.deserialize(input.childOrEmpty("items"));
         materials.load(input.childOrEmpty("materials"));
         stock.clear();
+        news++;
         input.read("stock", Codec.unboundedMap(Codec.STRING, Codec.INT)).ifPresent(m -> m.forEach((k, v) -> {
             try {
                 int key = Integer.parseInt(k);

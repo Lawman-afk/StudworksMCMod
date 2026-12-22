@@ -75,17 +75,45 @@ public record Assembly(List<Piece> parts) {
 
     /** As {@link #connected(BlockGetter, BrickWorld.Placed, int)}, never through the pieces in {@code stop}. */
     public static List<BrickWorld.Placed> connected(BlockGetter level, BrickWorld.Placed start, int max, Set<Piece> stop) {
-        List<BrickWorld.Placed> out = new ArrayList<>();
-        Set<Piece> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        ArrayDeque<BrickWorld.Placed> queue = new ArrayDeque<>();
-        queue.add(start);
-        seen.add(start.piece());
-        while (!queue.isEmpty() && out.size() < max) {
-            BrickWorld.Placed p = queue.poll();
-            out.add(p);
-            AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
-            for (BlockPos pos : BrickWorld.cells(around)) {
-                for (BrickCellBlockEntity.Held held : BrickWorld.heldIn(level, pos)) {
+        Walk walk = new Walk(start, max, stop);
+        walk.run(level, Long.MAX_VALUE);
+        return walk.out;
+    }
+
+    /** Finding the pieces joined to one, a while at a time (a preview must not hold up the frame). */
+    public static final class Walk {
+        private final List<BrickWorld.Placed> out = new ArrayList<>();
+        private final Set<Piece> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        private final ArrayDeque<BrickWorld.Placed> queue = new ArrayDeque<>();
+        private final int max;
+        private final Set<Piece> stop;
+
+        public Walk(BrickWorld.Placed start, int max, Set<Piece> stop) {
+            this.max = max;
+            this.stop = stop;
+            queue.add(start);
+            seen.add(start.piece());
+        }
+
+        /** The pieces found so far, the first the one started from. */
+        public List<BrickWorld.Placed> found() {
+            return out;
+        }
+
+        public boolean has(Piece p) {
+            return seen.contains(p);
+        }
+
+        /** Goes on until all are found (true) or {@code System.nanoTime()} passes {@code until}. */
+        public boolean run(BlockGetter level, long until) {
+            while (!queue.isEmpty() && out.size() < max) {
+                if (until != Long.MAX_VALUE && System.nanoTime() > until) {
+                    return false;
+                }
+                BrickWorld.Placed p = queue.poll();
+                out.add(p);
+                AABB around = p.box().inflate(2.0 / p.piece().lduPerBlock());
+                for (BrickCellBlockEntity.Held held : BrickWorld.near(level, around, null)) {
                     BrickWorld.Placed q = held.placed;
                     if (!held.box.intersects(around) || seen.contains(q.piece()) || stop.contains(q.piece())) {
                         continue;
@@ -96,8 +124,8 @@ public record Assembly(List<Piece> parts) {
                     }
                 }
             }
+            return true;
         }
-        return out;
     }
 
     /**
@@ -128,17 +156,69 @@ public record Assembly(List<Piece> parts) {
      * placed where it would go): every part, part {@code k} as {@code at}.
      */
     public List<BrickWorld.Placed> place(int k, BrickWorld.Placed at) {
-        Piece pk = parts.get(k);
-        // The build's frame in the world: at's transform after the inverse of part k's place in the build.
-        Quaterniond qk = turn(pk);
-        Quaterniond qWorld = new Quaterniond(turn(at.piece())).mul(new Quaterniond(qk).conjugate());
-        Vector3d oWorld = origin(at).sub(qWorld.transform(new Vector3d(pk.x(), pk.y(), pk.z())));
+        Frame f = frame(k, at);
         List<BrickWorld.Placed> out = new ArrayList<>(parts.size());
         for (Piece p : parts) {
-            Vector3d o = qWorld.transform(new Vector3d(p.x(), p.y(), p.z())).add(oWorld);
-            Quaterniond q = new Quaterniond(qWorld).mul(turn(p)).normalize();
-            out.add(BrickWorld.at(p.mould(), p.colour(), o.x, o.y, o.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), p.scale()));
+            out.add(f.place(p));
         }
         return out;
     }
+
+    /** Where the whole build stands when its part {@code k} stands at {@code at}. */
+    public Frame frame(int k, BrickWorld.Placed at) {
+        Piece pk = parts.get(k);
+        // The build's frame in the world: at's transform after the inverse of part k's place in the build.
+        Quaterniond qWorld = new Quaterniond(turn(at.piece())).mul(turn(pk).conjugate());
+        return new Frame(qWorld, origin(at).sub(qWorld.transform(new Vector3d(pk.x(), pk.y(), pk.z()))));
+    }
+
+    /** A build's place in the world: its turn, and its origin (world LDU). */
+    public record Frame(Quaterniond turn, Vector3d origin) {
+        BrickWorld.Placed place(Piece p) {
+            Vector3d o = turn.transform(new Vector3d(p.x(), p.y(), p.z())).add(origin);
+            Quaterniond q = new Quaterniond(turn).mul(Assembly.turn(p)).normalize();
+            return BrickWorld.at(p.mould(), p.colour(), o.x, o.y, o.z, new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), p.scale());
+        }
+    }
+
+    /**
+     * Whether the build fits in the world at a place, worked out a while at a time: thousands of pieces in one frame
+     * were the lag the user met holding a 3,072-brick miniature against its copy (2026-12-22).
+     */
+    public final class Fit {
+        private final Frame frame;
+        private final int first;
+        private int next = -2;
+        private @org.jspecify.annotations.Nullable Boolean fits;
+
+        /** With its part {@code k} at {@code at}. */
+        public Fit(int k, BrickWorld.Placed at) {
+            this.frame = frame(k, at);
+            this.first = k;
+        }
+
+        /** Goes on until {@code System.nanoTime()} passes {@code until} (always a little way); null if not known yet. */
+        public @org.jspecify.annotations.Nullable Boolean run(net.minecraft.world.level.Level level, long until) {
+            int done = 0;
+            while (fits == null) {
+                if ((++done & 15) == 0 && until != Long.MAX_VALUE && System.nanoTime() > until) {
+                    return null;
+                }
+                // The joining part first, then the one in the way last time: a place that fails mostly fails at once.
+                int i = next == -2 ? first : next == -1 ? Math.min(blocker, parts.size() - 1) : next;
+                next++;
+                BrickWorld.Placed o = frame.place(parts.get(i)).owned();
+                if (!BrickWorld.inAir(level, o) && BrickWorld.blocked(level, o) != null) {
+                    blocker = i;
+                    fits = false;
+                } else if (next >= parts.size()) {
+                    fits = true;
+                }
+            }
+            return fits;
+        }
+    }
+
+    /** The part last found in the way (a hint only). */
+    private static int blocker;
 }

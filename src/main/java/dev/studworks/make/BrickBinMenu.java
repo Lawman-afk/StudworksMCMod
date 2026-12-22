@@ -18,9 +18,14 @@ import net.minecraft.world.item.ItemStack;
  * with the block's own updates. Taking pieces and getting a step's pieces arrive as menu button ids.
  */
 public class BrickBinMenu extends AbstractContainerMenu {
-    /** Take: {@code TAKE + (mode << 16) + (mould << 8) + colour}; mode 0 a stack, 1 one piece. */
+    /** Taking a piece: this and what {@link #take} adds to it. */
     public static final int BUTTON_STEP = 1, TAKE = 1 << 20;
     public static final int INPUT_X = 7, INPUT_Y = 16, INVENTORY_X = 7, INVENTORY_Y = 151;
+
+    /** The button that takes a stack of a piece, or {@code one}. */
+    public static int take(int mould, int colour, boolean one) {
+        return TAKE + (BrickBinBlockEntity.key(mould, colour) << 1 | (one ? 1 : 0));
+    }
 
     private final BrickBinBlockEntity bin;
     private final ContainerData data;
@@ -67,8 +72,8 @@ public class BrickBinMenu extends AbstractContainerMenu {
             return true;
         }
         if (id >= TAKE) {
-            int v = id - TAKE, mode = v >> 16, mould = (v >> 8) & 0xFF, colour = v & 0xFF;
-            bin.take(sp, mould, colour, mode == 1 ? 1 : 64);
+            int key = id - TAKE >> 1;
+            bin.take(sp, key >> 8, key & 0xFF, (id - TAKE & 1) == 1 ? 1 : 64);
             return true;
         }
         return false;

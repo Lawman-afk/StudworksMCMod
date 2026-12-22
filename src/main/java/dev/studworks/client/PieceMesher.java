@@ -62,7 +62,7 @@ public final class PieceMesher {
                 continue;
             }
             if (hidden == null) {
-                hidden = new Hidden(pieces, covers);
+                hidden = new Hidden(pieces, covers, 12);
             }
             piece(p, List.of(), 0, hidden.visible(p, sink), false);
         }

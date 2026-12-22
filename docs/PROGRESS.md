@@ -1,6 +1,6 @@
 # Studworks — Progress
 
-Last updated: 2026-12-20 (step 3 first pass)
+Last updated: 2026-12-22 (performance pass, quality check)
 
 | Part | State |
 |---|---|
@@ -64,3 +64,4 @@ Last updated: 2026-12-20 (step 3 first pass)
 - Left out of wave four (about 75): animals and other parts with no readable joint, tread links, throwing discs, launchers and gearboxes, joint bricks 48169-48172, 44225, 80431, odd seats 76798, 30139, 30042, 2498, 20512, and the huge 50450 and 4186.
 - 2026-12-22: hinges, balls and doors stop where their true solids meet (90 to 135 degrees each way; box doors outward only; panes stay shut); sizes 1 to 32 studs a block for pieces, lifted builds and sets (B); big pieces drawn block by block, miniatures without hidden faces; Lab 139 of 139.
 - 2026-12-22: placing beside small pieces: the ray goes past cells' rounded shapes to the ground, side aims keep their layer (488 aims round a 1x1 at every size, 52 missed before, 0 now); Plastic the same at every size; Lab 140 of 140.
+- 2026-12-22: performance pass and quality check: lifted builds and sets of thousands of pieces preview smoothly (cells index their pieces, checks in slices, kept ghost meshes); creative Bin and Press lists laid out only when they change; Press colours and Bin pieces past number 255 can be chosen; piece and colour numbers fixed for good (tools/*_order.txt); shaders, Distant Horizons and a dedicated server checked; Lab 147 of 147. Before the upload: logo, page, README, ports; not looked at: bricks in Distant Horizons' far terrain.
