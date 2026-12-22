@@ -834,3 +834,4 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | Studs a part's file draws by hand are listed in tools/pivots.txt (cutstud) | windows and door frames took no brick on top, found by building the page's cottage |
 | 2026-12-22 | A set's colours come in by LDraw's own list, the nearest the palette has | light-blue windows came in grey |
 | 2026-12-22 | Logo: Minecraft's grass block built from bricks (4x4 studs, three bricks and a plate high is a true cube); stripe in plain brick colours | block mods show the real thing; the stripe is the user's signature. The final pick is the user's |
+| 2026-12-22 | The logo is the red 2x2 brick; the banner stays | the user's pick: "Brick is the best logo. The banners good too." |
