@@ -30,7 +30,7 @@ MANUAL = {line.strip() for line in (HERE / "manual.txt").read_text(encoding="utf
 DROP = [re.compile(p) for p in (
     r"docs/BACKPORT\.md", r"tools/backport/.*", r"docs/screenshots/.*",
     # The mod page's photographer: main only (the page's pictures come from 26.3).
-    r"src/main/java/dev/studworks/devworld/Showcase\.java",
+    r"src/main/java/dev/studworks/devworld/(Showcase|SetAudit)\.java",
 )]
 # Main's paths that are this branch's own (build files changed here by hand): never overwritten.
 OWN = {"build.gradle", "gradle.properties", "src/main/templates/META-INF/neoforge.mods.toml"}

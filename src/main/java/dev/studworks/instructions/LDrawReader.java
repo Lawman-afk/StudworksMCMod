@@ -128,13 +128,59 @@ public final class LDrawReader {
             org.joml.Vector3f moved = rot.transform(new org.joml.Vector3f(v[0], v[1], v[2]));
             Vector3d where = new Vector3d(at).add(moved.x, moved.y, moved.z);
             Matrix3f turn = new Matrix3f(rot).mul(m);
-            if (files.containsKey(ref)) {
+            if (files.containsKey(ref) && !drawnPart(ref)) {
                 flatten(ref, turn, where, c, depth + 1);
                 continue;
             }
-            step.add(part(ref, c, turn, where));
+            if (!leftOut(ref)) {
+                step.add(part(ref, c, turn, where));
+            }
         }
         emit(step);
+    }
+
+    /**
+     * Whether a model inside the file is a part's own drawing (files carry the parts LDraw's library lacks or that were
+     * bent for the model: hoses, stickered slopes): it is that one part, not the discs and tubes it is drawn from. A
+     * shortcut is a few parts put together, and is taken apart as a model is.
+     */
+    private boolean drawnPart(String ref) {
+        return ref.endsWith(".dat") && files.get(ref).stream().limit(12).noneMatch(l -> l.contains("!LDRAW_ORG") && l.contains("Shortcut"));
+    }
+
+    /**
+     * What a set's file holds that is no piece to build with: a figure's head, body, arms and legs (the mod has no
+     * figures), and the drawn stretches of a bent hose (a hundred to a hose, no part number of their own).
+     */
+    private boolean leftOut(String ref) {
+        String part = number(ref);
+        return part.matches("(973|3626|381[4-9]|3820)([a-z].*)?") || files.containsKey(ref) && !Character.isDigit(part.isEmpty() ? 'x' : part.charAt(0));
+    }
+
+    /** A part's number from its file's name ("5770 - 3039d01.dat", a part inside set 5770's file: 3039d01). */
+    private static String number(String ref) {
+        String part = ref.endsWith(".dat") ? ref.substring(0, ref.length() - 4) : ref;
+        int dash = part.lastIndexOf(" - ");
+        return dash < 0 ? part : part.substring(dash + 3);
+    }
+
+    /** The mould for a part number: itself, the plain part of a printed or put-together one, or another make of the same part (3001a, 3665b). */
+    private static int mould(String part) {
+        String plain = part.replaceAll("(p[0-9a-z]+|c[0-9]+|d[0-9]+)$", "");
+        for (String n : new String[] {part, plain}) {
+            int mould = Moulds.byPart(n);
+            if (mould >= 0) {
+                return mould;
+            }
+        }
+        String make = plain.replaceAll("(?<=[0-9])[a-f]$", "");
+        for (String letter : new String[] {"", "a", "b", "c", "d"}) {
+            int mould = Moulds.byPart(make + letter);
+            if (mould >= 0) {
+                return mould;
+            }
+        }
+        return -1;
     }
 
     private void emit(List<Planned> step) {
@@ -145,12 +191,8 @@ public final class LDrawReader {
 
     /** A part placed in the model (LDraw frame) as a planned piece (the mod's frame). */
     private static Planned part(String ref, int ldrawColour, Matrix3f turn, Vector3d where) {
-        String part = ref.endsWith(".dat") ? ref.substring(0, ref.length() - 4) : ref;
-        int mould = Moulds.byPart(part);
-        if (mould < 0) {
-            String base = part.replaceAll("(p[0-9a-z]+|c[0-9]+)$", "");    // printed or assembled versions of a known part
-            mould = Moulds.byPart(base);
-        }
+        String part = number(ref);
+        int mould = mould(part);
         int colour = colour(ldrawColour);
         // A part the mod lacks: taken as brick-high (slopes and most others are), so its stand-in stands on what's below.
         // The underside's middle: where the mould says it lies in the part's own frame (most parts: h down its y).
