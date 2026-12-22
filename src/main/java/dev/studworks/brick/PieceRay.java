@@ -31,7 +31,7 @@ public final class PieceRay {
     /** What a player looks at within reach: a piece, or null (a block or nothing). */
     public static @Nullable Hit look(Player player) {
         Vec3 from = player.getEyePosition();
-        Vec3 to = from.add(player.getViewVector(1f).scale(player.blockInteractionRange()));
+        Vec3 to = from.add(player.getViewVector(1f).scale(player.getBlockReach()));
         return along(player.level(), from, to, player);
     }
 
@@ -158,7 +158,7 @@ public final class PieceRay {
     }
 
     private static int indexOf(BlockGetter level, BrickWorld.Placed placed) {
-        if (level.getBlockEntity(placed.cell()) instanceof BrickCellBlockEntity owner) {
+        if (((Object) level.getBlockEntity(placed.cell())) instanceof BrickCellBlockEntity owner) {
             List<Piece> list = owner.pieces();
             for (int i = 0; i < list.size(); i++) {
                 if (list.get(i) == placed.piece()) {

@@ -15,8 +15,8 @@ import com.mojang.serialization.Codec;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 
@@ -46,7 +46,7 @@ public record Assembly(List<Piece> parts) {
 
     /** The build's size, studs to a block (its parts are joined, so all of one size). */
     public int scale() {
-        return isEmpty() ? Piece.DEFAULT_SCALE : parts.getFirst().scale();
+        return isEmpty() ? Piece.DEFAULT_SCALE : dev.studworks.legacy.J21.first(parts).scale();
     }
 
     /** A placed piece's origin (world LDU) and turn. */
@@ -135,7 +135,7 @@ public record Assembly(List<Piece> parts) {
     public static Assembly of(List<BrickWorld.Placed> group) {
         List<BrickWorld.Placed> sorted = new ArrayList<>(group);
         sorted.sort(java.util.Comparator.comparingDouble(p -> p.box().minY));
-        return of(group.getFirst(), sorted);
+        return of(dev.studworks.legacy.J21.first(group), sorted);
     }
 
     private static Assembly of(BrickWorld.Placed ref, List<BrickWorld.Placed> group) {

@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+# The logo over the mod's details in the mod list, drawn smoothly.
+logoFile="studworks_logo.png"
+logoBlur=true
+credits="Part shapes from the LDraw parts library (ldraw.org), CC BY 4.0"
+description='''
+${mod_description}
+'''
+
+# Forge 1.20.1 finds the mixins through the jar's manifest (build.gradle), not here.
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

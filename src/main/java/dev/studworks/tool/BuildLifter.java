@@ -35,12 +35,12 @@ public class BuildLifter extends Item {
 
     /** Whether a stack is the creative Build Copier. */
     public static boolean isCopier(ItemStack stack) {
-        return stack.getItem() instanceof BuildLifter l && l.copier;
+        return ((Object) stack.getItem()) instanceof BuildLifter l && l.copier;
     }
 
     /** What the tool holds (its build's id and count), or null if empty. */
     public static @org.jspecify.annotations.Nullable LiftRef ref(ItemStack stack) {
-        return stack.get(SWRegistry.LIFTED.get());
+        return dev.studworks.legacy.component.Comps.get(stack, SWRegistry.LIFTED.get());
     }
 
     /** The build held (server side), or null. */
@@ -50,7 +50,7 @@ public class BuildLifter extends Item {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, java.util.List<net.minecraft.network.chat.Component> out_list, net.minecraft.world.item.TooltipFlag flag) { java.util.function.Consumer<net.minecraft.network.chat.Component> out = out_list::add;
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.Level context_level, java.util.List<net.minecraft.network.chat.Component> out_list, net.minecraft.world.item.TooltipFlag flag) { dev.studworks.legacy.TooltipContext context = dev.studworks.legacy.TooltipContext.of(context_level); java.util.function.Consumer<net.minecraft.network.chat.Component> out = out_list::add;
         LiftRef a = ref(stack);
         if (a == null) {
             out.accept(Component.translatable(copier ? "studworks.copier.empty" : "studworks.lifter.empty").withStyle(ChatFormatting.GRAY));

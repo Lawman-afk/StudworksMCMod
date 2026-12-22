@@ -22,13 +22,13 @@ public class PieceItem extends Item {
     }
 
     public static int colour(ItemStack stack) {
-        Integer c = stack.get(SWRegistry.COLOUR.get());
+        Integer c = dev.studworks.legacy.component.Comps.get(stack, SWRegistry.COLOUR.get());
         return c != null && Palette.valid(c) ? c : 0;
     }
 
     public static ItemStack stack(int mould, int colour, int count) {
         ItemStack stack = new ItemStack(SWRegistry.PIECES.get(mould).get(), count);
-        stack.set(SWRegistry.COLOUR.get(), colour);
+        dev.studworks.legacy.component.Comps.set(stack, SWRegistry.COLOUR.get(), colour);
         return stack;
     }
 

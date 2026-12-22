@@ -74,8 +74,8 @@ public final class BigMesher {
                     z += p[3 * i + 2] / k;
                 }
                 // (a face lying between two blocks belongs to the one its piece fills)
-                BlockPos at = new BlockPos(Math.clamp((int) Math.floor(x - n.x * 1e-3f), lo[0], hi[0]), Math.clamp((int) Math.floor(y - n.y * 1e-3f), lo[1], hi[1]),
-                        Math.clamp((int) Math.floor(z - n.z * 1e-3f), lo[2], hi[2]));
+                BlockPos at = new BlockPos(dev.studworks.legacy.J21.clamp((int) Math.floor(x - n.x * 1e-3f), lo[0], hi[0]), dev.studworks.legacy.J21.clamp((int) Math.floor(y - n.y * 1e-3f), lo[1], hi[1]),
+                        dev.studworks.legacy.J21.clamp((int) Math.floor(z - n.z * 1e-3f), lo[2], hi[2]));
                 List<float[]> list = out.computeIfAbsent(at, q -> new ArrayList<>());
                 for (int i = 1; i + 1 < k; i += 2) {
                     int j = Math.min(i + 2, k - 1);

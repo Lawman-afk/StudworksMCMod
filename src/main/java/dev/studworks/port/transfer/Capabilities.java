@@ -15,11 +15,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.ItemCapability;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import dev.studworks.legacy.BlockCapability;
+import dev.studworks.legacy.ItemCapability;
+import dev.studworks.legacy.RegisterCapabilitiesEvent;
 
 /**
  * The mod's item, fluid and energy capabilities, as main has them (NeoForge 26.x's transfer API), over this branch's own
@@ -50,7 +50,7 @@ public final class Capabilities {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "port_" + path);
+        return new ResourceLocation(Studworks.MODID, "port_" + path);
     }
 
     /** Bridges them to 1.21.1's, after the mod has registered its own. */
@@ -69,19 +69,19 @@ public final class Capabilities {
         }
         Block[] mineA = mine.toArray(Block[]::new), othersA = others.toArray(Block[]::new);
         // The mod's blocks, seen through 1.21.1's handlers.
-        event.registerBlock(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                (level, pos, state, be, side) -> Adapters.itemHandler(level.getCapability(Item.BLOCK, pos, state, be, side)), mineA);
-        event.registerBlock(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
-                (level, pos, state, be, side) -> Adapters.fluidHandler(level.getCapability(Fluid.BLOCK, pos, state, be, side)), mineA);
-        event.registerBlock(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,
-                (level, pos, state, be, side) -> Adapters.energyStorage(level.getCapability(Energy.BLOCK, pos, state, be, side)), mineA);
+        event.registerBlock(dev.studworks.legacy.Capabilities.ItemHandler.BLOCK,
+                (level, pos, state, be, side) -> Adapters.itemHandler(dev.studworks.legacy.Caps.get(level, Item.BLOCK, pos, state, be, side)), mineA);
+        event.registerBlock(dev.studworks.legacy.Capabilities.FluidHandler.BLOCK,
+                (level, pos, state, be, side) -> Adapters.fluidHandler(dev.studworks.legacy.Caps.get(level, Fluid.BLOCK, pos, state, be, side)), mineA);
+        event.registerBlock(dev.studworks.legacy.Capabilities.EnergyStorage.BLOCK,
+                (level, pos, state, be, side) -> Adapters.energyStorage(dev.studworks.legacy.Caps.get(level, Energy.BLOCK, pos, state, be, side)), mineA);
         // Everything else, seen through the mod's.
         event.registerBlock(Item.BLOCK, (level, pos, state, be, side) -> Adapters.foreignItems(
-                level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, state, be, side)), othersA);
+                dev.studworks.legacy.Caps.get(level, dev.studworks.legacy.Capabilities.ItemHandler.BLOCK, pos, state, be, side)), othersA);
         event.registerBlock(Fluid.BLOCK, (level, pos, state, be, side) -> Adapters.foreignFluids(
-                level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, pos, state, be, side)), othersA);
+                dev.studworks.legacy.Caps.get(level, dev.studworks.legacy.Capabilities.FluidHandler.BLOCK, pos, state, be, side)), othersA);
         event.registerBlock(Energy.BLOCK, (level, pos, state, be, side) -> Adapters.foreignEnergy(
-                level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, pos, state, be, side)), othersA);
+                dev.studworks.legacy.Caps.get(level, dev.studworks.legacy.Capabilities.EnergyStorage.BLOCK, pos, state, be, side)), othersA);
 
         List<net.minecraft.world.item.Item> myItems = new ArrayList<>(), otherItems = new ArrayList<>();
         for (var e : BuiltInRegistries.ITEM.entrySet()) {
@@ -90,8 +90,8 @@ public final class Capabilities {
         var myItemsA = myItems.toArray(net.minecraft.world.item.Item[]::new);
         var otherItemsA = otherItems.toArray(net.minecraft.world.item.Item[]::new);
         // The mod's items (canisters, batteries), seen through 1.21.1's handlers.
-        event.registerItem(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM, (stack, ctx) -> Adapters.fluidItem(stack), myItemsA);
-        event.registerItem(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM, (stack, ctx) -> Adapters.energyItem(stack), myItemsA);
+        event.registerItem(dev.studworks.legacy.Capabilities.FluidHandler.ITEM, (stack, ctx) -> Adapters.fluidItem(stack), myItemsA);
+        event.registerItem(dev.studworks.legacy.Capabilities.EnergyStorage.ITEM, (stack, ctx) -> Adapters.energyItem(stack), myItemsA);
         // Other items (buckets, other mods' cells), seen through the mod's.
         event.registerItem(Fluid.ITEM, (stack, access) -> Adapters.foreignFluidItem(stack, access), otherItemsA);
         event.registerItem(Energy.ITEM, (stack, access) -> Adapters.foreignEnergyItem(stack, access), otherItemsA);

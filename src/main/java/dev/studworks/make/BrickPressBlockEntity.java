@@ -119,7 +119,7 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     int make(Player player, int batches) {
         ItemStack out = inventory.getItem(OUTPUT);
         ItemStack piece = PieceItem.stack(mould, colour, 1);
-        if (!out.isEmpty() && !ItemStack.isSameItemSameComponents(out, piece)) {
+        if (!out.isEmpty() && !ItemStack.isSameItemSameTags(out, piece)) {
             return 0;
         }
         int room = (piece.getMaxStackSize() - out.getCount()) / Making.BATCH;
@@ -159,8 +159,8 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
-        super.saveAdditional(output.tag(), output.lookup());
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag());
         inventory.serialize(output.child("items"));
         materials.save(output.child("materials"));
         output.putInt("mould", mould);
@@ -168,12 +168,12 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
-        super.loadAdditional(input.tag(), input.lookup());
+    public void load(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueInput input = new ValueInput(tag_, registries_);
+        super.load(input.tag());
         inventory.deserialize(input.childOrEmpty("items"));
         materials.load(input.childOrEmpty("materials"));
-        mould = Math.clamp(input.getIntOr("mould", mould), 0, Moulds.ALL.size() - 1);
-        colour = Math.clamp(input.getIntOr("colour", colour), 0, Palette.ALL.size() - 1);
+        mould = dev.studworks.legacy.J21.clamp(input.getIntOr("mould", mould), 0, Moulds.ALL.size() - 1);
+        colour = dev.studworks.legacy.J21.clamp(input.getIntOr("colour", colour), 0, Palette.ALL.size() - 1);
     }
 
         public void preRemoveSideEffects(BlockPos pos, BlockState state) {

@@ -1,0 +1,21 @@
+{
+  "values": [
+    "studworks:plastic",
+    {
+      "id": "industrialforegoing:plastic",
+      "required": false
+    },
+    {
+      "id": "mekanism:hdpe_pellet",
+      "required": false
+    },
+    {
+      "id": "pneumaticcraft:plastic",
+      "required": false
+    },
+    {
+      "id": "#forge:plastics",
+      "required": false
+    }
+  ]
+}

@@ -19,7 +19,7 @@ import dev.studworks.port.SavedDataType;
  */
 public final class Library extends SavedData {
     public static final Codec<Library> CODEC = Codec.unboundedMap(Codec.STRING, Instructions.CODEC).xmap(Library::new, l -> l.sets);
-    public static final SavedDataType<Library> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "instructions"),
+    public static final SavedDataType<Library> TYPE = new SavedDataType<>(new ResourceLocation(Studworks.MODID, "instructions"),
             Library::new, CODEC);
 
     private final Map<String, Instructions> sets;
@@ -47,7 +47,7 @@ public final class Library extends SavedData {
     }
 
     @Override
-    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) {
-        return TYPE.save(this, tag_, registries_);
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access();
+        return TYPE.save(this, tag_);
     }
 }

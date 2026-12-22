@@ -115,7 +115,7 @@ public final class Materials {
     public void drop(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         drop(level, pos, new ItemStack(dev.studworks.registry.SWRegistry.PLASTIC.get()), plastic);
         for (DyeColor d : DyeColor.values()) {
-            drop(level, pos, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(d.getName() + "_dye"))), dye[d.ordinal()] / Making.UNITS_PER_DYE);
+            drop(level, pos, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(d.getName() + "_dye"))), dye[d.ordinal()] / Making.UNITS_PER_DYE);
         }
         plastic = 0;
         java.util.Arrays.fill(dye, 0);

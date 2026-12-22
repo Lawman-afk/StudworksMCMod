@@ -22,7 +22,7 @@ import dev.studworks.brick.PieceRay;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.client.Placing;
 import dev.studworks.network.BookNetwork;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.studworks.legacy.net.PacketDistributor;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -54,10 +54,10 @@ import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 
 /**
  * Development aid, left out of the released jar (build.gradle): the world the user tests in. With
@@ -119,7 +119,7 @@ public final class Lab {
     private Lab() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(net.minecraftforge.event.TickEvent.ClientTickEvent event) { if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         if (!ENABLED) {
             return;
         }
@@ -136,8 +136,7 @@ public final class Lab {
             try {
                 var settings = new LevelSettings("Brick Lab", GameType.CREATIVE, false, net.minecraft.world.Difficulty.NORMAL, true,
                         new net.minecraft.world.level.GameRules(), WorldDataConfiguration.DEFAULT);
-                mc.createWorldOpenFlows().createFreshLevel(fresh(mc, "brick_lab"), settings, new WorldOptions(0L, false, false), Lab::flat,
-                        mc.screen);
+                mc.createWorldOpenFlows().createFreshLevel(fresh(mc, "brick_lab"), settings, new WorldOptions(0L, false, false), Lab::flat);
             } catch (IOException e) {
                 Studworks.LOGGER.error("Lab: could not make a world", e);
             }
@@ -177,7 +176,7 @@ public final class Lab {
         if (viewIndex < views.size()) {
             View v = views.get(viewIndex);
             server.execute(() -> {
-                ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
                 p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, v.yaw(), v.pitch());
             });
             v.setup().accept(mc);
@@ -209,7 +208,7 @@ public final class Lab {
             long toolsInSearch = tab.getSearchTabDisplayItems().stream().filter(st -> !(st.getItem() instanceof dev.studworks.brick.PieceItem)).count();
             check(tab.hasSearchBar() && inTab > 1000 && inSearch == 0 && toolsInSearch >= 5,
                     "the pieces are in the Studworks tab (" + inTab + ") with its own search bar, none in the main search, the tools still there (" + toolsInSearch + ")");
-            var hidden = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "hidden_from_recipe_viewers"));
+            var hidden = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new net.minecraft.resources.ResourceLocation("c", "hidden_from_recipe_viewers"));
             long tagged = dev.studworks.registry.SWRegistry.PIECES.stream().filter(it -> new net.minecraft.world.item.ItemStack(it.get()).is(hidden)).count();
             check(tagged == dev.studworks.registry.SWRegistry.PIECES.size() && !new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get()).is(hidden),
                     "every piece is hidden from recipe viewers (c:hidden_from_recipe_viewers: " + tagged + "), the book is not");
@@ -243,21 +242,21 @@ public final class Lab {
         Studworks.LOGGER.info("Lab checks: {} of {} passed{}", checks.stream().filter(c -> c.startsWith("PASS")).count(), checks.size(),
                 ok ? "" : " (SOME FAILED)");
         // The world is left for the user to try: a fresh Instruction Book, not the one the checks stepped through.
-        level.getServer().getPlayerList().getPlayers().getFirst().getInventory().setItem(BOOK_SLOT,
+        dev.studworks.legacy.J21.first(level.getServer().getPlayerList().getPlayers()).getInventory().setItem(BOOK_SLOT,
                 new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
     }
 
-    private static net.minecraft.world.item.Item dyeItem(String colour) {
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(colour + "_dye"));
+    static net.minecraft.world.item.Item dyeItem(String colour) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(colour + "_dye"));
     }
 
     private static void openMenu(Minecraft mc, BlockPos pos) {
         MinecraftServer server = mc.getSingleplayerServer();
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             p.closeContainer();
-            if (server.overworld().getBlockEntity(pos) instanceof net.minecraft.world.MenuProvider menu) {
-                p.openMenu(menu, pos);
+            if (((Object) server.overworld().getBlockEntity(pos)) instanceof net.minecraft.world.MenuProvider menu) {
+                net.minecraftforge.network.NetworkHooks.openScreen((net.minecraft.server.level.ServerPlayer) p, menu, pos);
             }
         });
     }
@@ -318,8 +317,8 @@ public final class Lab {
         if (r1 != null) {
             List<Connect.Spot> near = Connect.onto(level, r1, Direction.UP, Moulds.get(Moulds.byPart("3710")), Math.toRadians(30),
                     new Vector3d(r1x + 30 * Math.cos(a), gy + 8, r1z - 30 * Math.sin(a)));
-            if (!near.isEmpty() && putSpot(level, "3710", 1, near.getFirst())) {
-                clicked = near.getFirst();
+            if (!near.isEmpty() && putSpot(level, "3710", 1, dev.studworks.legacy.J21.first(near))) {
+                clicked = dev.studworks.legacy.J21.first(near);
             }
         }
         check(clicked != null && Math.abs(Math.toDegrees(clicked.yaw()) - 37) < 0.01,
@@ -332,7 +331,7 @@ public final class Lab {
             int boxes = 0;
             for (int i = 0; i < 20; i++) {
                 for (BlockPos c : cs) {
-                    if (level.getBlockEntity(c) instanceof BrickCellBlockEntity be) {
+                    if (((Object) level.getBlockEntity(c)) instanceof BrickCellBlockEntity be) {
                         be.invalidateShape();
                         boxes += be.shape(level).toAabbs().size();
                     }
@@ -351,7 +350,7 @@ public final class Lab {
             }
             long t3 = System.nanoTime();
             int quads = 0;
-            if (level.getBlockEntity(at.owned().cell()) instanceof BrickCellBlockEntity owner) {
+            if (((Object) level.getBlockEntity(at.owned().cell())) instanceof BrickCellBlockEntity owner) {
                 List<net.minecraft.world.phys.AABB> covers = new java.util.ArrayList<>();
                 for (Piece p : owner.pieces()) {
                     covers.addAll(p.bodyBoxes());
@@ -415,7 +414,7 @@ public final class Lab {
         Connect.Spot anchored = null;
         if (pinRound != null) {
             List<Connect.Spot> sps = Connect.onto(level, pinRound, Direction.UP, Moulds.get(Moulds.byPart("3710")), 0, new Vector3d(ox + 245, gy + 8, oz + 130), 0);
-            anchored = sps.isEmpty() ? null : sps.getFirst();
+            anchored = sps.isEmpty() ? null : dev.studworks.legacy.J21.first(sps);
         }
         check(anchored != null && Math.abs(anchored.x() - (ox + 280)) < 0.01 && Math.abs(anchored.z() - (oz + 130)) < 0.01,
                 "with its first hole as the anchor, a 1x4 plate puts that hole on the stud aimed at (" + anchored + ")");
@@ -479,7 +478,7 @@ public final class Lab {
                 jBad.put(sm.part() + " has shafts and no way", 1);
             }
             for (int r = 0; r < 2 && !ways.isEmpty(); r++) {
-                dev.studworks.brick.Mould.Joint hj = Moulds.get(ref[r].piece().mould()).pinHoles().getFirst();
+                dev.studworks.brick.Mould.Joint hj = dev.studworks.legacy.J21.first(Moulds.get(ref[r].piece().mould()).pinHoles());
                 Direction fc = Direction.getNearest(hj.ax(), hj.ay(), hj.az());
                 double reach = hj.len() / 2 + 1;
                 Vector3d am = new Vector3d((90 + 20 * r) * L + hj.x() + hj.ax() * reach, jy + hj.y() + hj.ay() * reach, -11 * L + hj.z() + hj.az() * reach);
@@ -494,7 +493,7 @@ public final class Lab {
                     segs.add(seg);
                     for (int deg = 0; deg < 360 && !okSegs.contains(seg); deg += 90) {   // (a wing or a blade beside its axle: turned clear)
                         List<Connect.Spot> sps = Connect.onto(level, ref[r], fc, sm, Math.toRadians(deg), am, an);
-                        if (!sps.isEmpty() && BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned()) == null) {
+                        if (!sps.isEmpty() && BrickWorld.blocked(level, spotPlaced(sm.part(), 0, dev.studworks.legacy.J21.first(sps)).owned()) == null) {
                             ok++;
                             okSegs.add(seg);
                         }
@@ -762,13 +761,13 @@ public final class Lab {
         miniBuild = mini;
         long t0 = System.nanoTime();
         miniAt = new BlockPos(-7, ground, 25);
-        boolean set = BrickWorld.placeAll(level, mini.place(0, BrickWorld.at(tower.getFirst().mould(), tower.getFirst().colour(), -7 * 640 + 40, ground * 640.0, 25 * 640 + 20, new org.joml.Quaternionf(), 32)));
+        boolean set = BrickWorld.placeAll(level, mini.place(0, BrickWorld.at(dev.studworks.legacy.J21.first(tower).mould(), dev.studworks.legacy.J21.first(tower).colour(), -7 * 640 + 40, ground * 640.0, 25 * 640 + 20, new org.joml.Quaternionf(), 32)));
         long t1 = System.nanoTime();
-        int joinedAll = set ? dev.studworks.brick.Assembly.connected(level, BrickWorld.piecesIn(level, miniAt).getFirst()).size() : 0;
+        int joinedAll = set ? dev.studworks.brick.Assembly.connected(level, dev.studworks.legacy.J21.first(BrickWorld.piecesIn(level, miniAt))).size() : 0;
         long t2 = System.nanoTime();
-        int boxes = set && level.getBlockEntity(miniAt) instanceof BrickCellBlockEntity c ? c.shape(level).toAabbs().size() : -1;
+        int boxes = set && ((Object) level.getBlockEntity(miniAt)) instanceof BrickCellBlockEntity c ? c.shape(level).toAabbs().size() : -1;
         long t3 = System.nanoTime();
-        int bytes = set && level.getBlockEntity(miniAt) instanceof BrickCellBlockEntity c ? c.getUpdateTag(level.registryAccess()).sizeInBytes() : 0;
+        int bytes = set && ((Object) level.getBlockEntity(miniAt)) instanceof BrickCellBlockEntity c ? c.getUpdateTag().sizeInBytes() : 0;
         Vec3 eye = new Vec3(-9, ground + 1.6, 23.4), to = new Vec3(-6, ground + 0.2, 26);
         dev.studworks.brick.PieceRay.along(level, eye, to, null);
         long t4 = System.nanoTime();
@@ -865,7 +864,7 @@ public final class Lab {
                         mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
                         mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
                         boolean ground = a[0].y == y0;
-                        if (d.length() > mc.player.blockInteractionRange() - 0.1 || ground && dev.studworks.brick.PieceRay.look(mc.player) != null) {
+                        if (d.length() > mc.player.getBlockReach() - 0.1 || ground && dev.studworks.brick.PieceRay.look(mc.player) != null) {
                             continue;                           // (out of reach, or hidden behind the brick)
                         }
                         if (!ground && s < 16) {
@@ -935,7 +934,7 @@ public final class Lab {
         MinecraftServer server = mc.getSingleplayerServer();
         mc.player.getInventory().selected = have ? BIG_SLOT : 0;
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             p.getInventory().selected = have ? BIG_SLOT : 0;
             p.getInventory().setItem(BIG_SLOT, have ? new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get())
                     : net.minecraft.world.item.ItemStack.EMPTY);
@@ -981,10 +980,10 @@ public final class Lab {
     private static void holdMini(Minecraft mc, boolean full) {
         MinecraftServer server = mc.getSingleplayerServer();
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             var stack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_COPIER.get());
             if (full) {
-                stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(),
+                dev.studworks.legacy.component.Comps.set(stack, dev.studworks.registry.SWRegistry.LIFTED.get(),
                         new dev.studworks.tool.LiftRef(dev.studworks.brick.LiftedBuilds.of(server).add(miniBuild), miniBuild.parts().size()));
             }
             p.getInventory().setItem(p.getInventory().selected, stack);
@@ -1006,7 +1005,7 @@ public final class Lab {
     private static List<BrickWorld.Placed> reorder(List<BrickWorld.Placed> group, BrickWorld.Placed first) {
         List<BrickWorld.Placed> out = new ArrayList<>(group);
         out.removeIf(p -> p.piece() == first.piece());
-        out.addFirst(first);
+        dev.studworks.legacy.J21.addFirst(out, first);
         return out;
     }
 
@@ -1018,7 +1017,7 @@ public final class Lab {
     /** Takes every piece in a box out again. */
     private static void clear(ServerLevel level, AABB box) {
         for (BlockPos pos : BrickWorld.cells(box)) {
-            while (level.getBlockEntity(pos) instanceof BrickCellBlockEntity c && !c.pieces().isEmpty()) {
+            while (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity c && !c.pieces().isEmpty()) {
                 BrickWorld.remove(level, pos, 0);
             }
         }
@@ -1428,7 +1427,7 @@ public final class Lab {
         check(group.size() == 2, "the lifter finds the plate and the brick on it, not the brick beside it (" + group.size() + ")");
         dev.studworks.brick.Assembly lifted = group.isEmpty() ? null : dev.studworks.brick.Assembly.of(group);
         for (BrickWorld.Placed g : group) {
-            if (level.getBlockEntity(g.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+            if (((Object) level.getBlockEntity(g.cell())) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
                 BrickWorld.remove(level, g.cell(), owner.pieces().indexOf(g.piece()));
             }
         }
@@ -1438,8 +1437,8 @@ public final class Lab {
         boolean setDown = false;
         StringBuilder whySet = new StringBuilder(lifted == null ? " (nothing lifted)" : base == null ? " (no base)" : "");
         if (lifted != null && base != null) {
-            for (Connect.Spot sp : Connect.onto(level, base, Direction.UP, Moulds.get(lifted.parts().getFirst().mould()), 0, new Vector3d(ox + 1400, gy + 24, cz + 75))) {
-                var at = BrickWorld.at(lifted.parts().getFirst().mould(), 4, sp.x(), sp.y(), sp.z(), sp.turn(), Piece.DEFAULT_SCALE);
+            for (Connect.Spot sp : Connect.onto(level, base, Direction.UP, Moulds.get(dev.studworks.legacy.J21.first(lifted.parts()).mould()), 0, new Vector3d(ox + 1400, gy + 24, cz + 75))) {
+                var at = BrickWorld.at(dev.studworks.legacy.J21.first(lifted.parts()).mould(), 4, sp.x(), sp.y(), sp.z(), sp.turn(), Piece.DEFAULT_SCALE);
                 var whole = lifted.place(0, at);
                 for (var w : whole) {
                     whySet.append(' ').append(Moulds.get(w.piece().mould()).part()).append(':').append(BrickWorld.blocked(level, w.owned()));
@@ -1463,18 +1462,18 @@ public final class Lab {
         List<BrickWorld.Placed> column = mid == null ? List.of() : dev.studworks.brick.Assembly.connected(level, mid);
         dev.studworks.brick.Assembly big = column.isEmpty() ? null : dev.studworks.brick.Assembly.of(column);
         long t1 = System.nanoTime();
-        boolean lowestFirst = big != null && Math.abs(big.parts().getFirst().y() - (-350 * 8)) < 0.01;
+        boolean lowestFirst = big != null && Math.abs(dev.studworks.legacy.J21.first(big.parts()).y() - (-350 * 8)) < 0.01;
         check(column.size() == tall && lowestFirst, "a build of " + tall + " pieces is lifted whole (" + column.size() + "), its lowest piece first ("
-                + (big == null ? "-" : big.parts().getFirst().y()) + "), found in " + (t1 - t0) / 1_000_000 + " ms");
+                + (big == null ? "-" : dev.studworks.legacy.J21.first(big.parts()).y()) + "), found in " + (t1 - t0) / 1_000_000 + " ms");
         boolean bigDown = false;
         if (big != null) {
             for (BrickWorld.Placed g : column) {
-                if (level.getBlockEntity(g.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+                if (((Object) level.getBlockEntity(g.cell())) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
                     BrickWorld.remove(level, g.cell(), owner.pieces().indexOf(g.piece()));
                 }
             }
             long t2 = System.nanoTime();
-            var at = BrickWorld.at(big.parts().getFirst().mould(), 0, ox + 1530, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            var at = BrickWorld.at(dev.studworks.legacy.J21.first(big.parts()).mould(), 0, ox + 1530, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
             bigDown = BrickWorld.placeAll(level, big.place(0, at));
             pieceCount += bigDown ? tall : 0;
             Studworks.LOGGER.info("Lab timing: setting down a {}-piece build took {} ms", tall, (System.nanoTime() - t2) / 1_000_000);
@@ -1485,8 +1484,8 @@ public final class Lab {
         var lifterStack = new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
         boolean twice = false;
         if (lifted != null) {
-            var one = BrickWorld.at(lifted.parts().getFirst().mould(), 4, ox + 1600, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
-            var two = BrickWorld.at(lifted.parts().getFirst().mould(), 4, ox + 1700, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            var one = BrickWorld.at(dev.studworks.legacy.J21.first(lifted.parts()).mould(), 4, ox + 1600, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
+            var two = BrickWorld.at(dev.studworks.legacy.J21.first(lifted.parts()).mould(), 4, ox + 1700, gy, cz + 75, new org.joml.Quaternionf(), Piece.DEFAULT_SCALE);
             twice = BrickWorld.placeAll(level, lifted.place(0, one)) && BrickWorld.placeAll(level, lifted.place(0, two));
         }
         // The user's stuck pair, as their save had it (2026-12-21): a 4L bar standing on the ground turned half round, a 1x1
@@ -1526,7 +1525,7 @@ public final class Lab {
             Connect.Spot tilted = null;
             if (hTop != null) {
                 BrickWorld.Placed topP = placedAt(level, hTop.x(), hTop.y(), hTop.z(), "3938");
-                if (topP != null && level.getBlockEntity(topP.cell()) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
+                if (topP != null && ((Object) level.getBlockEntity(topP.cell())) instanceof dev.studworks.brick.BrickCellBlockEntity owner) {
                     BrickWorld.remove(level, topP.cell(), owner.pieces().indexOf(topP.piece()));
                 }
                 boolean intoWall = false;
@@ -1855,7 +1854,7 @@ public final class Lab {
                                 }
                                 swTried++;
                                 List<Connect.Spot> sps = Connect.onto(level, tgt, fc, sm, 0, am, an);
-                                String w2 = sps.isEmpty() ? "no place" : BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps.getFirst()).owned());
+                                String w2 = sps.isEmpty() ? "no place" : BrickWorld.blocked(level, spotPlaced(sm.part(), 0, dev.studworks.legacy.J21.first(sps)).owned());
                                 // a part drawn from its file (a panel's tab, a wing, a blind hole): each hole must take a pin or an
                                 // axle some way, from some side; some ways meet its own curved shape, as on the real part
                                 // (and a round one an axle too: an axle turns freely in a round hole, as the user found
@@ -2114,7 +2113,7 @@ public final class Lab {
                 if (!ok) {
                     List<Connect.Spot> sps6 = Connect.onto(level, six, Direction.UP, sm, 0, new Vector3d(bx6, by6 + 8, bz6));
                     sBad.merge(sm.part() + " onto a 6x6 plate (" + sps6.size() + " places" + (sps6.isEmpty() ? "" : ", first: "
-                            + BrickWorld.blocked(level, spotPlaced(sm.part(), 0, sps6.getFirst()).owned()) + String.format(" at %.0f %.0f %.0f", sps6.getFirst().x() - bx6, sps6.getFirst().y() - by6, sps6.getFirst().z() - bz6)) + ")", 1, Integer::sum);
+                            + BrickWorld.blocked(level, spotPlaced(sm.part(), 0, dev.studworks.legacy.J21.first(sps6)).owned()) + String.format(" at %.0f %.0f %.0f", dev.studworks.legacy.J21.first(sps6).x() - bx6, dev.studworks.legacy.J21.first(sps6).y() - by6, dev.studworks.legacy.J21.first(sps6).z() - bz6)) + ")", 1, Integer::sum);
                 }
             }
             // Real misses: the leaves rise round 32607's stud and 32828's bar stands on its stud (a 1x1 plate's corners meet
@@ -2138,6 +2137,39 @@ public final class Lab {
             StringBuilder sb = new StringBuilder();
             sBad.forEach((k, v) -> sb.append(" [").append(k).append(']'));
             check(six != null && sBad.isEmpty(), "a 1x1 plate goes on every top stud of every piece, and every piece with stud holes onto a 6x6 plate (" + sBad.size() + " misses of " + sTried + ")" + sb);
+        }
+        // Windows and door frames, whose files draw their outer studs by hand (they were taken for body, so nothing went on
+        // top; found by the mod page's cottage, 2026-12-22): a brick across the whole top of each.
+        {
+            StringBuilder tBad = new StringBuilder();
+            String[][] frames = {{"60594", "3010"}, {"60596", "3010"}, {"57894", "3010"}, {"3853", "3010"}, {"60598", "3001"}, {"60599", "3001"}, {"60593", "3004"},
+                    {"60592", "3004"}};
+            for (int i = 0; i < frames.length; i++) {
+                dev.studworks.brick.Mould frame = Moulds.get(Moulds.byPart(frames[i][0]));
+                double px = (150 + 8 * i) * L, py = gy + 60 * L, pz = -16 * L;
+                put(level, frames[i][0], 1, px, py, pz, 0);
+                put(level, frames[i][1], 2, px, py + frame.height(), pz, 0);
+                if (placedAt(level, px, py, pz, frames[i][0]) == null || placedAt(level, px, py + frame.height(), pz, frames[i][1]) == null) {
+                    tBad.append(' ').append(frames[i][0]);
+                }
+            }
+            check(tBad.isEmpty(), "a brick goes across the whole top of every window and door frame:" + tBad);
+        }
+        // A file's colours: the palette's own codes as they are, others by LDraw's own list of colours to the nearest.
+        try {
+            java.util.Map<Integer, String> want = java.util.Map.of(43, "trans_light_blue", 47, "trans_clear", 4, "red", 41, "trans_", 383, "", 45, "trans_");
+            StringBuilder cBad2 = new StringBuilder();
+            for (var e : want.entrySet()) {
+                var one = dev.studworks.instructions.LDrawReader.read("colours.ldr",
+                        ("1 " + e.getKey() + " 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String got = dev.studworks.brick.Palette.get(dev.studworks.legacy.J21.first(dev.studworks.legacy.J21.first(one.steps())).colour()).key();
+                if (!got.startsWith(e.getValue())) {
+                    cBad2.append(' ').append(e.getKey()).append(" as ").append(got);
+                }
+            }
+            check(cBad2.isEmpty(), "a set's colours come in as themselves or the nearest there is:" + cBad2);
+        } catch (java.io.IOException e) {
+            check(false, "a set's colours come in: " + e);
         }
         // Flat cv_curved pieces on a big cv_plate: a 1x1 cv_plate goes on every free stud inside their arc (after the user's look,
         // 2026-12-22: placing inside the arc was refused one stud short of the curve).
@@ -2233,7 +2265,7 @@ public final class Lab {
         if (lifted != null) {
             // A copy set down a quarter turned, its first piece's origin on a block's corner (as the user's were), under the
             // take_copy view's aim.
-            var turned = BrickWorld.at(lifted.parts().getFirst().mould(), 4, 46 * L, gy, -9.5 * L,
+            var turned = BrickWorld.at(dev.studworks.legacy.J21.first(lifted.parts()).mould(), 4, 46 * L, gy, -9.5 * L,
                     new org.joml.Quaternionf().rotationY((float) (Math.PI / 2)), Piece.DEFAULT_SCALE);
             BrickWorld.placeAll(level, lifted.place(0, turned));
         }
@@ -2244,7 +2276,7 @@ public final class Lab {
         try {
             var set = dev.studworks.instructions.LDrawReader.parse("slope_test.ldr", String.join("\n",
                     "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat", "1 14 0 -24 10 1 0 0 0 1 0 0 0 1 3039.dat"));
-            var parts = set.steps().getFirst();
+            var parts = dev.studworks.legacy.J21.first(set.steps());
             var brickP = parts.get(0);
             var slopeP = parts.get(1);
             check(slopeP.mould() == Moulds.byPart("3039") && Math.abs(slopeP.x() - brickP.x()) < 0.01 && Math.abs(slopeP.z() - brickP.z()) < 0.01
@@ -2338,7 +2370,7 @@ public final class Lab {
     private static void build(ServerLevel level) {
         var commands = level.getServer().getCommands();
         var source = level.getServer().createCommandSourceStack().withSuppressedOutput();
-        for (String c : List.of("gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "time set 6000",
+        for (String c : List.of("gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false", "time set 6000",
                 "weather clear")) {
             commands.performPrefixedCommand(source, c);
         }
@@ -2408,7 +2440,7 @@ public final class Lab {
         put(level, "3031", 3, -6 * L, gy, -6 * L, 0);
         int named = 0;
         for (BlockPos pos : List.of(new BlockPos(-7, ground, -7), new BlockPos(-6, ground, -7), new BlockPos(-7, ground, -6), new BlockPos(-6, ground, -6))) {
-            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity c && !c.owners().isEmpty()) {
+            if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity c && !c.owners().isEmpty()) {
                 named++;
             }
         }
@@ -2442,7 +2474,7 @@ public final class Lab {
         sign(level, 0, ground, 1, "Hold a piece:", "right-click places", "left-click takes", "R turns, V anchor");
         // The Instruction Book's corner (x -12..-8, z 4..8): a book in the hotbar's second slot.
         bookBase = new BlockPos(-10, ground, 6);
-        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        ServerPlayer player = dev.studworks.legacy.J21.first(level.getServer().getPlayerList().getPlayers());
         player.getInventory().setItem(BOOK_SLOT, new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get()));
         sign(level, -12, ground, 4, "Instruction Book:", "right-click it to", "import test_car", "then place its base");
         pressBinCorner(level, player);
@@ -2518,7 +2550,7 @@ public final class Lab {
                 new View("press_screen", new Vec3(-16, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, pressPos)),
                 new View("bin_screen", new Vec3(-18, ground + 1.8, 4.2), 0f, 30f, mc -> openMenu(mc, binPos)),
                 new View("makers", new Vec3(-17, ground + 1.8, 3.4), 0f, 25f, mc -> mc.getSingleplayerServer().execute(() ->
-                        mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst().closeContainer())),
+                        dev.studworks.legacy.J21.first(mc.getSingleplayerServer().getPlayerList().getPlayers()).closeContainer())),
                 new View("anchor_aim", new Vec3(23.125, ground + 1.7, -6.799), 0f, 60f, mc -> {
                     holdPiece(mc, Moulds.byPart("3710"), 1);
                     Placing.setAngle(0);
@@ -2551,7 +2583,7 @@ public final class Lab {
                     int index = h.index();
                     server.execute(() -> {
                         var sl = server.overworld();
-                        if (!(sl.getBlockEntity(h.owner()) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
+                        if (!(((Object) sl.getBlockEntity(h.owner())) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
                             takeCopy = "no cell at the owner on the server " + h.owner();
                         } else if (index < 0 || index >= cell.pieces().size()) {
                             takeCopy = "index " + index + " out of " + cell.pieces().size();
@@ -2561,12 +2593,12 @@ public final class Lab {
                             takeCopy = "same on both";
                         }
                     });
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+                    dev.studworks.legacy.net.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
                 }),
                 new View("take_copy_after", new Vec3(46.0, ground + 1.7, -10.3), 0f, 62f, mc -> {
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> {
-                        boolean still = server.overworld().getBlockEntity(takeCopyOwner) instanceof dev.studworks.brick.BrickCellBlockEntity cell
+                        boolean still = ((Object) server.overworld().getBlockEntity(takeCopyOwner)) instanceof dev.studworks.brick.BrickCellBlockEntity cell
                                 && takeCopyPiece != null && cell.pieces().contains(takeCopyPiece);
                         takeCopy = (still ? "still there (" : "taken (") + takeCopy + ")";
                     });
@@ -2748,7 +2780,7 @@ public final class Lab {
                     mc.player.getInventory().selected = BOOK_SLOT;
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> {
-                        ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                        ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
                         p.getInventory().selected = BOOK_SLOT;
                         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,
                                 PieceItem.stack(Moulds.byPart("3069b"), dev.studworks.brick.Palette.byLdraw(47), 16));
@@ -2759,7 +2791,7 @@ public final class Lab {
                 new View("book_offhand_placed", new Vec3(-5.5, eyeY + 0.6, 1.0), 0f, 50f, mc -> {
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> {
-                        ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                        ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
                         var d = dev.studworks.instructions.InstructionBook.data(p.getInventory().getItem(BOOK_SLOT));
                         int tiles = p.getOffhandItem().getCount();
                         offhandResult = (d.base().isPresent() && tiles == 16 && d.step() == 0 ? "ok" : "wrong") + ": base " + d.base() + ", step " + d.step()
@@ -2779,14 +2811,14 @@ public final class Lab {
                 }),
                 new View("big_step", new Vec3(-45, ground + 2.4, 12), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> {
                     // (into the off hand: the book a player builds from first, before the little car's in the hotbar)
-                    ServerPlayer p = mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst();
+                    ServerPlayer p = dev.studworks.legacy.J21.first(mc.getSingleplayerServer().getPlayerList().getPlayers());
                     p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, p.getInventory().getItem(BIG_SLOT).copy());
                     p.getInventory().setItem(BIG_SLOT, net.minecraft.world.item.ItemStack.EMPTY);
                 })),
                 new View("big_done", new Vec3(-45, ground + 2.4, 12), 0f, 30f, mc -> {
                     bookTimes(mc, "its step");
                     bigBook(mc, false);
-                    mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst()
+                    mc.getSingleplayerServer().execute(() -> dev.studworks.legacy.J21.first(mc.getSingleplayerServer().getPlayerList().getPlayers())
                             .setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY));
                 }),
                 // (last: they leave the creative inventory open)
@@ -2840,7 +2872,7 @@ public final class Lab {
             java.util.Map<String, Integer> heavy = new java.util.TreeMap<>();
             java.util.Map<String, Long> slow = new java.util.HashMap<>();
             for (BlockPos cp : BlockPos.betweenClosed(new BlockPos(138, ground + 8, -440), new BlockPos(250, ground + 12, -8))) {
-                if (level.getBlockEntity(cp) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
+                if (((Object) level.getBlockEntity(cp)) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
                     cell.invalidateShape();
                     long c0 = System.nanoTime();
                     int n = cell.shape(level).toAabbs().size();
@@ -2914,7 +2946,7 @@ public final class Lab {
         var turned = parsed.steps().get(3).get(0);
         var box = dev.studworks.instructions.Model.place(turned, bookBase, 0, 4).box();
         check(Math.abs(box.getXsize() - 0.25) < 1e-3 && Math.abs(box.getZsize() - 0.5) < 1e-3, "the turned 1x2 lies across (" + box + ")");
-        var book = level.getServer().getPlayerList().getPlayers().getFirst().getInventory().getItem(BOOK_SLOT);
+        var book = dev.studworks.legacy.J21.first(level.getServer().getPlayerList().getPlayers()).getInventory().getItem(BOOK_SLOT);
         var data = dev.studworks.instructions.InstructionBook.data(book);
         check(data.hasSet() && dev.studworks.instructions.Library.of(level.getServer()).get(data.set()) != null,
                 "the server kept the set and the book names it (" + data.name() + ")");
@@ -2990,7 +3022,7 @@ public final class Lab {
             menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MOULD + Moulds.byPart("3001"));
             menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MAKE);
             var out = press.inventory().getItem(dev.studworks.make.BrickPressBlockEntity.OUTPUT);
-            check(out.getCount() == 10 && out.getItem() instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(out) == 2
+            check(out.getCount() == 10 && ((Object) out.getItem()) instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(out) == 2
                             && press.materials().plastic() == 4 && press.materials().dye(net.minecraft.world.item.DyeColor.RED) == 7,
                     "making a batch gave 10 red 2x4 bricks for 1 plastic and 1 red dye unit (" + out + ")");
             menu.clickMenuButton(player, dev.studworks.make.BrickPressMenu.BUTTON_MOULD + Moulds.byPart("91405"));
@@ -3023,7 +3055,7 @@ public final class Lab {
                 for (boolean one : new boolean[] {true, false}) {
                     binMenu.clickMenuButton(player, dev.studworks.make.BrickBinMenu.take(m, c, one));
                     var got = player.getInventory().getItem(0);
-                    if (!(got.getItem() instanceof PieceItem pi) || pi.mould() != m || PieceItem.colour(got) != c || got.getCount() != (one ? 1 : 2)) {
+                    if (!(((Object) got.getItem()) instanceof PieceItem pi) || pi.mould() != m || PieceItem.colour(got) != c || got.getCount() != (one ? 1 : 2)) {
                         binWrong.append(' ').append(m);
                     }
                     player.getInventory().clearContent();
@@ -3065,12 +3097,12 @@ public final class Lab {
 
     /** The bin hands a survival player step 2's red 2x4, making a batch of 10 from its materials (9 kept). */
     private static void binStep(ServerLevel level) {
-        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        ServerPlayer player = dev.studworks.legacy.J21.first(level.getServer().getPlayerList().getPlayers());
         var bin = (dev.studworks.make.BrickBinBlockEntity) level.getBlockEntity(binPos);
         var mainBook = player.getInventory().getItem(BOOK_SLOT);
         var d = dev.studworks.instructions.InstructionBook.data(mainBook);
         var other = new net.minecraft.world.item.ItemStack(SWRegistry.INSTRUCTION_BOOK.get());
-        other.set(SWRegistry.BOOK.get(), new dev.studworks.instructions.BookData(d.set(), d.name(), 1, java.util.Optional.of(new BlockPos(-10, ground, 12)), 0, 4));
+        dev.studworks.legacy.component.Comps.set(other, SWRegistry.BOOK.get(), new dev.studworks.instructions.BookData(d.set(), d.name(), 1, java.util.Optional.of(new BlockPos(-10, ground, 12)), 0, 4));
         player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, other);
         int redBefore = bin.stock().getOrDefault(dev.studworks.make.BrickBinBlockEntity.key(Moulds.byPart("3001"), 2), 0);
         int plasticBefore = bin.materials().plastic();
@@ -3083,7 +3115,7 @@ public final class Lab {
         int got = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             var st = player.getInventory().getItem(i);
-            if (st.getItem() instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(st) == 2) {
+            if (((Object) st.getItem()) instanceof PieceItem pi && pi.mould() == Moulds.byPart("3001") && PieceItem.colour(st) == 2) {
                 got += st.getCount();
                 player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
             }
@@ -3100,7 +3132,7 @@ public final class Lab {
         MinecraftServer server = mc.getSingleplayerServer();
         if (server != null) {
             server.execute(() -> {
-                ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+                ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
                 p.getInventory().setItem(p.getInventory().selected, PieceItem.stack(mould, colour, 16));
             });
         }
@@ -3122,7 +3154,7 @@ public final class Lab {
         int index = h.index();
         server.execute(() -> {
             var sl = server.overworld();
-            if (!(sl.getBlockEntity(h.owner()) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
+            if (!(((Object) sl.getBlockEntity(h.owner())) instanceof dev.studworks.brick.BrickCellBlockEntity cell)) {
                 TAKES.put(name, "no cell at the owner on the server " + h.owner());
             } else if (index < 0 || index >= cell.pieces().size() || !cell.pieces().get(index).equals(h.piece())) {
                 TAKES.put(name, "server's list differs at " + index + ": " + cell.pieces() + " vs client's " + h.piece());
@@ -3130,14 +3162,14 @@ public final class Lab {
                 TAKES.put(name, "aimed at " + Moulds.get(h.piece().mould()).key() + ", same on both");
             }
         });
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+        dev.studworks.legacy.net.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
     }
 
     private static void takeAfter(Minecraft mc, String name) {
         MinecraftServer server = mc.getSingleplayerServer();
         server.execute(() -> {
             Object[] t = TAKE_PIECES.get(name);
-            boolean still = t != null && server.overworld().getBlockEntity((BlockPos) t[0]) instanceof dev.studworks.brick.BrickCellBlockEntity cell
+            boolean still = t != null && ((Object) server.overworld().getBlockEntity((BlockPos) t[0])) instanceof dev.studworks.brick.BrickCellBlockEntity cell
                     && cell.pieces().contains(t[1]);
             TAKES.put(name, (still ? "still there (" : t == null ? "(" : "taken (") + TAKES.getOrDefault(name, "?") + "; server: "
                     + dev.studworks.network.SWNetwork.refused + "; aimed piece " + (t == null ? "-" : t[1] + " in " + t[0]) + ")");
@@ -3156,21 +3188,21 @@ public final class Lab {
             return;
         }
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             var stack = new net.minecraft.world.item.ItemStack(copier ? dev.studworks.registry.SWRegistry.BUILD_COPIER.get()
                     : dev.studworks.registry.SWRegistry.BUILD_LIFTER.get());
             dev.studworks.brick.Assembly small = new dev.studworks.brick.Assembly(List.of(
                     new Piece(Moulds.byPart("3020"), 4, 0, 0, 0, 0, 0, 0, 1, Piece.DEFAULT_SCALE),
                     new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE)));
             String id = dev.studworks.brick.LiftedBuilds.of(server).add(small);
-            stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, 2));
+            dev.studworks.legacy.component.Comps.set(stack, dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, 2));
             p.getInventory().setItem(p.getInventory().selected, stack);
         });
     }
 
     /** Fills hotbar slots 2.. with these parts (to see their icons), emptying the rest of them. */
     /** Opens the creative inventory on a tab (JEI's list beside it, if JEI is in the run's mods). */
-    private static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
+    static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
         var screen = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true);
         mc.setScreen(screen);
         try {
@@ -3188,7 +3220,7 @@ public final class Lab {
         List<Integer> clear = java.util.stream.IntStream.range(0, dev.studworks.brick.Palette.ALL.size())
                 .filter(i -> dev.studworks.brick.Palette.get(i).transparent()).boxed().toList();
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             for (int i = 0; i < 9; i++) {
                 if (i != BOOK_SLOT) {
                     p.getInventory().setItem(i, have ? PieceItem.stack(Moulds.byPart("3001"), clear.get(i % clear.size()), 1)
@@ -3201,7 +3233,7 @@ public final class Lab {
     private static void hotbar(Minecraft mc, List<String> parts) {
         MinecraftServer server = mc.getSingleplayerServer();
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             for (int i = 2; i < 9; i++) {
                 p.getInventory().setItem(i, i - 2 < parts.size() ? PieceItem.stack(Moulds.byPart(parts.get(i - 2)), 2, 1)
                         : net.minecraft.world.item.ItemStack.EMPTY);
@@ -3216,7 +3248,7 @@ public final class Lab {
             return;
         }
         server.execute(() -> {
-            ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer p = dev.studworks.legacy.J21.first(server.getPlayerList().getPlayers());
             p.getInventory().setItem(p.getInventory().selected, mould < 0 ? net.minecraft.world.item.ItemStack.EMPTY : PieceItem.stack(mould, 3, 16));
         });
     }
@@ -3225,7 +3257,7 @@ public final class Lab {
     private static void sign(ServerLevel level, int x, int y, int z, String... lines) {
         BlockPos at = new BlockPos(x, y, z);
         level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8), 3);
-        if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
+        if (((Object) level.getBlockEntity(at)) instanceof SignBlockEntity sign) {
             SignText text = sign.getText(true);
             for (int i = 0; i < Math.min(4, lines.length); i++) {
                 text = text.setMessage(i, Component.literal(lines[i]));

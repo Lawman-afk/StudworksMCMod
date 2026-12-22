@@ -33,7 +33,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     @Override
     protected void renderBg(net.minecraft.client.gui.GuiGraphics gg_, float partial_, int mouseX_, int mouseY_) {}
 
-    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_bin.png");
+    static final ResourceLocation TEXTURE = new ResourceLocation(Studworks.MODID, "textures/gui/brick_bin.png");
     // Layout (mirrored from tools/gui.py).
     private static final int W = 176, H = 234;
     private static final int SEARCH_X = 7, SEARCH_Y = 38, SEARCH_W = 140, SEARCH_H = 12;
@@ -68,7 +68,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
         search.setBordered(false);
         search.setMaxLength(40);
         search.setTextColor(ScreenBits.TEXT_LIGHT);
-        search.setHint(Component.translatable("studworks.screen.search_pieces").withColor(ScreenBits.TEXT_HINT));
+        search.setHint(Component.translatable("studworks.screen.search_pieces").withStyle(s_ -> s_.withColor(ScreenBits.TEXT_HINT)));
         search.setValue(query);
         search.setResponder(s -> {
             query = s;
@@ -145,9 +145,8 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
         return n;
     }
 
-    @Override
     public void renderBackground(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
-        super.renderBackground(g.unwrap(), mouseX, mouseY, partial);
+        super.renderBackground(g.unwrap());
         layout();
         scroll = Math.min(scroll, maxScroll());
         int x = leftPos, y = topPos;
@@ -192,14 +191,15 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        this.renderBackground(g.unwrap(), mouseX, mouseY, partial);   // (1.20.1's Screen.render draws no background)
         super.render(g.unwrap(), mouseX, mouseY, partial);
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18)) {
                 Entry e = shown.get(scroll * COLS + i);
                 g.setTooltipForNextFrame(font, List.of(PieceItem.stack(e.mould(), e.colour(), 1).getHoverName(),
-                        Component.translatable("studworks.screen.part", Moulds.get(e.mould()).part()).withColor(ScreenBits.TEXT_HINT),
-                        Component.translatable("studworks.bin.take_hint").withColor(ScreenBits.TEXT_HINT)), java.util.Optional.empty(), mouseX, mouseY);
+                        Component.translatable("studworks.screen.part", Moulds.get(e.mould()).part()).withStyle(s_ -> s_.withColor(ScreenBits.TEXT_HINT)),
+                        Component.translatable("studworks.bin.take_hint").withStyle(s_ -> s_.withColor(ScreenBits.TEXT_HINT))), java.util.Optional.empty(), mouseX, mouseY);
             }
         }
     }
@@ -239,12 +239,12 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double x, double y, double scrollY) { double scrollX = 0;
         if (ScreenBits.in(x, y, leftPos + GRID_X, topPos + GRID_Y, COLS * 18 + 14, ROWS * 18 + 2)) {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
             return true;
         }
-        return super.mouseScrolled(x, y, scrollX, scrollY);
+        return super.mouseScrolled(x, y, scrollY);
     }
 
     @Override

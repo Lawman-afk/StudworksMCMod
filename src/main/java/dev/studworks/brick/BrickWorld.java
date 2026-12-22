@@ -66,16 +66,16 @@ public final class BrickWorld {
 
     /** As {@link #piecesIn}, with each piece's box and true boxes kept by its cell (a miniature's cell holds thousands). */
     static List<BrickCellBlockEntity.Held> heldIn(BlockGetter level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell)) {
+        if (!(((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell)) {
             return List.of();
         }
         List<BlockPos> owners = cell.owners();
         if (owners.size() == 1) {
-            return level.getBlockEntity(owners.getFirst()) instanceof BrickCellBlockEntity owner ? owner.held() : List.of();
+            return ((Object) level.getBlockEntity(dev.studworks.legacy.J21.first(owners))) instanceof BrickCellBlockEntity owner ? owner.held() : List.of();
         }
         List<BrickCellBlockEntity.Held> out = new ArrayList<>();
         for (BlockPos o : owners) {
-            if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+            if (((Object) level.getBlockEntity(o)) instanceof BrickCellBlockEntity owner) {
                 out.addAll(owner.held());
             }
         }
@@ -90,7 +90,7 @@ public final class BrickWorld {
         }
         List<BrickCellBlockEntity.Held> out = new ArrayList<>();
         for (BlockPos o : owners) {
-            if (!o.equals(except) && level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+            if (!o.equals(except) && ((Object) level.getBlockEntity(o)) instanceof BrickCellBlockEntity owner) {
                 owner.near(box, out);
             }
         }
@@ -110,7 +110,7 @@ public final class BrickWorld {
     private static List<BlockPos> owners(BlockGetter level, AABB box) {
         List<BlockPos> out = new ArrayList<>(4);
         for (BlockPos pos : cells(box)) {
-            if (level.getBlockState(pos).is(SWRegistry.CELL.get()) && level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            if (level.getBlockState(pos).is(SWRegistry.CELL.get()) && ((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                 cell.eachOwner(o -> {
                     if (!out.contains(o)) {
                         out.add(o);
@@ -124,9 +124,9 @@ public final class BrickWorld {
     /** The pieces reaching into a block that a ray may meet. */
     static List<BrickCellBlockEntity.Held> heldAlong(BlockGetter level, BlockPos pos, net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to) {
         List<BrickCellBlockEntity.Held> out = new ArrayList<>();
-        if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+        if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
             cell.eachOwner(o -> {
-                if (level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                if (((Object) level.getBlockEntity(o)) instanceof BrickCellBlockEntity owner) {
                     owner.along(from, to, 6, out);
                 }
             });
@@ -304,7 +304,7 @@ public final class BrickWorld {
 
     private static void sync(Level level, java.util.Set<BlockPos> touched) {
         for (BlockPos pos : touched) {
-            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                 cell.sync();
             }
         }
@@ -354,12 +354,12 @@ public final class BrickWorld {
                 level.setBlock(pos, SWRegistry.CELL.get().defaultBlockState(), Block.UPDATE_ALL);
             }
         }
-        if (!(level.getBlockEntity(placed.cell()) instanceof BrickCellBlockEntity owner)) {
+        if (!(((Object) level.getBlockEntity(placed.cell())) instanceof BrickCellBlockEntity owner)) {
             return false;
         }
         owner.addPiece(placed.piece());
         for (BlockPos pos : cells) {
-            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                 cell.addOwner(placed.cell());
             }
         }
@@ -370,7 +370,7 @@ public final class BrickWorld {
 
     /** Takes the piece at {@code index} of the cell at {@code ownerPos} out of the world (server); returns it, or null. */
     public static @Nullable Piece remove(Level level, BlockPos ownerPos, int index) {
-        if (!(level.getBlockEntity(ownerPos) instanceof BrickCellBlockEntity owner) || index < 0 || index >= owner.pieces().size()) {
+        if (!(((Object) level.getBlockEntity(ownerPos)) instanceof BrickCellBlockEntity owner) || index < 0 || index >= owner.pieces().size()) {
             return null;
         }
         Piece piece = owner.removePiece(index);
@@ -387,7 +387,7 @@ public final class BrickWorld {
             byOwner.computeIfAbsent(g.cell(), k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(g.piece());
         }
         byOwner.forEach((ownerPos, gone) -> {
-            if (level.getBlockEntity(ownerPos) instanceof BrickCellBlockEntity owner) {
+            if (((Object) level.getBlockEntity(ownerPos)) instanceof BrickCellBlockEntity owner) {
                 java.util.Set<BlockPos> cells = new java.util.LinkedHashSet<>();
                 for (Piece p : gone) {
                     cells.addAll(cells(new Placed(ownerPos, p).box()));
@@ -403,7 +403,7 @@ public final class BrickWorld {
     private static void tidy(Level level, BrickCellBlockEntity owner, java.util.Set<BlockPos> cells) {
         BlockPos ownerPos = owner.getBlockPos();
         for (BlockPos pos : cells) {
-            if (!(level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell)) {
+            if (!(((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell)) {
                 continue;
             }
             // Does any other piece of this owner still reach in here?
@@ -438,7 +438,7 @@ public final class BrickWorld {
                 doomed.add(new Placed(pos, p));
             }
             for (BlockPos o : cell.owners()) {
-                if (!o.equals(pos) && level.getBlockEntity(o) instanceof BrickCellBlockEntity owner) {
+                if (!o.equals(pos) && ((Object) level.getBlockEntity(o)) instanceof BrickCellBlockEntity owner) {
                     for (Piece p : owner.pieces()) {
                         if (new Placed(o, p).box().deflate(1e-4).intersects(new AABB(pos))) {
                             doomed.add(new Placed(o, p));
@@ -447,7 +447,7 @@ public final class BrickWorld {
                 }
             }
             for (Placed d : doomed) {
-                if (level.getBlockEntity(d.cell()) instanceof BrickCellBlockEntity owner) {
+                if (((Object) level.getBlockEntity(d.cell())) instanceof BrickCellBlockEntity owner) {
                     int index = owner.pieces().indexOf(d.piece());
                     if (index >= 0) {
                         remove(level, d.cell(), index);
@@ -478,7 +478,7 @@ public final class BrickWorld {
             }
         }
         below.forEach((o, under) -> {                           // (each cell once, however many pieces are on it)
-            if (level.getBlockEntity(o) instanceof BrickCellBlockEntity cell) {
+            if (((Object) level.getBlockEntity(o)) instanceof BrickCellBlockEntity cell) {
                 cell.refreshModel(under);
             }
         });
@@ -495,7 +495,7 @@ public final class BrickWorld {
             covered.addAll(cells(new Placed(ownerPos, p).box()));
         }
         for (BlockPos pos : covered) {
-            if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+            if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                 cell.invalidateShape();
                 if (!pos.equals(ownerPos)) {
                     cell.redraw();

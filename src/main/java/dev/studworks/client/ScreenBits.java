@@ -17,8 +17,8 @@ import net.minecraft.sounds.SoundEvents;
 final class ScreenBits {
     /** Minecraft's container text colours. */
     static final int TEXT = 0xFF404040, TEXT_LIGHT = 0xFFE0E0E0, TEXT_HINT = 0xFF8A8A8A;
-    static final ResourceLocation SCROLLER = ResourceLocation.withDefaultNamespace("container/stonecutter/scroller");
-    static final ResourceLocation SCROLLER_OFF = ResourceLocation.withDefaultNamespace("container/stonecutter/scroller_disabled");
+    static final ResourceLocation SCROLLER = new ResourceLocation("container/stonecutter/scroller");
+    static final ResourceLocation SCROLLER_OFF = new ResourceLocation("container/stonecutter/scroller_disabled");
     static final int THUMB_W = 12, THUMB_H = 15;
 
     private ScreenBits() {}

@@ -4,7 +4,7 @@ import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -49,20 +49,20 @@ public class BrickPressMenu extends AbstractContainerMenu {
         }
     }
 
-    public static BrickPressMenu client(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
+    public static BrickPressMenu client(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
-        if (!(playerInventory.player.level().getBlockEntity(pos) instanceof BrickPressBlockEntity press)) {
+        if (!(((Object) playerInventory.player.level().getBlockEntity(pos)) instanceof BrickPressBlockEntity press)) {
             throw new IllegalStateException("No Brick Press at " + pos);
         }
         return new BrickPressMenu(containerId, playerInventory, press, new SimpleContainerData(BrickPressBlockEntity.DATA_COUNT));
     }
 
     public int mould() {
-        return Math.clamp(data.get(BrickPressBlockEntity.DATA_MOULD), 0, Moulds.ALL.size() - 1);
+        return dev.studworks.legacy.J21.clamp(data.get(BrickPressBlockEntity.DATA_MOULD), 0, Moulds.ALL.size() - 1);
     }
 
     public int colour() {
-        return Math.clamp(data.get(BrickPressBlockEntity.DATA_COLOUR), 0, Palette.ALL.size() - 1);
+        return dev.studworks.legacy.J21.clamp(data.get(BrickPressBlockEntity.DATA_COLOUR), 0, Palette.ALL.size() - 1);
     }
 
     public int plastic() {

@@ -230,3 +230,24 @@ still 4182 4183
 # doors of a closed box: outward only
 out 4345b 4346
 out 4532 4533
+# Studs a file draws by hand instead of using LDraw's stud (cut beside a hinge, or with their own bore): the part, the
+# stud's foot (LDraw units, its frame), the bore's depth from its top (0: a solid stud).
+cutstud 60594 -30 0 0 0
+cutstud 60594 30 0 0 0
+cutstud 60596 -30 0 0 0
+cutstud 60596 30 0 0 0
+cutstud 60598 -30 0 -10 0
+cutstud 60598 30 0 -10 0
+cutstud 60599 -30 0 -10 0
+cutstud 60599 30 0 -10 0
+cutstud 57894 -30 0 0 0
+cutstud 57894 30 0 0 0
+cutstud 3853 -30 0 0 0
+cutstud 3853 30 0 0 0
+cutstud 42445 0 0 90 12
+cutstud 87617 0 -90 0 8
+cutstud 3742 0 0 0 0
+cutstud 2850b -10 0 -10 0
+cutstud 2850b -10 0 10 0
+cutstud 2850b 10 0 -10 0
+cutstud 2850b 10 0 10 0

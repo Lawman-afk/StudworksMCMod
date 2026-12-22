@@ -23,8 +23,8 @@ import dev.studworks.port.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelProperty;
 
 /**
  * A brick cell (DESIGN §8): the pieces that start in this block, and the cells whose pieces reach into it (its
@@ -113,7 +113,7 @@ public class BrickCellBlockEntity extends BlockEntity {
 
     /** The slab a coordinate falls in; what reaches past this block counts in the outermost (so does a question out there). */
     private static int slab(double v) {
-        return (int) Math.clamp(Math.floor(v * SLABS), 0, SLABS - 1);
+        return (int) dev.studworks.legacy.J21.clamp(Math.floor(v * SLABS), 0, SLABS - 1);
     }
 
     private void index(int i, AABB b) {
@@ -213,7 +213,7 @@ public class BrickCellBlockEntity extends BlockEntity {
             kept.add(new Held(new BrickWorld.Placed(worldPosition, piece)));
             held = kept;
             if (slabs != null) {
-                index(kept.size() - 1, kept.getLast().reach);
+                index(kept.size() - 1, dev.studworks.legacy.J21.last(kept).reach);
             }
         }
     }
@@ -278,7 +278,7 @@ public class BrickCellBlockEntity extends BlockEntity {
         java.util.BitSet mini = new java.util.BitSet();
         for (BlockPos o : owners) {
             List<Piece> list = o.equals(BlockPos.ZERO) ? pieces
-                    : level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
+                    : ((Object) level.getBlockEntity(worldPosition.offset(o))) instanceof BrickCellBlockEntity owner ? owner.pieces : List.of();
             for (Piece p : list) {
                 if (p.mini()) {
                     fill(mini, p, o, across);                   // (a miniature: one simple shape, on a grid)
@@ -361,7 +361,7 @@ public class BrickCellBlockEntity extends BlockEntity {
     }
 
     private static int grid(double v, int n, boolean up) {
-        return (int) Math.clamp(up ? Math.ceil(v * n - 1e-3) : Math.floor(v * n + 1e-3), 0, n);
+        return (int) dev.studworks.legacy.J21.clamp(up ? Math.ceil(v * n - 1e-3) : Math.floor(v * n + 1e-3), 0, n);
     }
 
     /** The marked grid as a few boxes: runs along x, grown along z, then up. */
@@ -441,7 +441,7 @@ public class BrickCellBlockEntity extends BlockEntity {
             }
             List<BigPart> parts = new ArrayList<>();
             for (BlockPos o : owners) {
-                if (level.getBlockEntity(worldPosition.offset(o)) instanceof BrickCellBlockEntity owner) {
+                if (((Object) level.getBlockEntity(worldPosition.offset(o))) instanceof BrickCellBlockEntity owner) {
                     BlockPos here = new BlockPos(-o.getX(), -o.getY(), -o.getZ());
                     for (BigPiece b : owner.big()) {
                         if (b.reaches(here)) {
@@ -493,7 +493,7 @@ public class BrickCellBlockEntity extends BlockEntity {
                 AABB box = new BrickWorld.Placed(worldPosition, p).box().inflate(1e-3);
                 if (box.intersects(near)) {
                     for (BlockPos pos : BrickWorld.cells(box.intersect(near))) {
-                        if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                        if (!pos.equals(worldPosition) && ((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                             cell.redraw();
                         }
                     }
@@ -532,8 +532,8 @@ public class BrickCellBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
+    public CompoundTag getUpdateTag() { net.minecraft.core.HolderLookup.Provider registries = dev.studworks.legacy.Regs.access();
+        return saveWithoutMetadata();
     }
 
     @Override
@@ -544,15 +544,15 @@ public class BrickCellBlockEntity extends BlockEntity {
     // --- saving ----------------------------------------------------------------------------------------------------
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
-        super.saveAdditional(output.tag(), output.lookup());
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag());
         output.putIntArray("packed", Piece.pack(pieces));
         output.store("owners", com.mojang.serialization.Codec.LONG.listOf(), owners.stream().map(BlockPos::asLong).toList());
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
-        super.loadAdditional(input.tag(), input.lookup());
+    public void load(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueInput input = new ValueInput(tag_, registries_);
+        super.load(input.tag());
         List<Piece> before = level != null && level.isClientSide() ? List.copyOf(pieces) : List.of();
         pieces.clear();
         java.util.function.Consumer<Piece> add = p -> {

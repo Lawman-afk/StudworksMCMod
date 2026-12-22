@@ -791,10 +791,10 @@ public final class PieceMesher {
                 }
             }
             // Corners: as the seam reaching them (the darker of two), or plain.
-            rect(axis, high, plane, u0, u0 + w, v0, v0 + w, corner(bottom.getFirst(), bev0, left.getFirst(), bevL));
-            rect(axis, high, plane, u1 - w, u1, v0, v0 + w, corner(bottom.getLast(), bev0, right.getFirst(), bevR));
-            rect(axis, high, plane, u0, u0 + w, v1 - w, v1, corner(top.getFirst(), bev1, left.getLast(), bevL));
-            rect(axis, high, plane, u1 - w, u1, v1 - w, v1, corner(top.getLast(), bev1, right.getLast(), bevR));
+            rect(axis, high, plane, u0, u0 + w, v0, v0 + w, corner(dev.studworks.legacy.J21.first(bottom), bev0, dev.studworks.legacy.J21.first(left), bevL));
+            rect(axis, high, plane, u1 - w, u1, v0, v0 + w, corner(dev.studworks.legacy.J21.last(bottom), bev0, dev.studworks.legacy.J21.first(right), bevR));
+            rect(axis, high, plane, u0, u0 + w, v1 - w, v1, corner(dev.studworks.legacy.J21.first(top), bev1, dev.studworks.legacy.J21.last(left), bevL));
+            rect(axis, high, plane, u1 - w, u1, v1 - w, v1, corner(dev.studworks.legacy.J21.last(top), bev1, dev.studworks.legacy.J21.last(right), bevR));
         }
 
         private int corner(float[] a, int shadeA, float[] b, int shadeB) {
@@ -850,8 +850,8 @@ public final class PieceMesher {
                 pt[ra] = (a + b) / 2;
                 pt[oa] = at + out * 0.5f;                        // just past the edge
                 boolean d = touches(pt);
-                if (!list.isEmpty() && (list.getLast()[2] > 0) == d) {
-                    list.getLast()[1] = b;
+                if (!list.isEmpty() && (dev.studworks.legacy.J21.last(list)[2] > 0) == d) {
+                    dev.studworks.legacy.J21.last(list)[1] = b;
                 } else {
                     list.add(new float[] {a, b, d ? 1 : 0});
                 }

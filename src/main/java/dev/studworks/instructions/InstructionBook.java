@@ -19,7 +19,7 @@ public class InstructionBook extends Item {
     }
 
     public static BookData data(ItemStack stack) {
-        BookData d = stack.get(SWRegistry.BOOK.get());
+        BookData d = dev.studworks.legacy.component.Comps.get(stack, SWRegistry.BOOK.get());
         return d == null ? BookData.EMPTY : d;
     }
 

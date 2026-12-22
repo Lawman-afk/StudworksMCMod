@@ -3,7 +3,6 @@ package dev.studworks.client;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
@@ -36,14 +35,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import dev.studworks.legacy.net.PacketDistributor;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Placing pieces by hand (DESIGN §5): while a piece is held, a see-through ghost shows where it goes, snapped to the
@@ -52,7 +51,7 @@ import net.neoforged.neoforge.common.NeoForge;
  * fit only where one stud holds them). The server checks each ask (SWNetwork).
  */
 public final class Placing {
-    public static final String CATEGORY = dev.studworks.port.input.KeyEvent.category(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "studworks"));
+    public static final String CATEGORY = dev.studworks.port.input.KeyEvent.category(new ResourceLocation(Studworks.MODID, "studworks"));
     public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_R, CATEGORY);
     /** Chooses which of the held piece's holes (its anchor) goes on the stud aimed at: V forward, Shift+V back. */
@@ -166,7 +165,7 @@ public final class Placing {
             e.register(ANCHOR);
             e.register(SIZE);
         });
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent e) -> {if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
             KeptFaces.tick(Minecraft.getInstance());
             if (takeDelay > 0) {
                 takeDelay--;
@@ -227,15 +226,15 @@ public final class Placing {
                 Studworks.LOGGER.warn("A lifted build from the server couldn't be read", ex);
             }
         });
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
             BUILDS.clear();
             BUILD_PARTS.clear();
             ASKED.clear();
         });
-        NeoForge.EVENT_BUS.addListener(Placing::input);
-        NeoForge.EVENT_BUS.addListener(Placing::draw);
+        MinecraftForge.EVENT_BUS.addListener(Placing::input);
+        MinecraftForge.EVENT_BUS.addListener(Placing::draw);
         // The game's own outline would trace a whole cell's pieces as one shape: the piece outline (below) replaces it.
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) -> {
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderHighlightEvent.Block e) -> {
             if (Minecraft.getInstance().level.getBlockState(e.getTarget().getBlockPos()).is(SWRegistry.CELL.get())) {
                 e.setCanceled(true);
             }
@@ -262,7 +261,7 @@ public final class Placing {
     /** V: the next of the held piece's holes as its anchor (Shift+V the one before); past the last, none again. */
     private static void cycleAnchor(Minecraft mc) {
         InteractionHand hand = pieceHand(mc);
-        if (hand == null || !(mc.player.getItemInHand(hand).getItem() instanceof PieceItem item)) {
+        if (hand == null || !(((Object) mc.player.getItemInHand(hand).getItem()) instanceof PieceItem item)) {
             return;
         }
         Mould hm = Moulds.get(item.mould());
@@ -418,7 +417,7 @@ public final class Placing {
                     lift = null;
                 }
             } else if (net.minecraft.client.gui.screens.Screen.hasShiftDown() && (dev.studworks.tool.BuildLifter.isCopier(tool)
-                    || PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK))) {
+                    || PieceRay.look(mc.player) == null && !(((Object) mc.hitResult) instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK))) {
                 event.setSwingHand(true);
                 PacketDistributor.sendToServer(new SWNetwork.Unload());
             } else {
@@ -472,7 +471,7 @@ public final class Placing {
                     ((dev.studworks.mixin.GameModeAccessor) mc.gameMode).studworks$setDestroyDelay(TAKE_PAUSE);
                 }
                 PacketDistributor.sendToServer(new SWNetwork.Take(hit.owner(), hit.index(), hit.piece()));
-            } else if (mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
+            } else if (((Object) mc.hitResult) instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
                     && mc.level.getBlockState(b.getBlockPos()).is(SWRegistry.CELL.get())) {
                 event.setCanceled(true);                        // never break a cell as a block
                 event.setSwingHand(false);
@@ -488,7 +487,7 @@ public final class Placing {
     /** The block's face the player looks at within reach, past any brick cells (a miss: none). */
     static BlockHitResult surface(Minecraft mc) {
         Vec3 eye = mc.player.getEyePosition();
-        return PieceRay.past(mc.player, eye, eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange())), net.minecraft.world.level.ClipContext.Block.OUTLINE);
+        return PieceRay.past(mc.player, eye, eye.add(mc.player.getViewVector(1f).scale(mc.player.getBlockReach())), net.minecraft.world.level.ClipContext.Block.OUTLINE);
     }
 
     /**
@@ -498,7 +497,7 @@ public final class Placing {
     static BrickWorld.@Nullable Placed aim(Minecraft mc, ItemStack held) {
         fits = false;
         pin = null;
-        if (!(held.getItem() instanceof PieceItem item) || mc.player == null || mc.level == null
+        if (!(((Object) held.getItem()) instanceof PieceItem item) || mc.player == null || mc.level == null
                 || mc.player.isSpectator()) {
             return null;
         }
@@ -523,7 +522,7 @@ public final class Placing {
         Mould m = Moulds.get(mouldIndex);
         double rel = Math.toRadians(angle);
         Vec3 eye = mc.player.getEyePosition();
-        Vec3 to = eye.add(mc.player.getViewVector(1f).scale(mc.player.blockInteractionRange()));
+        Vec3 to = eye.add(mc.player.getViewVector(1f).scale(mc.player.getBlockReach()));
         PieceRay.Hit ph = PieceRay.along(mc.level, eye, to, mc.player), under = null;
         if (ph != null && ph.piece().scale() != scale) {
             if (keep) {
@@ -749,7 +748,7 @@ public final class Placing {
 
     /** Dev check (devworld.Lab): where a piece would go from here at a size, and if it fits; {@code old}: aimed by the game's own ray. */
     public static BrickWorld.@Nullable Placed wouldGo(Minecraft mc, int mould, int scale, boolean old) {
-        BlockHitResult hr = old && mc.player.pick(mc.player.blockInteractionRange(), 1f, false) instanceof BlockHitResult b ? b : surface(mc);
+        BlockHitResult hr = old && ((Object) mc.player.pick(mc.player.getBlockReach(), 1f, false)) instanceof BlockHitResult b ? b : surface(mc);
         BrickWorld.Placed at = aimFor(mc, hr, mould, 0, p -> BrickWorld.blocked(mc.level, p.owned()) == null, -1, false, scale, false);
         return fits ? at : null;
     }
@@ -803,9 +802,9 @@ public final class Placing {
         org.joml.Matrix4f projection = new org.joml.Matrix4f(RenderSystem.getProjectionMatrix());
         float fog = RenderSystem.getShaderFogStart();
         RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.mul(event.getModelViewMatrix());
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.mulPoseMatrix(dev.studworks.legacy.CameraTurn.view(event.getCamera()));
         RenderSystem.applyModelViewMatrix();
         net.minecraft.client.renderer.FogRenderer.setupNoFog();
         mc.getMainRenderTarget().bindWrite(false);
@@ -818,7 +817,7 @@ public final class Placing {
             outline(IDENTITY.last(), buffers.getBuffer(RenderType.lines()));
             buffers.endBatch(RenderType.lines());
         } finally {
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(projection, sorting);
             RenderSystem.setShaderFogStart(fog);
@@ -861,7 +860,7 @@ public final class Placing {
     }
 
     private static void vertex(VertexConsumer b, PoseStack.Pose pose, Vector3f p, float ox, float oy, float oz, int colour) {
-        b.addVertex(pose, p.x + ox, p.y + oy, p.z + oz).setColor(colour);
+        b.vertex(dev.studworks.legacy.Verts.matrix(pose), p.x + ox, p.y + oy, p.z + oz).color(colour).endVertex();
     }
 
     /** A thin outline round the piece that would be taken, or round the ghost. */
@@ -950,7 +949,7 @@ public final class Placing {
         dx /= len;
         dy /= len;
         dz /= len;
-        b.addVertex(p, x0, y0, z0).setColor(c).setNormal(p, dx, dy, dz);
-        b.addVertex(p, x1, y1, z1).setColor(c).setNormal(p, dx, dy, dz);
+        b.vertex(dev.studworks.legacy.Verts.matrix(p), x0, y0, z0).color(c).normal(dev.studworks.legacy.Verts.normal(p), dx, dy, dz).endVertex();
+        b.vertex(dev.studworks.legacy.Verts.matrix(p), x1, y1, z1).color(c).normal(dev.studworks.legacy.Verts.normal(p), dx, dy, dz).endVertex();
     }
 }

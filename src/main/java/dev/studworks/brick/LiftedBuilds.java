@@ -20,7 +20,7 @@ import dev.studworks.port.SavedDataType;
  */
 public final class LiftedBuilds extends SavedData {
     public static final Codec<LiftedBuilds> CODEC = Codec.unboundedMap(Codec.STRING, Assembly.CODEC).xmap(LiftedBuilds::new, l -> l.builds);
-    public static final SavedDataType<LiftedBuilds> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "lifted_builds"),
+    public static final SavedDataType<LiftedBuilds> TYPE = new SavedDataType<>(new ResourceLocation(Studworks.MODID, "lifted_builds"),
             LiftedBuilds::new, CODEC);
 
     private final Map<String, Assembly> builds;
@@ -56,7 +56,7 @@ public final class LiftedBuilds extends SavedData {
     }
 
     @Override
-    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) {
-        return TYPE.save(this, tag_, registries_);
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access();
+        return TYPE.save(this, tag_);
     }
 }

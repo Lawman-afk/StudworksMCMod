@@ -102,7 +102,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         if (in.isEmpty()) {
             return;
         }
-        if (in.getItem() instanceof PieceItem piece) {
+        if (((Object) in.getItem()) instanceof PieceItem piece) {
             stock.merge(key(piece.mould(), PieceItem.colour(in)), in.getCount(), Integer::sum);
             inventory.setItem(INPUT, ItemStack.EMPTY);
             changed();
@@ -212,7 +212,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         Inventory inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (s.getItem() instanceof PieceItem piece) {
+            if (((Object) s.getItem()) instanceof PieceItem piece) {
                 need.computeIfPresent(key(piece.mould(), PieceItem.colour(s)), (k, v) -> v - s.getCount() > 0 ? v - s.getCount() : null);
             }
         }
@@ -280,7 +280,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be instanceof BrickBinBlockEntity bin && !bin.isRemoved()) {
+                    if (((Object) be) instanceof BrickBinBlockEntity bin && !bin.isRemoved()) {
                         double d = bin.getBlockPos().distToCenterSqr(at);
                         if (d < bestD) {
                             bestD = d;
@@ -322,8 +322,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
+    public CompoundTag getUpdateTag() { net.minecraft.core.HolderLookup.Provider registries = dev.studworks.legacy.Regs.access();
+        return saveWithoutMetadata();
     }
 
     @Override
@@ -332,8 +332,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
-        super.saveAdditional(output.tag(), output.lookup());
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag());
         inventory.serialize(output.child("items"));
         materials.save(output.child("materials"));
         output.store("stock", Codec.unboundedMap(Codec.STRING, Codec.INT),
@@ -341,8 +341,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
-        super.loadAdditional(input.tag(), input.lookup());
+    public void load(net.minecraft.nbt.CompoundTag tag_) { net.minecraft.core.HolderLookup.Provider registries_ = dev.studworks.legacy.Regs.access(); ValueInput input = new ValueInput(tag_, registries_);
+        super.load(input.tag());
         inventory.deserialize(input.childOrEmpty("items"));
         materials.load(input.childOrEmpty("materials"));
         stock.clear();

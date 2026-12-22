@@ -4,8 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
 
 /** What a Build Lifter holds: the id of its build (LiftedBuilds) and how many pieces it has. */
 public record LiftRef(String id, int count) {

@@ -11,27 +11,27 @@ import dev.studworks.brick.BrickCellBlockEntity;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import dev.studworks.brick.PieceItem;
-import net.minecraft.core.component.DataComponentType;
+import dev.studworks.legacy.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
+import dev.studworks.legacy.net.ByteBufCodecs;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import dev.studworks.legacy.DeferredBlock;
+import dev.studworks.legacy.DeferredHolder;
+import dev.studworks.legacy.DeferredItem;
+import dev.studworks.legacy.DeferredRegister;
 
 /** Everything the mod adds so far: the brick cell, a piece item per mould, the colour on a piece, the creative tab. */
 public final class SWRegistry {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Studworks.MODID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Studworks.MODID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Studworks.MODID);
-    public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Studworks.MODID);
+    public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Studworks.MODID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Studworks.MODID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Studworks.MODID);
 
@@ -45,7 +45,7 @@ public final class SWRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickPressBlockEntity>> PRESS_ENTITY =
             BLOCK_ENTITIES.register("brick_press", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(dev.studworks.make.BrickPressBlockEntity::new, PRESS.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickPressMenu>> PRESS_MENU =
-            MENUS.register("brick_press", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickPressMenu::client));
+            MENUS.register("brick_press", () -> net.minecraftforge.common.extensions.IForgeMenuType.create(dev.studworks.make.BrickPressMenu::client));
 
     public static final DeferredBlock<dev.studworks.make.MakerBlock> BIN = BLOCKS.registerBlock("brick_bin",
             p -> new dev.studworks.make.MakerBlock(p, dev.studworks.make.BrickBinBlockEntity::new),
@@ -54,7 +54,7 @@ public final class SWRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickBinBlockEntity>> BIN_ENTITY =
             BLOCK_ENTITIES.register("brick_bin", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(dev.studworks.make.BrickBinBlockEntity::new, BIN.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickBinMenu>> BIN_MENU =
-            MENUS.register("brick_bin", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickBinMenu::client));
+            MENUS.register("brick_bin", () -> net.minecraftforge.common.extensions.IForgeMenuType.create(dev.studworks.make.BrickBinMenu::client));
 
     public static final DeferredBlock<BrickCellBlock> CELL = BLOCKS.registerBlock("brick_cell", BrickCellBlock::new,
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(0.2f).sound(SoundType.STONE).noOcclusion().dynamicShape().noLootTable()
@@ -122,7 +122,7 @@ public final class SWRegistry {
         COMPONENTS.register(modBus);
         TABS.register(modBus);
         MENUS.register(modBus);
-        modBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
+        modBus.addListener((dev.studworks.legacy.RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(dev.studworks.port.transfer.Capabilities.Item.BLOCK, PRESS_ENTITY.get(),
                     dev.studworks.make.BrickPressBlockEntity::itemsFor);
             event.registerBlockEntity(dev.studworks.port.transfer.Capabilities.Item.BLOCK, BIN_ENTITY.get(),

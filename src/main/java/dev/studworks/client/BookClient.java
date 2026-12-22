@@ -23,7 +23,7 @@ import dev.studworks.instructions.Instructions;
 import dev.studworks.instructions.Model;
 import dev.studworks.instructions.Planned;
 import dev.studworks.network.BookNetwork;
-import net.minecraft.client.DeltaTracker;
+import dev.studworks.legacy.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import dev.studworks.port.GuiGraphicsExtractor;
@@ -37,15 +37,15 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import dev.studworks.legacy.client.RegisterGuiLayersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import dev.studworks.legacy.client.VanillaGuiLayers;
+import dev.studworks.legacy.net.PacketDistributor;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * The Instruction Book on the client (DESIGN §6): the sets it has been sent, placing the model's base, the step keys,
@@ -132,7 +132,7 @@ public final class BookClient {
             e.register(GET);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR,
-                ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "callout"), (g, delta) -> callout(new dev.studworks.port.GuiGraphicsExtractor(g), delta)));
+                new ResourceLocation(Studworks.MODID, "callout"), (g, delta) -> callout(new dev.studworks.port.GuiGraphicsExtractor(g), delta)));
         BookNetwork.onPart = p -> Minecraft.getInstance().execute(() -> {
             byte[][] parts = arriving.computeIfAbsent(p.id(), k -> new byte[p.total()][]);
             if (p.index() < parts.length) {
@@ -150,9 +150,9 @@ public final class BookClient {
                 Studworks.LOGGER.warn("A set from the server couldn't be read", e);
             }
         });
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
-        NeoForge.EVENT_BUS.addListener(BookClient::input);
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent e) -> { if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return; tick(); });
+        MinecraftForge.EVENT_BUS.addListener(BookClient::input);
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
             sets.clear();
             arriving.clear();
             asked.clear();
@@ -222,7 +222,7 @@ public final class BookClient {
         if (set == null) {
             return;
         }
-        int to = Math.clamp(d.step() + by, 0, set.steps().size() - 1);
+        int to = dev.studworks.legacy.J21.clamp(d.step() + by, 0, set.steps().size() - 1);
         if (to != d.step()) {
             PacketDistributor.sendToServer(new BookNetwork.SetStep(slot, to));
         }
@@ -333,7 +333,7 @@ public final class BookClient {
      * aim (colours may differ: the player's choice), or null.
      */
     static BrickWorld.@Nullable Placed snap(Minecraft mc, ItemStack held) {
-        if (!(held.getItem() instanceof PieceItem item) || mc.player == null || mc.level == null) {
+        if (!(((Object) held.getItem()) instanceof PieceItem item) || mc.player == null || mc.level == null) {
             return null;
         }
         ItemStack book = InstructionBook.active(mc.player);
@@ -346,8 +346,8 @@ public final class BookClient {
             return null;
         }
         Vec3 eye = mc.player.getEyePosition(), look = mc.player.getViewVector(1f);
-        double reach = mc.player.blockInteractionRange() + 1;
-        double slack = Math.clamp(3.0 / d.scale(), 0.2, 3);      // (three studs, whatever their size)
+        double reach = mc.player.getBlockReach() + 1;
+        double slack = dev.studworks.legacy.J21.clamp(3.0 / d.scale(), 0.2, 3);      // (three studs, whatever their size)
         BrickWorld.Placed best = null;
         double bestScore = Double.MAX_VALUE;
         Left l = left(mc, set, d);

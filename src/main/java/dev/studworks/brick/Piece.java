@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import dev.studworks.legacy.net.StreamCodec;
 import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;

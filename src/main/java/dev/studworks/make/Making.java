@@ -29,7 +29,7 @@ public final class Making {
     public static final int BATCH = 10;
     public static final int UNITS_PER_DYE = 4;
     /** What counts as Plastic: the mod's own and other mods' plastics (data/studworks/tags/item/plastic.json). */
-    public static final TagKey<Item> PLASTIC = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "plastic"));
+    public static final TagKey<Item> PLASTIC = TagKey.create(Registries.ITEM, new ResourceLocation(Studworks.MODID, "plastic"));
 
     /** Each palette colour's dyes (one entry per dye unit a batch takes). */
     private static final List<List<DyeColor>> MIXES = new ArrayList<>();

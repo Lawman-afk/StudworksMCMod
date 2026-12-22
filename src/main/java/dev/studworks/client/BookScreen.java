@@ -18,7 +18,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.neoforged.neoforge.network.PacketDistributor;
+import dev.studworks.legacy.net.PacketDistributor;
 
 /**
  * Choosing a set for an Instruction Book (DESIGN §6): the building files in the game folder's {@code brick_instructions}
@@ -127,15 +127,15 @@ public final class BookScreen extends Screen {
         return false;
     }
 
-    @Override
     public void renderBackground(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
-        super.renderBackground(g.unwrap(), mouseX, mouseY, partial);
+        super.renderBackground(g.unwrap());
         g.fill(left(), top(), left() + W, top() + H, 0xE0181C20);
         g.outline(left(), top(), W, H, 0xFFE03030);
     }
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        this.renderBackground(g.unwrap(), mouseX, mouseY, partial);   // (1.20.1's Screen.render draws no background)
         super.render(g.unwrap(), mouseX, mouseY, partial);
         int x = left() + 12, y = top() + 10;
         g.text(this.font, this.title.copy().withStyle(ChatFormatting.BOLD), x, y, 0xFFFFFFFF);

@@ -28,10 +28,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.ChunkRenderTypeSet;
-import net.neoforged.neoforge.client.model.IDynamicBakedModel;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
+import net.minecraftforge.client.ChunkRenderTypeSet;
+import net.minecraftforge.client.model.IDynamicBakedModel;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelProperty;
 
 /**
  * The brick cell's model (DESIGN §8): its pieces drawn into the chunk's mesh like any block, so thousands of pieces
@@ -40,26 +40,51 @@ import net.neoforged.neoforge.client.model.data.ModelProperty;
  * the blockstate file's model once the models are baked.
  */
 public final class BrickCellModel {
-    public static final ResourceLocation PLASTIC = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
+    public static final ResourceLocation PLASTIC = new ResourceLocation(Studworks.MODID, "block/plastic");
     /** The cell's finished faces, found with the model data (the model isn't told the place when asked for its quads). */
     private static final ModelProperty<Part> PART = new ModelProperty<>();
 
     /** The texture of a see-through amount (Palette.OPACITIES). It is in the texture: Complementary and other shader packs leave out a tint's alpha. */
     static ResourceLocation trans(int opacity) {
-        return ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans_" + opacity);
+        return new ResourceLocation(Studworks.MODID, "block/plastic_trans_" + opacity);
     }
 
     private BrickCellModel() {}
 
     static Baked bake(Function<Material, TextureAtlasSprite> textures) {
-        Map<Integer, TextureAtlasSprite> clear = new HashMap<>();
-        for (int o : Palette.OPACITIES) {
-            clear.put(o, textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, trans(o))));
-        }
-        return new Baked(textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, PLASTIC)), Map.copyOf(clear));
+        return new Baked(textures);
     }
 
-    public record Baked(TextureAtlasSprite plastic, Map<Integer, TextureAtlasSprite> clear) implements IDynamicBakedModel {
+    public static final class Baked implements IDynamicBakedModel {
+        private final Function<Material, TextureAtlasSprite> textures;
+        private volatile @Nullable TextureAtlasSprite plastic;
+        private volatile @Nullable Map<Integer, TextureAtlasSprite> clear;
+
+        Baked(Function<Material, TextureAtlasSprite> textures) {
+            this.textures = textures;
+        }
+
+        /** The plain plastic, looked up the first time it's needed (the atlas is made after the models). */
+        private TextureAtlasSprite plastic() {
+            TextureAtlasSprite p = plastic;
+            if (p == null) {
+                plastic = p = textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, PLASTIC));
+            }
+            return p;
+        }
+
+        private Map<Integer, TextureAtlasSprite> clear() {
+            Map<Integer, TextureAtlasSprite> c = clear;
+            if (c == null) {
+                Map<Integer, TextureAtlasSprite> made = new HashMap<>();
+                for (int o : Palette.OPACITIES) {
+                    made.put(o, textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, trans(o))));
+                }
+                clear = c = Map.copyOf(made);
+            }
+            return c;
+        }
+
         private static final ChunkRenderTypeSet SOLID = ChunkRenderTypeSet.of(RenderType.solid()), CLEAR = ChunkRenderTypeSet.of(RenderType.translucent()),
                 BOTH = ChunkRenderTypeSet.of(RenderType.solid(), RenderType.translucent());
 
@@ -97,7 +122,7 @@ public final class BrickCellModel {
             List<Piece> pieces = data.get(BrickCellBlockEntity.PIECES);
             List<BrickCellBlockEntity.BigPart> big = data.get(BrickCellBlockEntity.BIG);
             List<AABB> covers = data.get(BrickCellBlockEntity.COVERS);
-            return faces(pieces == null ? List.of() : pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear);
+            return faces(pieces == null ? List.of() : pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic(), clear());
         }
 
         @Override
@@ -122,7 +147,7 @@ public final class BrickCellModel {
 
         @Override
         public TextureAtlasSprite getParticleIcon() {
-            return plastic;
+            return plastic();
         }
 
         @Override

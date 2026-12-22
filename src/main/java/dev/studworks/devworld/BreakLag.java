@@ -14,10 +14,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 
 /**
  * Development aid, left out of the released jar: breaks grass beside bricks as a player does, with the chunk builder the
@@ -64,7 +64,7 @@ final class BreakLag {
             var server = mc.getSingleplayerServer();
             server.execute(() -> {
                 var level = server.overworld();
-                if (level.getBlockEntity(Lab.miniAt()) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
+                if (((Object) level.getBlockEntity(Lab.miniAt())) instanceof dev.studworks.brick.BrickCellBlockEntity cell) {
                     if (take) {
                         int top = cell.pieces().size() - 1;
                         taken = cell.pieces().get(top);
@@ -81,7 +81,7 @@ final class BreakLag {
             for (BlockPos p : BlockPos.withinManhattan(feet.below(), 4, 4, 4)) {
                 if (p.getY() == feet.getY() - 1 && !p.equals(feet.below()) && mc.level.getBlockState(p).is(Blocks.GRASS_BLOCK)) {
                     holes.add(p.immutable());
-                    mc.gameMode.startDestroyBlock(holes.getLast(), Direction.UP);
+                    mc.gameMode.startDestroyBlock(dev.studworks.legacy.J21.last(holes), Direction.UP);
                     mc.gameMode.stopDestroyBlock();
                     broken++;
                     break;
@@ -140,7 +140,7 @@ final class BreakLag {
     }
 
     @SubscribeEvent
-    static void frame(RenderFrameEvent.Post e) {
+    static void frame(net.minecraftforge.event.TickEvent.RenderTickEvent e) { if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         long now = System.nanoTime();
         if (at != null && ticks > 30 && last != 0) {
             frames.add(now - last);

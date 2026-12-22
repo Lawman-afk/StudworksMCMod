@@ -8,10 +8,10 @@ import dev.studworks.brick.BrickWorld;
 import dev.studworks.brick.Piece;
 import dev.studworks.brick.PieceItem;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
+import dev.studworks.legacy.net.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -20,9 +20,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.eventbus.api.IEventBus;
+import dev.studworks.legacy.net.RegisterPayloadHandlersEvent;
+import dev.studworks.legacy.net.IPayloadContext;
 
 /**
  * Placing and taking pieces: the client works out where its aim puts a piece (client.Placing) and asks; the server
@@ -50,20 +50,20 @@ public final class SWNetwork {
     }
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String name) {
-        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, name));
+        return new CustomPacketPayload.Type<>(new ResourceLocation(Studworks.MODID, name));
     }
 
     /** Whether a box is within the player's reach (a little slack for the client's aim). */
     private static boolean inReach(ServerPlayer player, AABB box) {
-        double reach = player.blockInteractionRange() + 2;
+        double reach = player.getBlockReach() + 2;
         return box.distanceToSqr(player.getEyePosition()) <= reach * reach;
     }
 
     /** Put the held piece here: {@code piece} measured from {@code cell}; its mould and colour come from the hand. */
     public record Place(BlockPos cell, Piece piece, boolean offhand) implements CustomPacketPayload {
         public static final Type<Place> TYPE = payloadType("place");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Place> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Place::cell, Piece.STREAM_CODEC.cast(), Place::piece, ByteBufCodecs.BOOL, Place::offhand, Place::new);
+        public static final StreamCodec<FriendlyByteBuf, Place> CODEC = StreamCodec.composite(
+                dev.studworks.legacy.net.Codecs.BLOCK_POS, Place::cell, Piece.STREAM_CODEC.cast(), Place::piece, ByteBufCodecs.BOOL, Place::offhand, Place::new);
 
         @Override
         public Type<Place> type() {
@@ -71,12 +71,12 @@ public final class SWNetwork {
         }
 
         static void handle(Place p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player)) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player)) {
                 return;
             }
             InteractionHand hand = p.offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             ItemStack held = player.getItemInHand(hand);
-            if (!(held.getItem() instanceof PieceItem item) || player.isSpectator()) {
+            if (!(((Object) held.getItem()) instanceof PieceItem item) || player.isSpectator()) {
                 return;
             }
             Piece q = p.piece;
@@ -105,7 +105,7 @@ public final class SWNetwork {
         for (BlockPos pos : BrickWorld.cells(where.box().inflate(0.5))) {
             if (level.isLoaded(pos)) {
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(level, pos));
-                if (level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell) {
+                if (((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell) {
                     var packet = cell.getUpdatePacket();
                     if (packet != null) {
                         player.connection.send(packet);
@@ -118,7 +118,7 @@ public final class SWNetwork {
     /** A client clicked a cell where it saw a piece but found none to take: send it that area again. */
     public record Resync(BlockPos pos) implements CustomPacketPayload {
         public static final Type<Resync> TYPE = payloadType("resync");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Resync> CODEC = BlockPos.STREAM_CODEC.map(Resync::new, Resync::pos).cast();
+        public static final StreamCodec<FriendlyByteBuf, Resync> CODEC = dev.studworks.legacy.net.Codecs.BLOCK_POS.map(Resync::new, Resync::pos).cast();
 
         @Override
         public Type<Resync> type() {
@@ -126,7 +126,7 @@ public final class SWNetwork {
         }
 
         static void handle(Resync p, IPayloadContext context) {
-            if (context.player() instanceof ServerPlayer player && player.blockPosition().distSqr(p.pos) < 64 * 64) {
+            if (((Object) context.player()) instanceof ServerPlayer player && player.blockPosition().distSqr(p.pos) < 64 * 64) {
                 resend(player, new BrickWorld.Placed(p.pos, Piece.of(0, 0, 40, 40, 40, 0, Piece.DEFAULT_SCALE)));
             }
         }
@@ -138,8 +138,8 @@ public final class SWNetwork {
     /** Take the piece at {@code index} of the cell at {@code owner}, if it is still {@code piece}. */
     public record Take(BlockPos owner, int index, Piece piece) implements CustomPacketPayload {
         public static final Type<Take> TYPE = payloadType("take");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Take> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Take::owner, ByteBufCodecs.VAR_INT, Take::index, Piece.STREAM_CODEC.cast(), Take::piece, Take::new);
+        public static final StreamCodec<FriendlyByteBuf, Take> CODEC = StreamCodec.composite(
+                dev.studworks.legacy.net.Codecs.BLOCK_POS, Take::owner, ByteBufCodecs.VAR_INT, Take::index, Piece.STREAM_CODEC.cast(), Take::piece, Take::new);
 
         @Override
         public Type<Take> type() {
@@ -147,7 +147,7 @@ public final class SWNetwork {
         }
 
         static void handle(Take p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || player.isSpectator()) {
                 refused = "no player";
                 return;
             }
@@ -155,7 +155,7 @@ public final class SWNetwork {
             // The piece the client means: at its index if still there, else the same piece elsewhere in that cell's list,
             // else the one of that mould nearest where the client saw it (a client a step behind still takes the right one).
             int index = -1;
-            if (level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell) {
+            if (((Object) level.getBlockEntity(p.owner)) instanceof BrickCellBlockEntity cell) {
                 List<Piece> list = cell.pieces();
                 if (p.index >= 0 && p.index < list.size() && list.get(p.index).equals(p.piece)) {
                     index = p.index;
@@ -221,8 +221,8 @@ public final class SWNetwork {
     /** Lift the piece at {@code index} of the cell at {@code owner} (if it is still {@code piece}) and all joined to it. */
     public record Lift(BlockPos owner, int index, Piece piece) implements CustomPacketPayload {
         public static final Type<Lift> TYPE = payloadType("lift");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Lift> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Lift::owner, ByteBufCodecs.VAR_INT, Lift::index, Piece.STREAM_CODEC.cast(), Lift::piece, Lift::new);
+        public static final StreamCodec<FriendlyByteBuf, Lift> CODEC = StreamCodec.composite(
+                dev.studworks.legacy.net.Codecs.BLOCK_POS, Lift::owner, ByteBufCodecs.VAR_INT, Lift::index, Piece.STREAM_CODEC.cast(), Lift::piece, Lift::new);
 
         @Override
         public Type<Lift> type() {
@@ -230,7 +230,7 @@ public final class SWNetwork {
         }
 
         static void handle(Lift p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || player.isSpectator()) {
                 return;
             }
             ItemStack tool = lifter(player);
@@ -238,7 +238,7 @@ public final class SWNetwork {
                 return;
             }
             Level level = player.level();
-            if (!(level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell) || p.index < 0 || p.index >= cell.pieces().size()
+            if (!(((Object) level.getBlockEntity(p.owner)) instanceof BrickCellBlockEntity cell) || p.index < 0 || p.index >= cell.pieces().size()
                     || !cell.pieces().get(p.index).equals(p.piece)) {
                 return;
             }
@@ -261,7 +261,7 @@ public final class SWNetwork {
                 BrickWorld.removeAll(level, group);
             }
             String id = dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).add(build);
-            tool.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, build.parts().size()));
+            dev.studworks.legacy.component.Comps.set(tool, dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, build.parts().size()));
             AABB box = start.box();
             level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.5f, 1.2f);
         }
@@ -270,8 +270,8 @@ public final class SWNetwork {
     /** Set the held build down: its part {@code part} at {@code piece} measured from {@code cell} (that part's turn and place). */
     public record SetDown(int part, BlockPos cell, Piece piece) implements CustomPacketPayload {
         public static final Type<SetDown> TYPE = payloadType("set_down");
-        public static final StreamCodec<RegistryFriendlyByteBuf, SetDown> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, SetDown::part, BlockPos.STREAM_CODEC, SetDown::cell, Piece.STREAM_CODEC.cast(), SetDown::piece, SetDown::new);
+        public static final StreamCodec<FriendlyByteBuf, SetDown> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SetDown::part, dev.studworks.legacy.net.Codecs.BLOCK_POS, SetDown::cell, Piece.STREAM_CODEC.cast(), SetDown::piece, SetDown::new);
 
         @Override
         public Type<SetDown> type() {
@@ -279,7 +279,7 @@ public final class SWNetwork {
         }
 
         static void handle(SetDown p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || player.isSpectator()) {
                 return;
             }
             ItemStack tool = lifter(player);
@@ -313,7 +313,7 @@ public final class SWNetwork {
             if (BrickWorld.placeAll(level, placed)) {
                 if (!copy) {                                    // (the copier keeps its build: another copy, and another)
                     dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(dev.studworks.tool.BuildLifter.ref(tool).id());
-                    tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+                    dev.studworks.legacy.component.Comps.remove(tool, dev.studworks.registry.SWRegistry.LIFTED.get());
                 }
                 AABB box = new BrickWorld.Placed(p.cell, at).box();
                 level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5f, 1.4f);
@@ -324,7 +324,7 @@ public final class SWNetwork {
     /** Put the held build's pieces back into the inventory (dropping what doesn't fit), emptying the tool. */
     public record Unload() implements CustomPacketPayload {
         public static final Type<Unload> TYPE = payloadType("unload");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Unload> CODEC = StreamCodec.unit(new Unload());
+        public static final StreamCodec<FriendlyByteBuf, Unload> CODEC = StreamCodec.unit(new Unload());
 
         @Override
         public Type<Unload> type() {
@@ -332,7 +332,7 @@ public final class SWNetwork {
         }
 
         static void handle(Unload p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || player.isSpectator()) {
                 return;
             }
             ItemStack tool = lifter(player);
@@ -342,11 +342,11 @@ public final class SWNetwork {
             dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(tool);
             dev.studworks.brick.Assembly build = dev.studworks.tool.BuildLifter.build(player.level().getServer(), tool);
             if (ref == null || build == null) {
-                tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+                dev.studworks.legacy.component.Comps.remove(tool, dev.studworks.registry.SWRegistry.LIFTED.get());
                 return;
             }
             dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(ref.id());
-            tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
+            dev.studworks.legacy.component.Comps.remove(tool, dev.studworks.registry.SWRegistry.LIFTED.get());
             for (Piece q : player.getAbilities().instabuild || dev.studworks.tool.BuildLifter.isCopier(tool) ? java.util.List.<Piece>of() : build.parts()) {
                 player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1));
             }
@@ -359,7 +359,7 @@ public final class SWNetwork {
     /** A client asks for a lifted build (to draw its ghost). */
     public record BuildNeed(String id) implements CustomPacketPayload {
         public static final Type<BuildNeed> TYPE = payloadType("build_need");
-        public static final StreamCodec<RegistryFriendlyByteBuf, BuildNeed> CODEC = ByteBufCodecs.STRING_UTF8.map(BuildNeed::new, BuildNeed::id).cast();
+        public static final StreamCodec<FriendlyByteBuf, BuildNeed> CODEC = ByteBufCodecs.STRING_UTF8.map(BuildNeed::new, BuildNeed::id).cast();
 
         @Override
         public Type<BuildNeed> type() {
@@ -367,7 +367,7 @@ public final class SWNetwork {
         }
 
         static void handle(BuildNeed p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player)) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player)) {
                 return;
             }
             dev.studworks.brick.Assembly build = dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).get(p.id);
@@ -380,7 +380,7 @@ public final class SWNetwork {
             buf.readBytes(all);
             byte[][] parts = BookNetwork.parts(all);
             for (int i = 0; i < parts.length; i++) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new BuildPart(p.id, i, parts.length, parts[i]));
+                dev.studworks.legacy.net.PacketDistributor.sendToPlayer(player, new BuildPart(p.id, i, parts.length, parts[i]));
             }
         }
     }
@@ -388,7 +388,7 @@ public final class SWNetwork {
     /** A part of a lifted build, to a client. */
     public record BuildPart(String id, int index, int total, byte[] data) implements CustomPacketPayload {
         public static final Type<BuildPart> TYPE = payloadType("build_part");
-        public static final StreamCodec<RegistryFriendlyByteBuf, BuildPart> CODEC = StreamCodec.composite(
+        public static final StreamCodec<FriendlyByteBuf, BuildPart> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, BuildPart::id, ByteBufCodecs.VAR_INT, BuildPart::index, ByteBufCodecs.VAR_INT, BuildPart::total,
                 ByteBufCodecs.BYTE_ARRAY, BuildPart::data, BuildPart::new);
 
@@ -414,8 +414,8 @@ public final class SWNetwork {
      */
     public record Turn(BlockPos owner, int index, Piece piece, int way) implements CustomPacketPayload {
         public static final Type<Turn> TYPE = payloadType("turn");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Turn> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Turn::owner, ByteBufCodecs.VAR_INT, Turn::index, Piece.STREAM_CODEC.cast(), Turn::piece,
+        public static final StreamCodec<FriendlyByteBuf, Turn> CODEC = StreamCodec.composite(
+                dev.studworks.legacy.net.Codecs.BLOCK_POS, Turn::owner, ByteBufCodecs.VAR_INT, Turn::index, Piece.STREAM_CODEC.cast(), Turn::piece,
                 ByteBufCodecs.VAR_INT, Turn::way, Turn::new);
         /** One turn's step: Shift+R's. */
         public static final double STEP = Math.toRadians(15);
@@ -426,11 +426,11 @@ public final class SWNetwork {
         }
 
         static void handle(Turn p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || player.isSpectator()) {
                 return;
             }
             Level level = player.level();
-            if (!(level.getBlockEntity(p.owner) instanceof BrickCellBlockEntity cell)) {
+            if (!(((Object) level.getBlockEntity(p.owner)) instanceof BrickCellBlockEntity cell)) {
                 return;
             }
             int index = cell.pieces().indexOf(p.piece);

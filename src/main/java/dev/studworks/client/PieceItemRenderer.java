@@ -22,7 +22,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
 /**
  * A piece's item (in the inventory, in the hand, dropped): drawn from the same mesh as the piece placed in the world
@@ -31,7 +31,7 @@ import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
  * items' models are builtin/entity, and this is what draws them.
  */
 public final class PieceItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "textures/block/plastic.png");
+    private static final ResourceLocation TEXTURE = new ResourceLocation(Studworks.MODID, "textures/block/plastic.png");
     /** Each mould's quads, fitted into the unit block: 4 corners (x, y, z) then the normal, per quad. */
     private static final Map<Integer, float[]> MESHES = new ConcurrentHashMap<>();
     private static @Nullable PieceItemRenderer instance;
@@ -53,7 +53,7 @@ public final class PieceItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
-        if (!(stack.getItem() instanceof PieceItem item) || !Moulds.valid(item.mould())) {
+        if (!(((Object) stack.getItem()) instanceof PieceItem item) || !Moulds.valid(item.mould())) {
             return;
         }
         Palette.Colour c = Palette.get(PieceItem.colour(stack));
@@ -64,8 +64,8 @@ public final class PieceItemRenderer extends BlockEntityWithoutLevelRenderer {
         PoseStack.Pose pose = poseStack.last();
         for (int i = 0; i < q.length; i += 15) {
             for (int k = 0; k < 4; k++) {
-                buffer.addVertex(pose, q[i + 3 * k], q[i + 3 * k + 1], q[i + 3 * k + 2]).setColor(argb).setUv(0.5f, 0.5f)
-                        .setOverlay(overlay).setLight(light).setNormal(pose, q[i + 12], q[i + 13], q[i + 14]);
+                buffer.vertex(dev.studworks.legacy.Verts.matrix(pose), q[i + 3 * k], q[i + 3 * k + 1], q[i + 3 * k + 2]).color(argb).uv(0.5f, 0.5f)
+                        .overlayCoords(overlay).uv2(light).normal(dev.studworks.legacy.Verts.normal(pose), q[i + 12], q[i + 13], q[i + 14]).endVertex();
             }
         }
     }

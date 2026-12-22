@@ -935,7 +935,7 @@ public final class MouldShapes {
         // Pins and axles, bars and handles, bar holes, pivots (measured on the part's solid)
         List<Joint> shafts = j.shafts().stream().map(f -> new Joint(f[0], f[1], f[2], f[3], f[4], f[5], f[7] > 0.5f, f[6])).toList();
         List<Grip> grips = new java.util.ArrayList<>(clips);
-        boolean plain = studs.isEmpty() && holes.isEmpty() && technic.isEmpty() && clips.isEmpty() && shafts.isEmpty() && j.bars().size() == 1 && j.bars().getFirst()[7] > 2.5f;
+        boolean plain = studs.isEmpty() && holes.isEmpty() && technic.isEmpty() && clips.isEmpty() && shafts.isEmpty() && j.bars().size() == 1 && dev.studworks.legacy.J21.first(j.bars())[7] > 2.5f;
         for (float[] f : j.bars()) {
             grips.add(new Grip(f[0], f[1], f[2], f[3], f[4], f[5], GripKind.BAR, f[6], !plain, Math.round(f[7])));
         }

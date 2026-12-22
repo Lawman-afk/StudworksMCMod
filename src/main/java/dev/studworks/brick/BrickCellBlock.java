@@ -20,10 +20,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * goes when the last one is taken. Its shape is its pieces' bodies; its model draws them into the chunk.
  */
 public class BrickCellBlock extends BaseEntityBlock {
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BrickCellBlock> codec() {
-        return com.mojang.serialization.MapCodec.unit(this);
-    }
+    
 
     public BrickCellBlock(Properties properties) {
         super(properties);
@@ -35,33 +32,33 @@ public class BrickCellBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return level.getBlockEntity(pos) instanceof BrickCellBlockEntity cell ? cell.shape(level) : Shapes.empty();
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return ((Object) level.getBlockEntity(pos)) instanceof BrickCellBlockEntity cell ? cell.shape(level) : Shapes.empty();
     }
 
     @Override
-    protected VoxelShape getOcclusionShape(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
+    public VoxelShape getOcclusionShape(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
         return Shapes.empty();
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
+    public boolean propagatesSkylightDown(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
         return true;
     }
 
     @Override
-    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+    public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         return 1.0f;
     }
 
     /** Pick block: the piece looked at, in its colour. */
     @Override
-    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, BlockGetter level, BlockPos pos, Player player) {
         PieceRay.Hit hit = PieceRay.look(player);
         return hit == null ? ItemStack.EMPTY : PieceItem.stack(hit.piece().mould(), hit.piece().colour(), 1);
     }

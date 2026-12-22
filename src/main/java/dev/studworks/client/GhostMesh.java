@@ -81,8 +81,8 @@ final class GhostMesh {
             return new GhostMesh(f, bounds);
         }
         // The outside of the whole, drawn in as one (its faces lying on the ground's would flicker).
-        Hidden hidden = new Hidden(parts, List.of(), Math.max(1, parts.getFirst().scale() * 3 / 8));
-        double in = inset(parts.getFirst()) / parts.getFirst().lduPerBlock();
+        Hidden hidden = new Hidden(parts, List.of(), Math.max(1, dev.studworks.legacy.J21.first(parts).scale() * 3 / 8));
+        double in = inset(dev.studworks.legacy.J21.first(parts)) / dev.studworks.legacy.J21.first(parts).lduPerBlock();
         for (boolean studs : new boolean[] {true, false}) {
             f = new Faces(MOST);
             f.shrink(bounds, in);
@@ -105,7 +105,7 @@ final class GhostMesh {
 
     /** How far in a ghost is drawn, LDU. */
     static float inset(Piece p) {
-        return PieceMesher.GHOST_INSET * Math.clamp(p.scale() / 4f, 0.5f, 2.5f);
+        return PieceMesher.GHOST_INSET * dev.studworks.legacy.J21.clamp(p.scale() / 4f, 0.5f, 2.5f);
     }
 
     /** A piece as one plain box, turned as it is. */
@@ -238,7 +238,7 @@ final class GhostMesh {
                 int c = one >= 0 ? one : rgb[q], s = shade[q];
                 int argb = alpha << 24 | (c >> 16 & 0xFF) * s / 127 << 16 | (c >> 8 & 0xFF) * s / 127 << 8 | (c & 0xFF) * s / 127;
                 for (int k = 0; k < 4; k++, i += 3) {
-                    to.addVertex(at[i] + ox, at[i + 1] + oy, at[i + 2] + oz).setColor(argb);
+                    to.vertex(at[i] + ox, at[i + 1] + oy, at[i + 2] + oz).color(argb).endVertex();
                 }
             }
         }

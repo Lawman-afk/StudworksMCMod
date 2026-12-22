@@ -7,8 +7,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
 
 /**
  * What an Instruction Book holds (DESIGN §6): the set (by its id in the world's library, and its name), the step being
@@ -28,7 +28,7 @@ public record BookData(String set, String name, int step, Optional<BlockPos> bas
 
     public static final StreamCodec<ByteBuf, BookData> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, BookData::set, ByteBufCodecs.STRING_UTF8, BookData::name, ByteBufCodecs.VAR_INT, BookData::step,
-            ByteBufCodecs.optional(BlockPos.STREAM_CODEC), BookData::base, ByteBufCodecs.VAR_INT, BookData::turns, ByteBufCodecs.VAR_INT, BookData::scale, BookData::new);
+            ByteBufCodecs.optional(dev.studworks.legacy.net.Codecs.BLOCK_POS), BookData::base, ByteBufCodecs.VAR_INT, BookData::turns, ByteBufCodecs.VAR_INT, BookData::scale, BookData::new);
 
     public boolean hasSet() {
         return !set.isEmpty();

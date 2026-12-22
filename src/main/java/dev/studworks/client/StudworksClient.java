@@ -7,20 +7,20 @@ import dev.studworks.Studworks;
 import dev.studworks.brick.Palette;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.resources.model.Material;
 import net.minecraft.world.item.Item;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 
 /** The client's side of the mod: the cell's model, the colours, placing by hand. */
-@Mod(value = Studworks.MODID, dist = Dist.CLIENT)
 public class StudworksClient {
     public StudworksClient(IEventBus modBus) {
         DevRuns.register();                                     // the dev test runs leave the user's mouse and windows alone
         modBus.addListener((ModelEvent.ModifyBakingResult e) -> {
-            BrickCellModel.Baked model = BrickCellModel.bake(e.getTextureGetter());
+            BrickCellModel.Baked model = BrickCellModel.bake(Material::sprite);
             SWRegistry.CELL.get().getStateDefinition().getPossibleStates().forEach(s -> e.getModels().put(BlockModelShaper.stateToModelLocation(s), model));
         });
         // The cell's tint list is the palette: a quad's tint index is its piece's colour.
@@ -41,18 +41,18 @@ public class StudworksClient {
             e.register((state, level, pos, tint) -> tint >= 0 && tint < palette.length ? palette[tint] : -1, SWRegistry.CELL.get());
         });
         // Pieces' items are drawn from the same mesh as placed pieces (PieceItemRenderer).
-        modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
+        modBus.addListener((dev.studworks.legacy.client.RegisterClientExtensionsEvent e) ->
                 e.registerItem(PieceItemRenderer.ITEMS, SWRegistry.PIECES.stream().map(p -> p.get()).toArray(Item[]::new)));
         Placing.register(modBus);
         // Each piece drawn from its LDraw geometry is read, boxed and meshed once while the game loads, off the main
         // thread, so the first one put down doesn't stall the game (after the user's look: a banana, a frog).
-        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             Thread t = new Thread(StudworksClient::warmUp, "Studworks mesh warm-up");
             t.setDaemon(true);
             t.setPriority(Thread.MIN_PRIORITY);
             t.start();
         });
-        modBus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) -> {
+        modBus.addListener((dev.studworks.legacy.client.RegisterMenuScreensEvent e) -> {
             e.register(SWRegistry.PRESS_MENU.get(), BrickPressScreen::new);
             e.register(SWRegistry.BIN_MENU.get(), BrickBinScreen::new);
         });

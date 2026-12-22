@@ -116,7 +116,7 @@ public final class Connect {
         if (seg >= js.size() || !sameSize(shaftPiece, holePiece) || holePiece.piece().shape().pinHoles().isEmpty()) {
             return false;
         }
-        Axis s = joints(shaftPiece, List.of(js.get(seg))).getFirst();
+        Axis s = dev.studworks.legacy.J21.first(joints(shaftPiece, List.of(js.get(seg))));
         for (Axis h : joints(holePiece, holePiece.piece().shape().pinHoles())) {
             if (fits(s, h)) {
                 return true;
@@ -508,7 +508,7 @@ public final class Connect {
                             for (double dd = h.len(); dd <= b.len - 0.01 + h.len() && dd <= b.len + 0.01; dd += 10) {
                                 ways.add(new double[] {hi, dd});
                             }
-                            if (ways.isEmpty() || ways.getLast()[0] != hi) {
+                            if (ways.isEmpty() || dev.studworks.legacy.J21.last(ways)[0] != hi) {
                                 ways.add(new double[] {hi, Math.min(h.len(), b.len)});
                             }
                         } else {
@@ -624,7 +624,7 @@ public final class Connect {
             if (peg(held) && g.len() < Mould.CLIP_WIDTH + 1) {
                 // A peg shorter than a clip: the clip's edge half a unit off its collar, out over the peg's free end (a
                 // gem's, 6 long: centred, the clip went into the gem; after the user's look, 2026-12-21).
-                double free = realEnds(held).getFirst()[1];
+                double free = dev.studworks.legacy.J21.first(realEnds(held))[1];
                 offs.set(0, free * (Mould.CLIP_WIDTH / 2 + 0.5 - g.len() / 2));
             }
             for (double o = 10; o <= room + 1e-6; o += 10) {
@@ -1153,7 +1153,7 @@ public final class Connect {
         int l = hp.lduPerBlock();
         AABB around = hp.fullBox().move(h.cell().getX(), h.cell().getY(), h.cell().getZ()).inflate(Mould.STUD_HEIGHT / (double) l);
         List<BrickWorld.Placed> near = BrickWorld.piecesNear(level, around);
-        if (near.isEmpty() || near.size() == 1 && near.getFirst().piece() == hp) {
+        if (near.isEmpty() || near.size() == 1 && dev.studworks.legacy.J21.first(near).piece() == hp) {
             return null;
         }
         List<Obb> hBody = null;
@@ -1353,13 +1353,13 @@ public final class Connect {
                 List<Mould.Joint> ps = p.piece().shape().shafts(), qs = q.piece().shape().shafts();
                 for (int i = 0; i < ps.size(); i++) {
                     if (seated(p, i, q)) {
-                        Axis a = joints(p, List.of(ps.get(i))).getFirst();
+                        Axis a = dev.studworks.legacy.J21.first(joints(p, List.of(ps.get(i))));
                         return new TurnJoint(a.at, a.axis, q);
                     }
                 }
                 for (int i = 0; i < qs.size(); i++) {
                     if (seated(q, i, p)) {
-                        Axis a = joints(q, List.of(qs.get(i))).getFirst();
+                        Axis a = dev.studworks.legacy.J21.first(joints(q, List.of(qs.get(i))));
                         return new TurnJoint(a.at, a.axis, q);
                     }
                 }

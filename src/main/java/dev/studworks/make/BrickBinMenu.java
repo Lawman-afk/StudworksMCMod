@@ -2,7 +2,7 @@ package dev.studworks.make;
 
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,9 +46,9 @@ public class BrickBinMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
-    public static BrickBinMenu client(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
+    public static BrickBinMenu client(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
-        if (!(playerInventory.player.level().getBlockEntity(pos) instanceof BrickBinBlockEntity bin)) {
+        if (!(((Object) playerInventory.player.level().getBlockEntity(pos)) instanceof BrickBinBlockEntity bin)) {
             throw new IllegalStateException("No Brick Bin at " + pos);
         }
         return new BrickBinMenu(containerId, playerInventory, bin, new SimpleContainerData(Materials.SYNCED));
@@ -64,7 +64,7 @@ public class BrickBinMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (!(player instanceof ServerPlayer sp)) {
+        if (!(((Object) player) instanceof ServerPlayer sp)) {
             return true;
         }
         if (id == BUTTON_STEP) {

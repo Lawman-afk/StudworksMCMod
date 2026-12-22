@@ -5,8 +5,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import dev.studworks.brick.Piece;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
 
 /**
  * One piece of a set's instructions: which mould (or -1 when the mod doesn't have that part yet: {@code part} names

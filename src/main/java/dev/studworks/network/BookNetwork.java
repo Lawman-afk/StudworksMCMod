@@ -23,18 +23,18 @@ import dev.studworks.registry.SWRegistry;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import dev.studworks.legacy.net.ByteBufCodecs;
+import dev.studworks.legacy.net.StreamCodec;
+import dev.studworks.legacy.net.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import dev.studworks.legacy.net.PacketDistributor;
+import dev.studworks.legacy.net.RegisterPayloadHandlersEvent;
+import dev.studworks.legacy.net.IPayloadContext;
 
 /**
  * The Instruction Book's packets (DESIGN §6). A set goes to the server once, in parts (a client may send only small
@@ -61,7 +61,7 @@ public final class BookNetwork {
         registrar.playToServer(SetStep.TYPE, SetStep.CODEC, SetStep::handle);
         registrar.playToServer(Need.TYPE, Need.CODEC, Need::handle);
         registrar.playToServer(GetStep.TYPE, GetStep.CODEC, (p, c) -> {
-            if (c.player() instanceof ServerPlayer player) {
+            if (((Object) c.player()) instanceof ServerPlayer player) {
                 dev.studworks.make.BrickBinBlockEntity.giveStep(player, dev.studworks.make.BrickBinBlockEntity.near(player));
             }
         });
@@ -69,7 +69,7 @@ public final class BookNetwork {
     }
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String name) {
-        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, name));
+        return new CustomPacketPayload.Type<>(new ResourceLocation(Studworks.MODID, name));
     }
 
     /** A set as bytes, and its id (from its contents). */
@@ -118,7 +118,7 @@ public final class BookNetwork {
     /** A part of a set the player imports into the book in {@code slot}. */
     public record Upload(int slot, String name, int index, int total, byte[] data) implements CustomPacketPayload {
         public static final Type<Upload> TYPE = payloadType("upload");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Upload> CODEC = StreamCodec.composite(
+        public static final StreamCodec<FriendlyByteBuf, Upload> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Upload::slot, ByteBufCodecs.STRING_UTF8, Upload::name, ByteBufCodecs.VAR_INT, Upload::index,
                 ByteBufCodecs.VAR_INT, Upload::total, ByteBufCodecs.BYTE_ARRAY, Upload::data, Upload::new);
 
@@ -128,7 +128,7 @@ public final class BookNetwork {
         }
 
         static void handle(Upload p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || p.total < 1 || p.total > MAX_PARTS || p.index < 0 || p.index >= p.total
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || p.total < 1 || p.total > MAX_PARTS || p.index < 0 || p.index >= p.total
                     || p.data.length > PART || !isBook(player, p.slot)) {
                 return;
             }
@@ -157,7 +157,7 @@ public final class BookNetwork {
             String id = id(data);
             Library.of(player.level().getServer()).put(id, set);
             ItemStack book = player.getInventory().getItem(p.slot);
-            book.set(SWRegistry.BOOK.get(), new BookData(id, set.name(), 0, Optional.empty(), 0, dev.studworks.brick.Piece.DEFAULT_SCALE));
+            dev.studworks.legacy.component.Comps.set(book, SWRegistry.BOOK.get(), new BookData(id, set.name(), 0, Optional.empty(), 0, dev.studworks.brick.Piece.DEFAULT_SCALE));
             Studworks.LOGGER.info("{} imported \"{}\": {} steps, {} pieces", player.getName().getString(), set.name(), set.steps().size(), set.pieceCount());
         }
 
@@ -179,8 +179,8 @@ public final class BookNetwork {
     /** Places (or picks up, with none) the base of the book in {@code slot}'s model, turned {@code turns} quarter turns, {@code scale} studs to a block. */
     public record SetBase(int slot, Optional<BlockPos> base, int turns, int scale) implements CustomPacketPayload {
         public static final Type<SetBase> TYPE = payloadType("set_base");
-        public static final StreamCodec<RegistryFriendlyByteBuf, SetBase> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, SetBase::slot, ByteBufCodecs.optional(BlockPos.STREAM_CODEC), SetBase::base, ByteBufCodecs.VAR_INT, SetBase::turns,
+        public static final StreamCodec<FriendlyByteBuf, SetBase> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SetBase::slot, ByteBufCodecs.optional(dev.studworks.legacy.net.Codecs.BLOCK_POS), SetBase::base, ByteBufCodecs.VAR_INT, SetBase::turns,
                 ByteBufCodecs.VAR_INT, SetBase::scale,
                 SetBase::new);
 
@@ -190,7 +190,7 @@ public final class BookNetwork {
         }
 
         static void handle(SetBase p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || !isBook(player, p.slot)) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || !isBook(player, p.slot)) {
                 return;
             }
             if (!dev.studworks.brick.Piece.validScale(p.scale)) {
@@ -205,14 +205,14 @@ public final class BookNetwork {
             if (p.base.isPresent() && d.base().isEmpty()) {
                 d = d.withStep(0);
             }
-            book.set(SWRegistry.BOOK.get(), d.withBase(p.base, Math.floorMod(p.turns, 4), p.scale));
+            dev.studworks.legacy.component.Comps.set(book, SWRegistry.BOOK.get(), d.withBase(p.base, Math.floorMod(p.turns, 4), p.scale));
         }
     }
 
     /** Turns the book in {@code slot} to step {@code step}. */
     public record SetStep(int slot, int step) implements CustomPacketPayload {
         public static final Type<SetStep> TYPE = payloadType("set_step");
-        public static final StreamCodec<RegistryFriendlyByteBuf, SetStep> CODEC = StreamCodec.composite(
+        public static final StreamCodec<FriendlyByteBuf, SetStep> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, SetStep::slot, ByteBufCodecs.VAR_INT, SetStep::step, SetStep::new);
 
         @Override
@@ -221,14 +221,14 @@ public final class BookNetwork {
         }
 
         static void handle(SetStep p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player) || !isBook(player, p.slot)) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player) || !isBook(player, p.slot)) {
                 return;
             }
             ItemStack book = player.getInventory().getItem(p.slot);
             BookData d = InstructionBook.data(book);
             Instructions set = Library.of(player.level().getServer()).get(d.set());
             if (set != null) {
-                book.set(SWRegistry.BOOK.get(), d.withStep(Math.clamp(p.step, 0, set.steps().size() - 1)));
+                dev.studworks.legacy.component.Comps.set(book, SWRegistry.BOOK.get(), d.withStep(dev.studworks.legacy.J21.clamp(p.step, 0, set.steps().size() - 1)));
             }
         }
     }
@@ -236,7 +236,7 @@ public final class BookNetwork {
     /** A player asks the nearest Brick Bin for their book's step's pieces (the key, G). */
     public record GetStep() implements CustomPacketPayload {
         public static final Type<GetStep> TYPE = payloadType("get_step");
-        public static final StreamCodec<RegistryFriendlyByteBuf, GetStep> CODEC = StreamCodec.unit(new GetStep());
+        public static final StreamCodec<FriendlyByteBuf, GetStep> CODEC = StreamCodec.unit(new GetStep());
 
         @Override
         public Type<GetStep> type() {
@@ -247,7 +247,7 @@ public final class BookNetwork {
     /** A client asks for a set its book names. */
     public record Need(String id) implements CustomPacketPayload {
         public static final Type<Need> TYPE = payloadType("need");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Need> CODEC = ByteBufCodecs.STRING_UTF8.map(Need::new, Need::id).cast();
+        public static final StreamCodec<FriendlyByteBuf, Need> CODEC = ByteBufCodecs.STRING_UTF8.map(Need::new, Need::id).cast();
 
         @Override
         public Type<Need> type() {
@@ -255,7 +255,7 @@ public final class BookNetwork {
         }
 
         static void handle(Need p, IPayloadContext context) {
-            if (!(context.player() instanceof ServerPlayer player)) {
+            if (!(((Object) context.player()) instanceof ServerPlayer player)) {
                 return;
             }
             Instructions set = Library.of(player.level().getServer()).get(p.id);
@@ -272,7 +272,7 @@ public final class BookNetwork {
     /** A part of a set, to a client. */
     public record Part(String id, int index, int total, byte[] data) implements CustomPacketPayload {
         public static final Type<Part> TYPE = payloadType("part");
-        public static final StreamCodec<RegistryFriendlyByteBuf, Part> CODEC = StreamCodec.composite(
+        public static final StreamCodec<FriendlyByteBuf, Part> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Part::id, ByteBufCodecs.VAR_INT, Part::index, ByteBufCodecs.VAR_INT, Part::total,
                 ByteBufCodecs.BYTE_ARRAY, Part::data, Part::new);
 
