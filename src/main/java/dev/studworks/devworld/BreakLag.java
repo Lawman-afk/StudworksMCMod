@@ -38,21 +38,52 @@ final class BreakLag {
     private static volatile boolean sampling;
     private static int samples;
     /**
-     * By place: the longest frame without the time Java stood still in it to clear memory (us; with Distant Horizons that is
+     * By place: the longest frame without the time the whole program stood still in it (us; Java clearing memory with Distant Horizons is
      * 20 ms and more now and then, bricks or none), how many blocks were broken, and the memory the drawing thread asked for, MB.
      */
     static final Map<String, long[]> RESULTS = new LinkedHashMap<>();
 
-    /** Of each frame measured, how long Java stood still to clear memory within it, ms. */
+    /** Of each frame measured, how long the whole program stood still within it, ms. */
     private static final List<Long> pauses = new ArrayList<>();
     private static long cleared, allocated;
 
     private BreakLag() {}
 
-    /** The time Java has stood still to clear memory, ms, since it started. */
+    private static final java.util.concurrent.atomic.AtomicLong STILL = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong BEAT = new java.util.concurrent.atomic.AtomicLong();
+    private static @Nullable Thread heart;
+
+    /**
+     * How long the whole program has stood still, ms, since the first call: a thread of its own that does nothing but look at
+     * the clock every millisecond wasn't let run for 6 ms or more (Java clearing memory, or the computer busy elsewhere).
+     * Work of the drawing thread, however long, doesn't stop it.
+     */
     static long cleared() {
-        return java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().filter(b -> !b.getName().contains("Concurrent") && !b.getName().contains("Cycles"))
-                .mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum();
+        if (heart == null) {
+            BEAT.set(System.nanoTime());
+            heart = new Thread(() -> {
+                while (true) {
+                    try {
+                        Thread.sleep(1);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    long now = System.nanoTime(), gap = now - BEAT.getAndSet(now);
+                    if (gap > 6_000_000) {
+                        STILL.addAndGet(gap);
+                    }
+                }
+            }, "Lab heart");
+            heart.setDaemon(true);
+            heart.setPriority(Thread.MAX_PRIORITY);
+            heart.start();
+        }
+        // (a stop just over that the thread hasn't told of yet)
+        long now = System.nanoTime(), gap = now - BEAT.get();
+        if (gap > 6_000_000 && BEAT.compareAndSet(now - gap, now)) {
+            STILL.addAndGet(gap);
+        }
+        return STILL.get() / 1_000_000;
     }
 
     /** What this thread has asked for in memory so far, bytes. */
@@ -120,7 +151,7 @@ final class BreakLag {
                     held.append(' ').append(frames.get(i) / 1_000_000).append('(').append(pauses.get(i)).append(')');
                 }
             }
-            Studworks.LOGGER.info("Lab timing: {} frames over 12 ms (of which Java cleared memory, ms):{}; {} MB asked for by the drawing thread", name, held,
+            Studworks.LOGGER.info("Lab timing: {} frames over 12 ms (of which the whole program stood still, ms):{}; {} MB asked for by the drawing thread", name, held,
                     (allocated() - allocated) >> 20);
             long[] f = frames.stream().mapToLong(Long::longValue).sorted().toArray();
             long worst = -1;
