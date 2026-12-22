@@ -1,15 +1,15 @@
 # Studworks
 
-![Studworks: a brick truck big enough to walk under beside a small one and a villager, and the same cottage at four sizes, in a plains valley, with the title and the tagline "Nearly 1,800 pieces, 64 colours, six sizes."](docs/branding/banner.jpg)
+![Studworks: a street of four brick buildings, a cafe, a fire station with its engine, a corner shop and a pet shop, under a mountain, with the title and the tagline "Nearly 1,800 pieces, 64 colours, six sizes."](docs/branding/banner.jpg)
 
 **Nearly every toy brick you can think of, in Minecraft, at almost any size: 1,798 different pieces in 64 colours that click
 together stud by stud, and an instruction book that walks you through whole sets.**
 
 **NeoForge** for Minecraft **26.3**, **26.1.2** and **1.21.1** · **Forge** for **1.20.1**
 
-![A street of four brick buildings, a fire station, a corner shop and a pet shop among them, with a villager standing in front](docs/screenshots/street.jpg)
+![A house with a garage, a cafe, a red truck and a lighthouse, all built from bricks, with a villager standing among them](docs/screenshots/village.jpg)
 
-*Four real sets, more than 8,300 pieces, opened from their building files and built in the game.*
+*Real sets, opened from their building files and built in the game. The street at the top is four of them side by side, over 8,300 pieces.*
 
 ## What makes it special
 
