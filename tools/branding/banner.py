@@ -42,7 +42,7 @@ def block_height(cap: float) -> float:
     return cap + 30 * scale + S.STRIPE_H * scale + 24 * scale + 31 * scale
 
 
-def scene_banner(src: Image.Image, top_row: int, cap: float = 88, bottom: float = 40) -> Image.Image:
+def scene_banner(src: Image.Image, top_row: int, cap: float = 70, bottom: float = 24) -> Image.Image:
     W, H = 1800, 600
     k = W / 1920
     rows = round(H / k)
@@ -93,8 +93,8 @@ def wide_banner(src: Image.Image, focus: int, cap: float = 74, left: float = 90,
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=str(SOURCE))
-    ap.add_argument("--top", type=int, default=200)
-    ap.add_argument("--focus", type=int, default=960)
+    ap.add_argument("--top", type=int, default=222)
+    ap.add_argument("--focus", type=int, default=1000)
     ap.add_argument("--out", default=str(S.ROOT / "build" / "branding"))
     ap.add_argument("--no-docs", action="store_true", help="leave docs/branding/banner.jpg as it is")
     args = ap.parse_args()

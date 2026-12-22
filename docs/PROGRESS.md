@@ -1,6 +1,6 @@
 # Studworks — Progress
 
-Last updated: 2026-12-22 (performance pass, quality check)
+Last updated: 2026-12-22 (ports, upload prepared)
 
 | Part | State |
 |---|---|
@@ -11,9 +11,9 @@ Last updated: 2026-12-22 (performance pass, quality check)
 | §13 step 2: LDraw import, Instruction Book, steps, ghost, callout | first pass done (2026-12-20): LDraw .ldr/.mpd and Studio .io read, sub-models, the book (import, base, steps, ghosts, callout, snapping), 64 colours with transparent ones; Lab 19/19. Not yet tried: real OMR/Studio files (the user's), the Bin handing out pieces (step 3) |
 | §13 step 3: Brick Press, Plastic, palette, Brick Bin | first pass done (2026-12-20): Plastic (dried kelp, other mods' via tag), dye mixes per colour, batch costs by size, the Press (screen, x10/shift-max, hoppers), the Bin (stock by count, takes pieces/plastic/dyes, creative takes anything, gives a step's pieces making batches; G key within 16 blocks), first-pass textures; Lab 27/27. Art pass after the user's look |
 | §13 step 4: off-grid connectors | jumpers, round pieces, turning on one stud, angle and stud rules, side studs, brackets, Technic (pins, axles, beams), clips and bars, hinges and turntables done |
-| §13 step 5: catalogue, compat checks, ports, Lab world | — |
+| §13 step 5: catalogue, compat checks, ports, Lab world | done (2026-12-22) |
 | Scales, miniatures, player shrinking (DESIGN §3) | pieces, builds and sets at six sizes done (2026-12-22, key B); the player's own size and "Fit to build" next |
-| Ports: 26.1.2, 1.21.1, 1.20.1 | not made |
+| Ports: 26.1.2, 1.21.1, 1.20.1 | made 2026-12-22; a branch and worktree each, `tools/backport/port.py --sync` |
 - 2026-12-20: dye mixes are hand-made recipes of sensible dyes (dark grey = grey dye; greys never take colourful dyes); Lab 28 of 28.
 - 2026-12-20: right-click hand order fixed (book in main hand never places an off-hand piece); Lab check 29, which fails on the old code.
 - 2026-12-20: step 4 first part; Lab 35 of 35. (Frame rates read ~1,650 today on both this and the last commit: the machine, not the change.)
@@ -66,4 +66,7 @@ Last updated: 2026-12-22 (performance pass, quality check)
 - 2026-12-22: placing beside small pieces: the ray goes past cells' rounded shapes to the ground, side aims keep their layer (488 aims round a 1x1 at every size, 52 missed before, 0 now); Plastic the same at every size; Lab 140 of 140.
 - 2026-12-22: performance pass and quality check: lifted builds and sets of thousands of pieces preview smoothly (cells index their pieces, checks in slices, kept ghost meshes); creative Bin and Press lists laid out only when they change; Press colours and Bin pieces past number 255 can be chosen; piece and colour numbers fixed for good (tools/*_order.txt); shaders, Distant Horizons and a dedicated server checked; Lab 147 of 147. Before the upload: logo, page, README, ports; not looked at: bricks in Distant Horizons' far terrain.
 - 2026-12-22: breaking any block near many bricks no longer stalls (the Fancy preset redraws a changed section within the frame, and every brick's faces in it were made anew): 38 ms -> 7 ms beside the 3,072-brick miniature; Lab 148 of 148, now run with Fancy's chunk builder.
-- Known (found 2026-12-22): with Complementary shaders transparent bricks look solid: the pack ignores the tint's alpha (where our opacity is; the texture is opaque). Fix: the opacity in the texture.
+- 2026-12-22: see-through bricks are see-through with shader packs (Complementary, Unbound, BSL, Bliss, Photon, Solas, MakeUp looked at; Bliss draws the one in the hand solid, its own way); Lab 148 of 148.
+- 2026-12-22: ports to 26.1.2, 1.21.1 and 1.20.1 (worktrees beside main, `docs/BACKPORT.md` on each), all through the Lab.
+- 2026-12-22: the page's cottage found that six windows and door frames took no brick on their outer studs (their files draw them by hand: `cutstud` in tools/pivots.txt, `tools/cut_studs.py` lists such parts; ten parts redrawn), and that a set's colours the palette lacks came in light grey (LDraw's whole list now, nearest colour; 43 is Trans-Light Blue); Lab 150 of 150.
+- 2026-12-22: upload prepared: logo (a grass block of bricks; examples by tools/branding/logos.py), banner, README, docs/CURSEFORGE.md, CHANGELOG, pictures from a generated world (devworld/Showcase, models by tools/showcase_sets.py).
