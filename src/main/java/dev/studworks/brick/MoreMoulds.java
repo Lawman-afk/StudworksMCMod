@@ -179,7 +179,7 @@ final class MoreMoulds {
         out.add(new Mould("87618", "w_87618", Kind.TILE, 1, 2, 13));
         out.add(new Mould("44568", "w_44568", Kind.BRICK, 4, 2, 2));
         out.add(new Mould("6015", "w_6015", Kind.TILE, 2, 1, 6));
-        out.add(new Mould("42445", "w_42445", Kind.BRICK, 1, 12, 2));
+        out.add(new Mould("42445", "w_42445", Kind.BRICK, 1, 12, 1));
         out.add(new Mould("6190", "w_6190", Kind.TILE, 3, 1, 1));
         out.add(new Mould("85959", "w_85959", Kind.TILE, 2, 1, 19));
         out.add(new Mould("2340", "w_2340", Kind.BRICK, 1, 5, 9));
@@ -271,7 +271,7 @@ final class MoreMoulds {
         out.add(new Mould("6249", "w_6249", Kind.BRICK, 6, 2, 3));
         out.add(new Mould("41532", "w_41532", Kind.TILE, 1, 3, 2));
         out.add(new Mould("1566", "w_1566", Kind.BRICK, 2, 1, 3));
-        out.add(new Mould("87617", "w_87617", Kind.TILE, 1, 2, 14));
+        out.add(new Mould("87617", "w_87617", Kind.TILE, 1, 2, 13));
         out.add(new Mould("2546", "w_2546", Kind.TILE, 1, 1, 9));
         out.add(new Mould("61072", "w_61072", Kind.BRICK, 5, 1, 4));
         out.add(new Mould("41531", "w_41531", Kind.TILE, 4, 2, 10));
@@ -655,7 +655,7 @@ final class MoreMoulds {
         out.add(new Mould("32294", "w_32294", Kind.TILE, 1, 9, 6));
         out.add(new Mould("92589", "w_92589", Kind.TILE, 4, 1, 17));
         out.add(new Mould("37195", "w_37195", Kind.BRICK, 3, 1, 7));
-        out.add(new Mould("3853", "w_3853", Kind.BRICK, 4, 1, 10));
+        out.add(new Mould("3853", "w_3853", Kind.BRICK, 4, 1, 9));
         out.add(new Mould("18978b", "w_18978b", Kind.TILE, 2, 1, 5));
         out.add(new Mould("18663", "w_18663", Kind.BRICK, 4, 3, 5));
         out.add(new Mould("7264", "w_7264", Kind.PLATE, 4, 3, 1));
