@@ -829,3 +829,8 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | A held build's preview is worked out a slice (1.5 ms) a frame and drawn from a kept mesh of its whole outside; cells keep an index of their pieces | "Severe lag when holding the 3072 brick preview you mentioned on a placed version of itself" |
 | 2026-12-22 | Moulds and colours keep their numbers for good (tools/mould_order.txt, colour_order.txt; the Lab fails if one moves) | worlds store pieces by number; before the first upload |
 | 2026-12-22 | The faces of brick cells in the sections a player can change from where they stand are kept (client.KeptFaces); cells are redrawn off the frame | "The game lags immensley whenever anything is broken. Including normal blocks" |
+| 2026-12-22 | How see-through a colour is lies in its texture (plastic_trans_<opacity>), not in the tint | shader packs ignore the tint's alpha; "Yes fix it" |
+| 2026-12-22 | Ports made by tool from main (26.1.2, 1.21.1) and from 1.21.1 (1.20.1), never by hand twice; the player's own size is left for a later version | "then being on the other versions and prep for upload" |
+| 2026-12-22 | Studs a part's file draws by hand are listed in tools/pivots.txt (cutstud) | windows and door frames took no brick on top, found by building the page's cottage |
+| 2026-12-22 | A set's colours come in by LDraw's own list, the nearest the palette has | light-blue windows came in grey |
+| 2026-12-22 | Logo: Minecraft's grass block built from bricks (4x4 studs, three bricks and a plate high is a true cube); stripe in plain brick colours | block mods show the real thing; the stripe is the user's signature. The final pick is the user's |

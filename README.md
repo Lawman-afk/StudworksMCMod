@@ -66,7 +66,7 @@ and out of JEI's list, so they don't bury everything else.
 
 | Key | |
 |---|---|
-| **R** | turn the piece (or a hinge you aim at) |
+| **R** | turn the piece in your hand; with an empty hand, turn the hinge, door or axle you look at (Shift: the other way) |
 | **V** | choose the stud, hole or end that joins |
 | **B** / **Shift+B** | smaller / bigger |
 | **]** / **[** | next / previous step |
