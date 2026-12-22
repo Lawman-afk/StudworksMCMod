@@ -279,7 +279,35 @@ def truck():
     s.write("truck.ldr")
 
 
+def gears():
+    """Technic: a wall of meshing gears on axles through a 1 x 16 brick with holes."""
+    import math
+    s = Set("Gears")
+    s.at("3460", DGREY, 0, 0, 1, dx=-80)
+    s.at("3460", DGREY, 0, 0, 1, dx=80)
+    for x in (-140, 140):
+        for k in range(3):
+            s.raw("3004", GREY, x, -8 - 24 * (k + 1), 0)
+    s.step()
+    s.raw("3703", BLACK, 0, -104, 0)
+    s.step()
+
+    def turned(part, colour, x, z, a, along=False):
+        c, n = math.cos(math.radians(a)), math.sin(math.radians(a))
+        m = [[0, 0, -1], [0, 1, 0], [1, 0, 0]] if along else [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        r = [[c, -n, 0], [n, c, 0], [0, 0, 1]]
+        t = [sum(r[i][k] * m[k][j] for k in range(3)) for i in range(3) for j in range(3)]
+        s.lines.append(f"1 {colour} {x} -94 {z} " + " ".join(f"{v:.5g}" for v in t) + f" {part}.dat")
+        s.count += 1
+    # (part, colour, where, turned half a tooth to mesh with the one before)
+    for part, colour, x, a in (("3649", RED, -100, 0), ("3647", YELLOW, -40, 22.5), ("3648b", BLUE, 0, 7.5), ("3648b", ORANGE, 60, 0), ("3647", LIME, 100, 0)):
+        turned("3705", BLACK, x, -10, a, True)       # (a whole stud of it in the hole)
+        turned(part, colour, x, -20, a)
+    s.write("gears.ldr")
+
+
 if __name__ == "__main__":
+    gears()
     cottage()
     lighthouse()
     truck()
