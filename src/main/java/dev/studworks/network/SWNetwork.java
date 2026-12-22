@@ -89,7 +89,7 @@ public final class SWNetwork {
             if (!inReach(player, placed.box()) || !level.mayInteract(player, p.cell)) {
                 return;
             }
-            if (BrickWorld.place(level, placed)) {
+            if (fits(player, placed.owned()) && BrickWorld.placeFitted(level, placed.owned())) {
                 if (!player.getAbilities().instabuild) {
                     held.shrink(1);
                 }
@@ -97,6 +97,19 @@ public final class SWNetwork {
                 level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.8f);
             }
         }
+    }
+
+    /** Whether a piece fits: by the loose rules, or at its place in the set the player's book is building. */
+    private static boolean fits(ServerPlayer player, BrickWorld.Placed placed) {
+        ItemStack book = dev.studworks.instructions.InstructionBook.active(player);
+        if (book != null) {
+            var d = dev.studworks.instructions.InstructionBook.data(book);
+            var set = dev.studworks.instructions.Library.of(player.level().getServer()).get(d.set());
+            if (set != null) {
+                return dev.studworks.instructions.SetFit.blocked(player.level(), set, d, placed) == null;
+            }
+        }
+        return BrickWorld.blocked(player.level(), placed) == null;
     }
 
     /** Sends a player the cells a box reaches into again (block and pieces), so a view that fell behind catches up. */

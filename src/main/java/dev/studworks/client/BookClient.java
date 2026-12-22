@@ -374,6 +374,14 @@ public final class BookClient {
         return best;
     }
 
+    /** Whether a piece snapped to its place in the active book's set fits there. */
+    static boolean fits(Minecraft mc, BrickWorld.Placed snapped) {
+        ItemStack book = InstructionBook.active(mc.player);
+        Instructions set = book == null ? null : set(InstructionBook.data(book).set());
+        return (set == null ? BrickWorld.blocked(mc.level, snapped)
+                : dev.studworks.instructions.SetFit.blocked(mc.level, set, InstructionBook.data(book), snapped)) == null;
+    }
+
     // --- the callout ----------------------------------------------------------------------------------------------
 
     /** The booklet's callout: the set, the step, and the step's pieces still to place, with counts. */
