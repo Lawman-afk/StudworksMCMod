@@ -39,9 +39,9 @@ About two in five of those sets can be built down to the last piece, and a typic
 
 *The same cottage twice, 258 pieces each. The small one fits in a single block.*
 
-![The whole street of four buildings again, standing on four crafting tables](docs/screenshots/street_table.jpg)
+![The whole street of four buildings again, standing on crafting tables](docs/screenshots/street_table.jpg)
 
-*The street from the top of the page, every piece of it, on four crafting tables.*
+*The street from the top of the page, every piece of it, on eight crafting tables.*
 
 Six sizes, from four times normal to an eighth. **B** makes a piece smaller and **Shift+B** bigger. The **Build Lifter**
 picks up a whole finished build and sets it down at another size, so you can build a house once and keep it as a model on
@@ -49,22 +49,35 @@ your table, or build a model and move in.
 
 ![The cottage at twice its normal size, a villager standing at its door](docs/screenshots/giant.jpg)
 
-## Build real sets, step by step
+## Build from instructions, step by step
 
 ![The corner shop half built: the next step's pieces shown in place along the top of the wall, and the list of what the step needs](docs/screenshots/step_shop.jpg)
 
-The Instruction Book reads building files of real sets and of anything else drawn in LDraw or Studio. LDraw's
-[model library](https://library.ldraw.org/omr/sets) has about 1,500 sets to download for free.
+The Instruction Book turns a building file into steps you follow in the world. The next step's pieces are shown right where
+they go, with a list of what you need.
 
-1. Put a set's building file in the game folder's `brick_instructions` folder: LDraw `.ldr` or `.mpd`, or a Studio `.io` file.
-   The book's **Copy folder path** button gives its place.
-2. Open the **Instruction Book**, choose the file, and right-click the ground to set its base.
-3. The step's pieces are shown where they go, and a corner list shows how many of each. **]** goes to the next step,
-   **[** back.
-4. **G** takes the step's pieces from a **Brick Bin** near you.
+### How to import instructions
 
-Parts the mod doesn't have yet are shown as grey stand-ins; put any piece there and the step counts as done. Figures are
-left out.
+![The Instruction Book's screen with three building files to choose from](docs/screenshots/import.jpg)
+
+1. **Get a building file.** The easiest is one you make: design a model in a free brick-building program such as BrickLink
+   Studio or LeoCAD, split it into steps, and save it. The book reads Studio's `.io` files and LDraw's `.ldr` and `.mpd`.
+   Pictures and PDFs won't work.
+2. **Make an Instruction Book** from a book and a plastic, and right-click with it. This also makes the folder for your files.
+3. **Click Copy folder path** and open that place in your file explorer. It's the `brick_instructions` folder in your game
+   folder.
+4. **Put your file in it**, then close the book and open it again. Your file is now in the list: click it.
+5. **Place the model.** Look at the ground and a see-through copy shows where it will stand. **R** turns it, **B** changes its
+   size, and right-click sets it down.
+6. **Build.** Hold a piece the step needs and aim near its place, and it goes to the right spot. **]** goes to the next step and
+   **[** back. **G** takes the step's pieces from a **Brick Bin** near you.
+
+**Good to know**
+
+- To move the model's place, sneak and right-click with the book. Do it again to choose another file.
+- A file without steps still opens, but everything comes as one big step.
+- On a server, only the player with the book needs the file.
+- Parts the mod doesn't have yet are shown as grey stand-ins; put any piece there and it counts. Figures are left out.
 
 ![Three brick houses with gardens, a garage and solar panels](docs/screenshots/houses.jpg)
 
@@ -123,8 +136,8 @@ All can be changed in the game's Controls.
   little. Big sets of thousands of pieces are what it was tested with.
 - **Shaders?** Yes, with Iris on NeoForge and Oculus on 1.20.1.
 - **Forge or Fabric?** NeoForge on 26.3, 26.1.2 and 1.21.1; Forge on 1.20.1. No Fabric.
-- **Where do building files come from?** LDraw's [model library](https://library.ldraw.org/omr/sets) has real sets, and any
-  LDraw or Studio file works, so you can also draw your own.
+- **Where do building files come from?** You can make your own in BrickLink Studio, LeoCAD or any other program that saves
+  LDraw files. See **How to import instructions** above.
 
 ## Credits
 

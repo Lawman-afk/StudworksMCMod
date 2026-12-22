@@ -839,3 +839,5 @@ by the port tools. Every feature goes to every version.
 | 2026-12-22 | A piece going where the book's set puts it may touch the set's other pieces | real designs press parts tighter than the loose checks allow, in hundreds of small ways |
 | 2026-12-22 | Pictures of real sets name no set and no maker; their files' authors are credited | "import some actual sets and build those" ; section 11 |
 | 2026-12-22 | The banner is the street of real sets; the page opens on a mixed scene | "change the banner to use the street image in the back instead, and then make a new image" |
+| 2026-12-22 | Models on tables in the pictures stand in the middle, to the nearest stud (Showcase.centred) | the user: "supposed to have the builds centred on the crafting tables?"; a set's base goes by whole blocks, so small ones stood off the edge. The book's own placing is still by whole blocks |
+| 2026-12-22 | The page tells how to import instructions, and names no place to download sets | "add a tutorial on how to upload instructions into it (without saying to download lego sets)" |
