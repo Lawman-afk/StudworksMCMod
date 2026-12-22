@@ -179,6 +179,7 @@ public final class Placing {
             e.register(SIZE);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            KeptFaces.tick(Minecraft.getInstance());
             if (takeDelay > 0) {
                 takeDelay--;
             }
@@ -728,6 +729,10 @@ public final class Placing {
     }
 
     /** Dev check (devworld.Lab): the lifted build's ghost and fit as they are: faces drawn, and what is known. */
+    public static String keptFaces() {
+        return KeptFaces.state();
+    }
+
     public static String buildState() {
         GhostMesh m = buildMesh == null ? null : buildMesh.getNow(null);
         return build + " " + (m == null ? -1 : m.faces()) + (m != null && m.cut ? " cut" : "");

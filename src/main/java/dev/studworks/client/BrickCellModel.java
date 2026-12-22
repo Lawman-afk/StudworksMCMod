@@ -11,6 +11,7 @@ import com.mojang.serialization.MapCodec;
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickCellBlockEntity;
 import dev.studworks.brick.Piece;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -26,7 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
 import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
-import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
+import net.neoforged.neoforge.client.model.quad.BakedColors;
+import net.neoforged.neoforge.client.model.quad.BakedNormals;
+import net.neoforged.neoforge.model.data.ModelData;
 import org.joml.Vector3f;
 
 /**
@@ -64,13 +67,21 @@ public final class BrickCellModel {
     public record Baked(Material.Baked plastic, Material.Baked clear) implements DynamicBlockStateModel {
         @Override
         public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
-            List<Piece> pieces = level.getModelData(pos).get(BrickCellBlockEntity.PIECES);
-            List<BrickCellBlockEntity.BigPart> big = level.getModelData(pos).get(BrickCellBlockEntity.BIG);
+            ModelData data = level.getModelData(pos);
+            List<Piece> pieces = data.get(BrickCellBlockEntity.PIECES);
+            List<BrickCellBlockEntity.BigPart> big = data.get(BrickCellBlockEntity.BIG);
             if (pieces == null || pieces.isEmpty() && (big == null || big.isEmpty())) {
                 return;
             }
-            List<AABB> covers = level.getModelData(pos).get(BrickCellBlockEntity.COVERS);
-            parts.add(new Part(bake(pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear), plastic));
+            parts.add(KeptFaces.of(this, pos, data));
+        }
+
+        /** A cell's faces, worked out from its model data. */
+        Part make(ModelData data) {
+            List<Piece> pieces = data.get(BrickCellBlockEntity.PIECES);
+            List<BrickCellBlockEntity.BigPart> big = data.get(BrickCellBlockEntity.BIG);
+            List<AABB> covers = data.get(BrickCellBlockEntity.COVERS);
+            return new Part(bake(pieces == null ? List.of() : pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear), plastic);
         }
 
         @Override
@@ -87,21 +98,17 @@ public final class BrickCellModel {
     /** The pieces as baked quads. */
     static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, Material.Baked plastic, Material.Baked clear) {
         List<BakedQuad> out = new ArrayList<>();
-        QuadBakingVertexConsumer q = new QuadBakingVertexConsumer();
+        // (one material a colour and one normal a direction, shared by all their faces)
+        java.util.Map<Integer, BakedQuad.MaterialInfo> materials = new java.util.HashMap<>();
+        java.util.Map<Integer, BakedNormals> normals = new java.util.HashMap<>();
+        long[] uv = {middle(plastic), middle(clear)};
         PieceMesher.Sink sink = (a, b, c, d, n, facing, colour) -> {
             boolean trans = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET).transparent();
-            Material.Baked m = trans ? clear : plastic;
-            // Every corner samples the middle of its own texture (each is one plain colour).
-            float u = (m.sprite().getU0() + m.sprite().getU1()) / 2, v = (m.sprite().getV0() + m.sprite().getV1()) / 2;
-            q.setSprite(m, trans ? Transparency.TRANSLUCENT : Transparency.NONE);
-            q.setTintIndex(colour);
-            q.setDirection(facing);
-            q.setAmbientOcclusion(false);
-            vertex(q, a, u, v, n);
-            vertex(q, b, u, v, n);
-            vertex(q, c, u, v, n);
-            vertex(q, d, u, v, n);
-            out.add(q.bakeQuad());
+            BakedQuad.MaterialInfo m = materials.computeIfAbsent(colour, k -> BakedQuad.MaterialInfo.of(trans ? clear : plastic,
+                    trans ? Transparency.TRANSLUCENT : Transparency.NONE, k, null, 0, false));
+            long at = uv[trans ? 1 : 0];
+            out.add(new BakedQuad(new Vector3f(a), new Vector3f(b), new Vector3f(c), new Vector3f(d), at, at, at, at, facing, m,
+                    normals.computeIfAbsent(BakedNormals.pack(n), BakedNormals::of), BakedColors.DEFAULT));
         };
         PieceMesher.mesh(pieces, covers, sink);
         for (BrickCellBlockEntity.BigPart b : big) {
@@ -110,8 +117,9 @@ public final class BrickCellModel {
         return out;
     }
 
-    private static void vertex(QuadBakingVertexConsumer q, Vector3f p, float u, float v, Vector3f n) {
-        q.addVertex(p.x, p.y, p.z).setColor(-1).setUv(u, v).setNormal(n.x, n.y, n.z);
+    /** The middle of a texture: every corner samples it (each is one plain colour). */
+    private static long middle(Material.Baked m) {
+        return UVPair.pack((m.sprite().getU0() + m.sprite().getU1()) / 2, (m.sprite().getV0() + m.sprite().getV1()) / 2);
     }
 
     /** A cell's quads: all of them unculled (pieces rarely fill a block face). */

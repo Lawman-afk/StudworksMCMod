@@ -39,6 +39,8 @@ public class BrickCellBlockEntity extends BlockEntity {
 
     /** The big pieces reaching into this cell: each block draws its own share of them. */
     public static final ModelProperty<List<BigPart>> BIG = new ModelProperty<>();
+    /** Room for the client to keep the faces it made of all these (client.KeptFaces). */
+    public static final ModelProperty<java.util.concurrent.atomic.AtomicReference<Object>> DRAWN = new ModelProperty<>();
 
     /** A big piece's share in a cell: the piece, and the cell measured from the piece's own. */
     public record BigPart(BigPiece piece, BlockPos offset) {}
@@ -448,7 +450,8 @@ public class BrickCellBlockEntity extends BlockEntity {
                     }
                 }
             }
-            modelData = ModelData.builder().with(PIECES, small).with(COVERS, covers).with(BIG, List.copyOf(parts)).build();
+            modelData = ModelData.builder().with(PIECES, small).with(COVERS, covers).with(BIG, List.copyOf(parts))
+                    .with(DRAWN, new java.util.concurrent.atomic.AtomicReference<>()).build();
         }
         return modelData;
     }
@@ -500,12 +503,12 @@ public class BrickCellBlockEntity extends BlockEntity {
         redraw();
     }
 
-    /** On a client: draws this cell again. */
+    /** On a client: draws this cell again (off the frame: with UPDATE_IMMEDIATE the Fancy preset would do it within one). */
     void redraw() {
         if (level != null && level.isClientSide()) {
             modelData = ModelData.EMPTY;
             requestModelDataUpdate();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
     }
 
@@ -584,7 +587,7 @@ public class BrickCellBlockEntity extends BlockEntity {
             BrickWorld.invalidateFootprints(level, worldPosition, all);
             BrickWorld.refreshBelow(level, worldPosition, all);
             requestModelDataUpdate();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
     }
 }

@@ -88,7 +88,7 @@ public final class Lab {
     private static int waited, shot, ground;
     private static List<View> views = List.of();
     /** The views that only take a picture (a hotbar of icons, or a look): no check needs them. */
-    private static final Set<String> PICTURES = Set.of("big_base", "big_step", "mini_lift", "mini_on", "mini_side", "sizes1", "sizes2", "sizes3", "sizes4", "sizes5", "ends1", "ends2", "ends3", "ends4", "shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
+    private static final Set<String> PICTURES = Set.of("big_base", "mini_lift", "mini_on", "mini_side", "sizes1", "sizes2", "sizes3", "sizes4", "sizes5", "ends1", "ends2", "ends3", "ends4", "shut1", "shut2", "shut3", "shut4", "joined1", "joined2", "joined3", "joined4", "waved1", "waved2", "wavec1", "wavec2", "wavec3", "wavec4", "wavec5", "wavec6", "wavec7", "wavec8", "wavec9", "wavec10", "wavec11", "wavec12", "wavec13", "wavec14", "wavec15", "wavec16", "wavec17", "wavec18", "wavec19", "wavec20", "wavec21", "wavec22", "wavec23", "wavec24", "wavec25", "wavec26", "wavec27", "wavec28", "wavec29", "wavec30", "wavec31", "wavec32", "wavec33", "wavec34", "wavec35", "wavec36", "wavec37", "wavec38", "wavec39", "wavec40", "inv_search", "inv_tab", "waveb1", "waveb2", "waveb3", "waveb4", "waveb5", "waveb6", "waveb7", "waveb8", "waveb9", "waveb10", "waveb11", "waveb12", "waveb13", "waveb14", "waveb15", "waveb16", "waveb17", "waveb18", "waveb19", "waveb20", "waveb21", "waveb22", "waveb23", "waveb24", "waveb25", "waveb26", "waveb27", "waveb28", "waveb29", "waveb30", "waveb31", "waveb32", "waveb33", "waveb34", "waveb35", "waveb36", "waveb37", "waveb38", "waveb39", "waveb40", "waveb41", "waveb42", "wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12", "wave13", "wave14", "wave15", "wave16", "wave17", "wave18", "wave19", "wave20", "wave21", "wave22", "wall_close", "offgrid_close", "sideways", "slopes", "curves", "cutouts", "technic", "technic_close", "bars", "bars_close", "hollow", "hinges", "batch3", "batch3b", "deco", "deco2", "trans", "trans_wide", "batch5", "batch5b", "batch5c", "curves_far", "curves_end", "rounds", "cones", "newest", "newest_far", "brackets", "headlight", "sidestuds", "undersides", "under_plate", "under_round", "under_brick", "under_top", "under_icons");
     private static final List<String> checks = new ArrayList<>();
     private static final List<String> fps = new ArrayList<>();
     private static int pieceCount;
@@ -150,6 +150,8 @@ public final class Lab {
         mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
         mc.options.framerateLimit().set(260);                   // unlimited, for the frame-rate readings
         mc.options.enableVsync().set(false);
+        mc.options.prioritizeChunkUpdates().set(net.minecraft.client.PrioritizeChunkUpdates.PLAYER_AFFECTED);   // (as the Fancy preset: most players')
+        BreakLag.tick(mc);
         mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // (else 30 fps after a minute with no input)
         if (!built) {
             built = true;
@@ -180,7 +182,7 @@ public final class Lab {
                 p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
             });
             v.setup().accept(mc);
-            viewLeft = photo(v) ? EACH : QUICK;
+            viewLeft = v.name().startsWith("break_") ? 100 : photo(v) ? EACH : QUICK;
             return;
         }
         if (viewIndex == views.size()) {
@@ -221,6 +223,9 @@ public final class Lab {
         check(stands(level, "grown", 2), "a lifted build set down at twice its size stands there at that size");
         check(bigOk && !bigResult.isEmpty(), "a set of 3,072 pieces in one step costs little of a frame:" + bigResult);
         check(holdOk, "holding a 3,072-brick build against its copy takes little of a frame: " + holdResult);
+        check(BreakLag.RESULTS.size() == 6 && BreakLag.RESULTS.values().stream().allMatch(r -> r[0] >= 0 && r[0] < 25_000 && r[1] >= 8),
+                "breaking grass beside bricks holds no frame up over 25 ms (Fancy's chunk builder): " + BreakLag.RESULTS.entrySet().stream()
+                        .map(e -> e.getKey() + " " + e.getValue()[0] + " us, " + e.getValue()[1] + " broken").toList());
         check(besideResult.isEmpty(), "a 1x1 goes right beside another on the ground, all round, at every size: " + besideResult);
         check(sideFits, "aiming at a joint in the wall's face shows a ghost that fits, in front of the wall");
         check(anchorFits, "aiming at a round plate with a 1x4 plate anchored by its first hole shows a ghost that fits");
@@ -917,6 +922,11 @@ public final class Lab {
     private static boolean holdOk;
     private static String besideResult = "not run";
     private static BlockPos miniAt;
+
+    static BlockPos miniAt() {
+        return miniAt;
+    }
+
     private static dev.studworks.brick.Assembly miniBuild;
     private static final int BIG_SLOT = 6;
     private static String bigResult = "";
@@ -2474,6 +2484,12 @@ public final class Lab {
                 new View("mini_side", new Vec3(-6.5, ground + 2.0, 22.6), 0f, 35f, mc -> {}),
                 new View("mini_time", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 40f, mc -> {}),
                 new View("mini_timed", new Vec3(-6.5, ground + 2.4, 23.6), 0f, 40f, Lab::holdTimes),
+                new View("break_empty", new Vec3(-70.5, ground + 1.62, 70.5), 0f, 40f, mc -> BreakLag.start("break_empty")),
+                new View("break_mini", new Vec3(-5.28, ground + 1.62, 19.03), 0f, 40f, mc -> BreakLag.start("break_mini")),
+                new View("break_brick", new Vec3(-5.28, ground + 1.62, 19.03), 0f, 40f, mc -> BreakLag.start("break_brick")),
+                new View("break_wall", new Vec3(3.55, ground + 1.62, 3.35), 0f, 18f, mc -> BreakLag.start("break_wall")),
+                new View("break_wave", new Vec3(62.6, ground + 1.62, -9.9), 160f, 40f, mc -> BreakLag.start("break_wave")),
+                new View("break_field", new Vec3(42, ground + 1.62, 4), 0f, 30f, mc -> BreakLag.start("break_field")),
                 new View("beside", new Vec3(-45, ground, -8), 0f, 60f, Lab::beside),
                 new View("field", new Vec3(42, ground + 6, 4), 0f, 30f, mc -> hold(mc, -1)),
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
