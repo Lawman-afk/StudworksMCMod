@@ -172,7 +172,7 @@ public final class Obb {
         }
         Vec3 at = from.add(to.subtract(from).scale(t0));
         double sign = negative ? -1 : 1;
-        Direction dir = Direction.getApproximateNearest(axis[face][0] * sign, axis[face][1] * sign, axis[face][2] * sign);
+        Direction dir = Direction.getNearest(axis[face][0] * sign, axis[face][1] * sign, axis[face][2] * sign);
         return new Hit(at, dir, new org.joml.Vector3d(axis[face][0] * sign, axis[face][1] * sign, axis[face][2] * sign));
     }
 

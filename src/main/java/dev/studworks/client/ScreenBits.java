@@ -6,19 +6,19 @@ import dev.studworks.brick.Mould;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.studworks.port.GuiGraphicsExtractor;
+import dev.studworks.port.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 
 /** What the Brick Press's and Brick Bin's screens share: tiles, the scroller, searching, the click. */
 final class ScreenBits {
     /** Minecraft's container text colours. */
     static final int TEXT = 0xFF404040, TEXT_LIGHT = 0xFFE0E0E0, TEXT_HINT = 0xFF8A8A8A;
-    static final Identifier SCROLLER = Identifier.withDefaultNamespace("container/stonecutter/scroller");
-    static final Identifier SCROLLER_OFF = Identifier.withDefaultNamespace("container/stonecutter/scroller_disabled");
+    static final ResourceLocation SCROLLER = ResourceLocation.withDefaultNamespace("container/stonecutter/scroller");
+    static final ResourceLocation SCROLLER_OFF = ResourceLocation.withDefaultNamespace("container/stonecutter/scroller_disabled");
     static final int THUMB_W = 12, THUMB_H = 15;
 
     private ScreenBits() {}

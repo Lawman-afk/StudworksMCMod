@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
+
 
 /**
  * The Build Lifter (DESIGN §5): right-click a piece to lift it and every piece joined to it; right-click again to set
@@ -50,7 +50,7 @@ public class BuildLifter extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, java.util.List<net.minecraft.network.chat.Component> out_list, net.minecraft.world.item.TooltipFlag flag) { java.util.function.Consumer<net.minecraft.network.chat.Component> out = out_list::add;
         LiftRef a = ref(stack);
         if (a == null) {
             out.accept(Component.translatable(copier ? "studworks.copier.empty" : "studworks.lifter.empty").withStyle(ChatFormatting.GRAY));

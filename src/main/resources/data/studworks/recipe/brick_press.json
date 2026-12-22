@@ -7,10 +7,18 @@
     "III"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "P": "minecraft:piston",
-    "L": "#studworks:plastic",
-    "F": "minecraft:furnace"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "L": {
+      "tag": "studworks:plastic"
+    },
+    "F": {
+      "item": "minecraft:furnace"
+    }
   },
   "result": {
     "id": "studworks:brick_press",

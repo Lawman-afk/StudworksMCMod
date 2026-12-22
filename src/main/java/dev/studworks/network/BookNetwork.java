@@ -28,7 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -69,7 +69,7 @@ public final class BookNetwork {
     }
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String name) {
-        return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Studworks.MODID, name));
+        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, name));
     }
 
     /** A set as bytes, and its id (from its contents). */

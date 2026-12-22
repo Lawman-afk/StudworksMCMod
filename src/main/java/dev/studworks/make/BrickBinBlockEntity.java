@@ -29,7 +29,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -41,10 +40,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.studworks.port.ValueInput;
+import dev.studworks.port.ValueOutput;
+import dev.studworks.port.transfer.ResourceHandler;
+import dev.studworks.port.transfer.item.ItemResource;
 
 /**
  * The Brick Bin (DESIGN §10): pieces kept by count (any number of each mould and colour), Plastic and dyes kept as
@@ -173,7 +172,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     private static void give(ServerPlayer player, int mould, int colour, int n) {
         while (n > 0) {
             int c = Math.min(n, 64);
-            player.getInventory().placeItemBackInInventory(PieceItem.stack(mould, colour, c), Prediction.SERVER_ONLY);
+            player.getInventory().placeItemBackInInventory(PieceItem.stack(mould, colour, c));
             n -= c;
         }
     }
@@ -190,12 +189,12 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     public static void giveStep(ServerPlayer player, @Nullable BrickBinBlockEntity bin) {
         boolean free = player.getAbilities().instabuild;
         if (bin == null && !free) {
-            player.sendOverlayMessage(Component.translatable("studworks.bin.none_near"));
+            player.displayClientMessage(Component.translatable("studworks.bin.none_near"), true);
             return;
         }
         ItemStack book = InstructionBook.active(player);
         if (book == null) {
-            player.sendOverlayMessage(Component.translatable("studworks.bin.no_book"));
+            player.displayClientMessage(Component.translatable("studworks.bin.no_book"), true);
             return;
         }
         BookData d = InstructionBook.data(book);
@@ -218,7 +217,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
             }
         }
         if (need.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("studworks.bin.have_all"));
+            player.displayClientMessage(Component.translatable("studworks.bin.have_all"), true);
             return;
         }
         List<String> short_ = new ArrayList<>();
@@ -257,7 +256,7 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         if (!short_.isEmpty()) {
             player.sendSystemMessage(Component.translatable("studworks.bin.short", String.join("; ", short_)));
         } else {
-            player.sendOverlayMessage(Component.translatable("studworks.bin.given", given));
+            player.displayClientMessage(Component.translatable("studworks.bin.given", given), true);
         }
     }
 
@@ -333,8 +332,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag(), output.lookup());
         inventory.serialize(output.child("items"));
         materials.save(output.child("materials"));
         output.store("stock", Codec.unboundedMap(Codec.STRING, Codec.INT),
@@ -342,8 +341,8 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
+        super.loadAdditional(input.tag(), input.lookup());
         inventory.deserialize(input.childOrEmpty("items"));
         materials.load(input.childOrEmpty("materials"));
         stock.clear();
@@ -360,13 +359,29 @@ public class BrickBinBlockEntity extends BlockEntity implements MenuProvider {
         }));
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         dropContents();
     }
 
     /** (for the dye list on screens) */
     public static DyeColor[] dyes() {
         return DyeColor.values();
+    }
+
+    private boolean unloading_;
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        this.unloading_ = true;
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!this.unloading_ && this.level != null && !this.level.isClientSide()
+                && !this.level.getBlockState(this.worldPosition).is(this.getBlockState().getBlock())) {
+            preRemoveSideEffects(this.worldPosition, this.getBlockState());
+        }
+        super.setRemoved();
     }
 }

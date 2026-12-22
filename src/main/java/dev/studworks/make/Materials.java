@@ -6,8 +6,8 @@ import com.mojang.serialization.Codec;
 
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.studworks.port.ValueInput;
+import dev.studworks.port.ValueOutput;
 
 /**
  * Plastic and dye kept as amounts (DESIGN §9): what goes into a Brick Press or a Brick Bin is taken in at once, Plastic
@@ -115,7 +115,7 @@ public final class Materials {
     public void drop(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         drop(level, pos, new ItemStack(dev.studworks.registry.SWRegistry.PLASTIC.get()), plastic);
         for (DyeColor d : DyeColor.values()) {
-            drop(level, pos, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(d.getName() + "_dye"))), dye[d.ordinal()] / Making.UNITS_PER_DYE);
+            drop(level, pos, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(d.getName() + "_dye"))), dye[d.ordinal()] / Making.UNITS_PER_DYE);
         }
         plastic = 0;
         java.util.Arrays.fill(dye, 0);

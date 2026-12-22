@@ -1,86 +1,95 @@
 package dev.studworks.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-
-import com.mojang.blaze3d.platform.Transparency;
-import com.mojang.serialization.MapCodec;
 
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickCellBlockEntity;
+import dev.studworks.brick.Palette;
 import dev.studworks.brick.Piece;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.ModelBaker;
-import net.minecraft.client.resources.model.ResolvableModel;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
-import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
-import net.neoforged.neoforge.client.model.quad.BakedColors;
-import net.neoforged.neoforge.client.model.quad.BakedNormals;
-import net.neoforged.neoforge.model.data.ModelData;
-import org.joml.Vector3f;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import net.neoforged.neoforge.client.model.IDynamicBakedModel;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
 
 /**
  * The brick cell's model (DESIGN §8): its pieces drawn into the chunk's mesh like any block, so thousands of pieces
  * cost what blocks cost and shader packs see them as blocks. Each quad carries its piece's colour as its tint index
- * (the palette is the block's tint list, StudworksClient), on the plain plastic texture.
+ * (the palette is the block's tint list, StudworksClient), on the plain plastic texture. 1.21.1's own: put in place of
+ * the blockstate file's model once the models are baked.
  */
 public final class BrickCellModel {
-    public static final Identifier TYPE = Identifier.fromNamespaceAndPath(Studworks.MODID, "brick_cell");
-    public static final Identifier PLASTIC = Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
+    public static final ResourceLocation PLASTIC = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "block/plastic");
+    /** The cell's finished faces, found with the model data (the model isn't told the place when asked for its quads). */
+    private static final ModelProperty<Part> PART = new ModelProperty<>();
 
     /** The texture of a see-through amount (Palette.OPACITIES). It is in the texture: Complementary and other shader packs leave out a tint's alpha. */
-    static Identifier trans(int opacity) {
-        return Identifier.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans_" + opacity);
+    static ResourceLocation trans(int opacity) {
+        return ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "block/plastic_trans_" + opacity);
     }
 
     private BrickCellModel() {}
 
-    /** The blockstate file's {@code "type": "studworks:brick_cell"}. */
-    public record Unbaked() implements CustomUnbakedBlockStateModel {
-        public static final MapCodec<Unbaked> CODEC = MapCodec.unit(new Unbaked());
-
-        @Override
-        public MapCodec<? extends CustomUnbakedBlockStateModel> codec() {
-            return CODEC;
+    static Baked bake(Function<Material, TextureAtlasSprite> textures) {
+        Map<Integer, TextureAtlasSprite> clear = new HashMap<>();
+        for (int o : Palette.OPACITIES) {
+            clear.put(o, textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, trans(o))));
         }
-
-        @Override
-        public void resolveDependencies(ResolvableModel.Resolver resolver) {
-        }
-
-        @Override
-        public BlockStateModel bake(ModelBaker baker) {
-            java.util.Map<Integer, Material.Baked> clear = new java.util.HashMap<>();
-            for (int o : dev.studworks.brick.Palette.OPACITIES) {
-                clear.put(o, baker.materials().get(new Material(trans(o), true), () -> TYPE.toString()));
-            }
-            return new Baked(baker.materials().get(new Material(PLASTIC), () -> TYPE.toString()), java.util.Map.copyOf(clear));
-        }
+        return new Baked(textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS, PLASTIC)), Map.copyOf(clear));
     }
 
-    public record Baked(Material.Baked plastic, java.util.Map<Integer, Material.Baked> clear) implements DynamicBlockStateModel {
-        @Override
-        public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
-            ModelData data = level.getModelData(pos);
+    public record Baked(TextureAtlasSprite plastic, Map<Integer, TextureAtlasSprite> clear) implements IDynamicBakedModel {
+        private static final ChunkRenderTypeSet SOLID = ChunkRenderTypeSet.of(RenderType.solid()), CLEAR = ChunkRenderTypeSet.of(RenderType.translucent()),
+                BOTH = ChunkRenderTypeSet.of(RenderType.solid(), RenderType.translucent());
+
+        private static boolean empty(ModelData data) {
             List<Piece> pieces = data.get(BrickCellBlockEntity.PIECES);
             List<BrickCellBlockEntity.BigPart> big = data.get(BrickCellBlockEntity.BIG);
-            if (pieces == null || pieces.isEmpty() && (big == null || big.isEmpty())) {
-                return;
-            }
-            parts.add(KeptFaces.of(this, pos, data));
+            return pieces == null || pieces.isEmpty() && (big == null || big.isEmpty());
+        }
+
+        @Override
+        public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
+            return empty(data) ? data : data.derive().with(PART, KeptFaces.of(this, pos, data)).build();
+        }
+
+        /** The faces found with the model data; made here for whoever asks with the block's own data (the cracks of breaking). */
+        private @Nullable Part part(ModelData data) {
+            Part p = data.get(PART);
+            return p != null || empty(data) ? p : KeptFaces.of(this, null, data);
+        }
+
+        @Override
+        public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource random, ModelData data) {
+            Part p = part(data);
+            return p == null ? ChunkRenderTypeSet.none() : p.clear.isEmpty() ? SOLID : p.solid.isEmpty() ? CLEAR : BOTH;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random, ModelData data, @Nullable RenderType type) {
+            Part p = side != null ? null : part(data);           // (all unculled: pieces rarely fill a block face)
+            return p == null ? List.of() : type == null ? p.quads() : type == RenderType.translucent() ? p.clear : type == RenderType.solid() ? p.solid : List.of();
         }
 
         /** A cell's faces, worked out from its model data. */
@@ -88,65 +97,7 @@ public final class BrickCellModel {
             List<Piece> pieces = data.get(BrickCellBlockEntity.PIECES);
             List<BrickCellBlockEntity.BigPart> big = data.get(BrickCellBlockEntity.BIG);
             List<AABB> covers = data.get(BrickCellBlockEntity.COVERS);
-            return new Part(bake(pieces == null ? List.of() : pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear), plastic);
-        }
-
-        @Override
-        public Material.Baked particleMaterial() {
-            return plastic;
-        }
-
-        @Override
-        public int materialFlags() {
-            return BakedQuad.FLAG_TRANSLUCENT;                  // (a cell may hold transparent pieces)
-        }
-    }
-
-    /** The pieces as baked quads. */
-    static List<BakedQuad> bake(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, Material.Baked plastic,
-            java.util.Map<Integer, Material.Baked> clear) {
-        List<BakedQuad> out = new ArrayList<>();
-        // (one material a colour and one normal a direction, shared by all their faces)
-        java.util.Map<Integer, BakedQuad.MaterialInfo> materials = new java.util.HashMap<>();
-        java.util.Map<Integer, BakedNormals> normals = new java.util.HashMap<>();
-        PieceMesher.Sink sink = (a, b, c, d, n, facing, colour) -> {
-            dev.studworks.brick.Palette.Colour is = dev.studworks.brick.Palette.get(colour % PieceMesher.SHADE_OFFSET);
-            boolean trans = is.transparent();
-            Material.Baked texture = trans ? clear.get(is.opacity()) : plastic;
-            BakedQuad.MaterialInfo m = materials.computeIfAbsent(colour, k -> BakedQuad.MaterialInfo.of(texture,
-                    trans ? Transparency.TRANSLUCENT : Transparency.NONE, k, null, 0, false));
-            long at = middle(texture);
-            out.add(new BakedQuad(new Vector3f(a), new Vector3f(b), new Vector3f(c), new Vector3f(d), at, at, at, at, facing, m,
-                    normals.computeIfAbsent(BakedNormals.pack(n), BakedNormals::of), BakedColors.DEFAULT));
-        };
-        PieceMesher.mesh(pieces, covers, sink);
-        for (BrickCellBlockEntity.BigPart b : big) {
-            BigMesher.draw(b.piece(), b.offset(), sink);
-        }
-        return out;
-    }
-
-    /** The middle of a texture: every corner samples it (each is one plain colour). */
-    private static long middle(Material.Baked m) {
-        return UVPair.pack((m.sprite().getU0() + m.sprite().getU1()) / 2, (m.sprite().getV0() + m.sprite().getV1()) / 2);
-    }
-
-    /** A cell's quads: all of them unculled (pieces rarely fill a block face). */
-    record Part(List<BakedQuad> quads, Material.Baked plastic, int flags) implements BlockStateModelPart {
-        Part(List<BakedQuad> quads, Material.Baked plastic) {
-            this(quads, plastic, flagsOf(quads));
-        }
-
-        private static int flagsOf(List<BakedQuad> quads) {
-            int f = 0;
-            for (BakedQuad q : quads) {
-                f |= q.materialInfo().flags();
-            }
-            return f;
-        }
-        @Override
-        public List<BakedQuad> getQuads(@Nullable Direction direction) {
-            return direction == null ? quads : List.of();
+            return faces(pieces == null ? List.of() : pieces, covers == null ? List.of() : covers, big == null ? List.of() : big, plastic, clear);
         }
 
         @Override
@@ -155,13 +106,82 @@ public final class BrickCellModel {
         }
 
         @Override
-        public Material.Baked particleMaterial() {
+        public boolean isGui3d() {
+            return true;
+        }
+
+        @Override
+        public boolean usesBlockLight() {
+            return true;
+        }
+
+        @Override
+        public boolean isCustomRenderer() {
+            return false;
+        }
+
+        @Override
+        public TextureAtlasSprite getParticleIcon() {
             return plastic;
         }
 
         @Override
-        public int materialFlags() {
-            return flags;
+        public ItemTransforms getTransforms() {
+            return ItemTransforms.NO_TRANSFORMS;
+        }
+
+        @Override
+        public ItemOverrides getOverrides() {
+            return ItemOverrides.EMPTY;
+        }
+    }
+
+    /** The pieces as baked quads. */
+    static Part faces(List<Piece> pieces, List<AABB> covers, List<BrickCellBlockEntity.BigPart> big, TextureAtlasSprite plastic,
+            Map<Integer, TextureAtlasSprite> clear) {
+        List<BakedQuad> solid = new ArrayList<>(), seeThrough = new ArrayList<>();
+        PieceMesher.Sink sink = (a, b, c, d, n, facing, colour) -> {
+            Palette.Colour is = Palette.get(colour % PieceMesher.SHADE_OFFSET);
+            boolean trans = is.transparent();
+            TextureAtlasSprite texture = trans ? clear.get(is.opacity()) : plastic;
+            // The middle of the texture for every corner (each is one plain colour).
+            int u = Float.floatToRawIntBits((texture.getU0() + texture.getU1()) / 2), v = Float.floatToRawIntBits((texture.getV0() + texture.getV1()) / 2);
+            int normal = (Math.round(n.x * 127) & 0xFF) | (Math.round(n.y * 127) & 0xFF) << 8 | (Math.round(n.z * 127) & 0xFF) << 16;
+            int[] data = new int[32];
+            corner(data, 0, a, u, v, normal);
+            corner(data, 1, b, u, v, normal);
+            corner(data, 2, c, u, v, normal);
+            corner(data, 3, d, u, v, normal);
+            (trans ? seeThrough : solid).add(new BakedQuad(data, colour, facing, texture, true, false));
+        };
+        PieceMesher.mesh(pieces, covers, sink);
+        for (BrickCellBlockEntity.BigPart b : big) {
+            BigMesher.draw(b.piece(), b.offset(), sink);
+        }
+        return new Part(List.copyOf(solid), List.copyOf(seeThrough));
+    }
+
+    /** One corner in the block format: place, colour, texture, light, normal. */
+    private static void corner(int[] data, int i, Vector3f p, int u, int v, int normal) {
+        int o = 8 * i;
+        data[o] = Float.floatToRawIntBits(p.x);
+        data[o + 1] = Float.floatToRawIntBits(p.y);
+        data[o + 2] = Float.floatToRawIntBits(p.z);
+        data[o + 3] = -1;
+        data[o + 4] = u;
+        data[o + 5] = v;
+        data[o + 7] = normal;
+    }
+
+    /** A cell's quads, by the layer they are drawn in. */
+    record Part(List<BakedQuad> solid, List<BakedQuad> clear) {
+        List<BakedQuad> quads() {
+            if (clear.isEmpty()) {
+                return solid;
+            }
+            List<BakedQuad> all = new ArrayList<>(solid);
+            all.addAll(clear);
+            return all;
         }
     }
 }

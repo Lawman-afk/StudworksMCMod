@@ -1,0 +1,7 @@
+# Files edited by hand on this branch (port.py keeps them; --sync merges main's changes into them).
+src/main/java/dev/studworks/client/DevRuns.java
+src/main/java/dev/studworks/client/BrickCellModel.java
+src/main/java/dev/studworks/client/PieceItemRenderer.java
+src/main/java/dev/studworks/client/StudworksClient.java
+src/main/resources/assets/studworks/blockstates/brick_cell.json
+src/main/templates/META-INF/neoforge.mods.toml

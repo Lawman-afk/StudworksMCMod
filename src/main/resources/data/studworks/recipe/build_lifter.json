@@ -7,8 +7,12 @@
     "L  "
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "L": "#studworks:plastic"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "tag": "studworks:plastic"
+    }
   },
   "result": {
     "id": "studworks:build_lifter",

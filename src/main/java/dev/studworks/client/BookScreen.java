@@ -13,12 +13,12 @@ import dev.studworks.instructions.Instructions;
 import dev.studworks.instructions.LDrawReader;
 import dev.studworks.network.BookNetwork;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.studworks.port.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Choosing a set for an Instruction Book (DESIGN §6): the building files in the game folder's {@code brick_instructions}
@@ -107,7 +107,7 @@ public final class BookScreen extends Screen {
             byte[] data = BookNetwork.encode(set);
             byte[][] parts = BookNetwork.parts(data);
             for (int i = 0; i < parts.length; i++) {
-                ClientPacketDistributor.sendToServer(new BookNetwork.Upload(slot, name, i, parts.length, parts[i]));
+                PacketDistributor.sendToServer(new BookNetwork.Upload(slot, name, i, parts.length, parts[i]));
             }
             BookClient.imported(BookNetwork.id(data), set);
             int missing = set.missing().values().stream().mapToInt(Integer::intValue).sum();
@@ -128,15 +128,15 @@ public final class BookScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractBackground(g, mouseX, mouseY, partial);
+    public void renderBackground(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.renderBackground(g.unwrap(), mouseX, mouseY, partial);
         g.fill(left(), top(), left() + W, top() + H, 0xE0181C20);
         g.outline(left(), top(), W, H, 0xFFE03030);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    public void render(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.render(g.unwrap(), mouseX, mouseY, partial);
         int x = left() + 12, y = top() + 10;
         g.text(this.font, this.title.copy().withStyle(ChatFormatting.BOLD), x, y, 0xFFFFFFFF);
         y += 12;

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "type": "studworks:brick_cell"
+      "model": "studworks:block/brick_cell"
     }
   }
 }

@@ -7,8 +7,12 @@
     "LLL"
   ],
   "key": {
-    "L": "#studworks:plastic",
-    "C": "minecraft:chest"
+    "L": {
+      "tag": "studworks:plastic"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
   },
   "result": {
     "id": "studworks:brick_bin",

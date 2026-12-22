@@ -14,9 +14,9 @@ import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * The finished faces of the brick cells around the player. Breaking or placing any block draws its 16x16x16 section
@@ -41,13 +41,13 @@ final class KeptFaces {
     private KeptFaces() {}
 
     /** A cell's faces: the kept ones if there are any, else made now, and kept if the player is near. */
-    static BrickCellModel.Part of(BrickCellModel.Baked model, BlockPos pos, ModelData data) {
+    static BrickCellModel.Part of(BrickCellModel.Baked model, @Nullable BlockPos pos, ModelData data) {
         AtomicReference<Object> kept = data.get(BrickCellBlockEntity.DRAWN);
         if (kept != null && kept.get() instanceof Faces f && f.by == model) {
             return f.part;
         }
         BrickCellModel.Part part = model.make(data);
-        if (kept != null && near(pos)) {
+        if (kept != null && pos != null && near(pos)) {
             kept.set(new Faces(model, part));
             KEPT.put(kept, pos.immutable());
         }
@@ -107,7 +107,7 @@ final class KeptFaces {
                 }
             }
         }
-        if (!todo.isEmpty() && mc.getModelManager().getBlockStateModelSet().get(SWRegistry.CELL.get().defaultBlockState()) instanceof BrickCellModel.Baked model) {
+        if (!todo.isEmpty() && mc.getBlockRenderer().getBlockModel(SWRegistry.CELL.get().defaultBlockState()) instanceof BrickCellModel.Baked model) {
             Util.backgroundExecutor().execute(() -> todo.forEach(t -> {
                 if (near(t.pos)) {
                     of(model, t.pos, t.data);

@@ -4,76 +4,68 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
-import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import dev.studworks.Studworks;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import dev.studworks.brick.Piece;
 import dev.studworks.brick.PieceItem;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 /**
  * A piece's item (in the inventory, in the hand, dropped): drawn from the same mesh as the piece placed in the world
  * (PieceMesher), so the two never differ (after the user's look: hand-built icons kept drifting from the real shape).
- * Fitted into the item's block, turned so its front faces the viewer; its colour from the stack.
+ * Fitted into the item's block, turned so its front faces the viewer; its colour from the stack. 1.21.1's own: the
+ * items' models are builtin/entity, and this is what draws them.
  */
-public final class PieceItemRenderer implements SpecialModelRenderer<Integer> {
-    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Studworks.MODID, "textures/block/plastic.png");
+public final class PieceItemRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "textures/block/plastic.png");
     /** Each mould's quads, fitted into the unit block: 4 corners (x, y, z) then the normal, per quad. */
     private static final Map<Integer, float[]> MESHES = new ConcurrentHashMap<>();
+    private static @Nullable PieceItemRenderer instance;
 
-    private final int mould;
+    /** What the pieces' items are registered with. */
+    static final IClientItemExtensions ITEMS = new IClientItemExtensions() {
+        @Override
+        public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+            if (instance == null) {
+                instance = new PieceItemRenderer();
+            }
+            return instance;
+        }
+    };
 
-    public PieceItemRenderer(int mould) {
-        this.mould = mould;
+    private PieceItemRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
     }
 
     @Override
-    public @Nullable Integer extractArgument(ItemStack stack) {
-        return PieceItem.colour(stack);
-    }
-
-    @Override
-    public void submit(@Nullable Integer colour, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, boolean foil, int outline) {
-        if (!Moulds.valid(mould)) {
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
+        if (!(stack.getItem() instanceof PieceItem item) || !Moulds.valid(item.mould())) {
             return;
         }
-        Palette.Colour c = Palette.get(colour == null ? 0 : colour);
+        Palette.Colour c = Palette.get(PieceItem.colour(stack));
         int argb = 0xFF000000 | c.rgb();
-        RenderType type = c.transparent() ? RenderTypes.entityTranslucent(
-                BrickCellModel.trans(c.opacity()).withPath(s -> "textures/" + s + ".png")) : RenderTypes.entitySolid(TEXTURE);
-        float[] q = mesh(mould);
-        collector.submitCustomGeometry(poseStack, type, (pose, buffer) -> {
-            for (int i = 0; i < q.length; i += 15) {
-                for (int k = 0; k < 4; k++) {
-                    buffer.addVertex(pose, q[i + 3 * k], q[i + 3 * k + 1], q[i + 3 * k + 2]).setColor(argb).setUv(0.5f, 0.5f)
-                            .setOverlay(overlay).setLight(light).setNormal(pose, q[i + 12], q[i + 13], q[i + 14]);
-                }
-            }
-        });
-    }
-
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        float[] q = mesh(mould);
+        VertexConsumer buffer = buffers.getBuffer(c.transparent() ? RenderType.entityTranslucent(
+                BrickCellModel.trans(c.opacity()).withPath(s -> "textures/" + s + ".png")) : RenderType.entitySolid(TEXTURE));
+        float[] q = mesh(item.mould());
+        PoseStack.Pose pose = poseStack.last();
         for (int i = 0; i < q.length; i += 15) {
             for (int k = 0; k < 4; k++) {
-                output.accept(new Vector3f(q[i + 3 * k], q[i + 3 * k + 1], q[i + 3 * k + 2]));
+                buffer.addVertex(pose, q[i + 3 * k], q[i + 3 * k + 1], q[i + 3 * k + 2]).setColor(argb).setUv(0.5f, 0.5f)
+                        .setOverlay(overlay).setLight(light).setNormal(pose, q[i + 12], q[i + 13], q[i + 14]);
             }
         }
     }
@@ -111,22 +103,5 @@ public final class PieceItemRenderer implements SpecialModelRenderer<Integer> {
             }
             return out;
         });
-    }
-
-    /** The item model's "model": which mould to draw. */
-    public record Unbaked(String mould) implements SpecialModelRenderer.Unbaked<Integer> {
-        public static final MapCodec<Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(
-                i -> i.group(Codec.STRING.fieldOf("mould").forGetter(Unbaked::mould)).apply(i, Unbaked::new));
-
-        @Override
-        public @Nullable SpecialModelRenderer<Integer> bake(SpecialModelRenderer.BakingContext context) {
-            int m = Moulds.byKey(mould);
-            return m < 0 ? null : new PieceItemRenderer(m);
-        }
-
-        @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
-        }
     }
 }

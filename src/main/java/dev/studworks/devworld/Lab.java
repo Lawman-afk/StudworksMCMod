@@ -22,7 +22,7 @@ import dev.studworks.brick.PieceRay;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.client.Placing;
 import dev.studworks.network.BookNetwork;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -35,7 +35,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.FileUtil;
+import net.minecraft.FileUtil;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -44,7 +44,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
-import net.minecraft.world.level.block.entity.SignTextSlot;
+
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldDimensions;
@@ -125,19 +125,19 @@ public final class Lab {
         }
         Minecraft mc = Minecraft.getInstance();
         mc.options.pauseOnLostFocus = false;
-        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
-            mc.gui.setScreen(null);
+        if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            mc.setScreen(null);
         }
         if (mc.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE) {
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         }
-        if (mc.level == null && !worldMade && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        if (mc.level == null && !worldMade && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
             worldMade = true;
             try {
-                var settings = new LevelSettings("Brick Lab", GameType.CREATIVE, LevelSettings.DifficultySettings.DEFAULT, true,
-                        WorldDataConfiguration.DEFAULT);
+                var settings = new LevelSettings("Brick Lab", GameType.CREATIVE, false, net.minecraft.world.Difficulty.NORMAL, true,
+                        new net.minecraft.world.level.GameRules(), WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(fresh(mc, "brick_lab"), settings, new WorldOptions(0L, false, false), Lab::flat,
-                        mc.gui.screen());
+                        mc.screen);
             } catch (IOException e) {
                 Studworks.LOGGER.error("Lab: could not make a world", e);
             }
@@ -152,7 +152,6 @@ public final class Lab {
         mc.options.enableVsync().set(false);
         mc.options.prioritizeChunkUpdates().set(net.minecraft.client.PrioritizeChunkUpdates.PLAYER_AFFECTED);   // (as the Fancy preset: most players')
         BreakLag.tick(mc);
-        mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);   // (else 30 fps after a minute with no input)
         if (!built) {
             built = true;
             server.execute(() -> build(server.overworld()));
@@ -171,7 +170,7 @@ public final class Lab {
         }
         if (viewIndex >= 0 && viewIndex < views.size() && photo(views.get(viewIndex))) {
             View v = views.get(viewIndex);
-            Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.gameRenderer.mainRenderTarget(), 1,
+            Screenshot.grab(mc.gameDirectory, "lab_" + v.name() + ".png", mc.getMainRenderTarget(),
                     msg -> Studworks.LOGGER.info("Lab: {}", msg.getString()));
         }
         viewIndex++;
@@ -179,7 +178,7 @@ public final class Lab {
             View v = views.get(viewIndex);
             server.execute(() -> {
                 ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-                p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, Set.of(), v.yaw(), v.pitch(), true);
+                p.teleportTo(server.overworld(), v.eye().x, v.eye().y - 1.62, v.eye().z, v.yaw(), v.pitch());
             });
             v.setup().accept(mc);
             viewLeft = v.name().startsWith("break_") ? 100 : photo(v) ? EACH : QUICK;
@@ -210,7 +209,7 @@ public final class Lab {
             long toolsInSearch = tab.getSearchTabDisplayItems().stream().filter(st -> !(st.getItem() instanceof dev.studworks.brick.PieceItem)).count();
             check(tab.hasSearchBar() && inTab > 1000 && inSearch == 0 && toolsInSearch >= 5,
                     "the pieces are in the Studworks tab (" + inTab + ") with its own search bar, none in the main search, the tools still there (" + toolsInSearch + ")");
-            var hidden = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "hidden_from_recipe_viewers"));
+            var hidden = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "hidden_from_recipe_viewers"));
             long tagged = dev.studworks.registry.SWRegistry.PIECES.stream().filter(it -> new net.minecraft.world.item.ItemStack(it.get()).is(hidden)).count();
             check(tagged == dev.studworks.registry.SWRegistry.PIECES.size() && !new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get()).is(hidden),
                     "every piece is hidden from recipe viewers (c:hidden_from_recipe_viewers: " + tagged + "), the book is not");
@@ -249,7 +248,7 @@ public final class Lab {
     }
 
     private static net.minecraft.world.item.Item dyeItem(String colour) {
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(colour + "_dye"));
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(colour + "_dye"));
     }
 
     private static void openMenu(Minecraft mc, BlockPos pos) {
@@ -481,7 +480,7 @@ public final class Lab {
             }
             for (int r = 0; r < 2 && !ways.isEmpty(); r++) {
                 dev.studworks.brick.Mould.Joint hj = Moulds.get(ref[r].piece().mould()).pinHoles().getFirst();
-                Direction fc = Direction.getApproximateNearest(hj.ax(), hj.ay(), hj.az());
+                Direction fc = Direction.getNearest(hj.ax(), hj.ay(), hj.az());
                 double reach = hj.len() / 2 + 1;
                 Vector3d am = new Vector3d((90 + 20 * r) * L + hj.x() + hj.ax() * reach, jy + hj.y() + hj.ay() * reach, -11 * L + hj.z() + hj.az() * reach);
                 java.util.Set<Integer> segs = new java.util.TreeSet<>(), okSegs = new java.util.HashSet<>();
@@ -845,7 +844,7 @@ public final class Lab {
             double stud = 1.0 / s, off = (Math.min(s / 2, 5) + 0.5) / s, cx = -52 + 2.0 * k + off, cz = -5 + off;
             for (double[] stand : new double[][] {{0.5, -0.6}, {-1.3, -2.0}, {0.2, -3.2}}) {
                 Vec3 eye = new Vec3(cx + stand[0], y0 + mc.player.getEyeHeight(), cz - stud + stand[1]);
-                mc.player.snapTo(eye.x, y0, eye.z);
+                mc.player.moveTo(eye.x, y0, eye.z);
                 for (String part : new String[] {"3005", "3024"}) {
                     double tall = part.equals("3005") ? 24.0 / l : 8.0 / l;
                     List<Vec3[]> aims = new ArrayList<>();       // what to look at, and where the piece should go
@@ -934,10 +933,10 @@ public final class Lab {
 
     private static void bigBook(Minecraft mc, boolean have) {
         MinecraftServer server = mc.getSingleplayerServer();
-        mc.player.getInventory().setSelectedSlot(have ? BIG_SLOT : 0);
+        mc.player.getInventory().selected = have ? BIG_SLOT : 0;
         server.execute(() -> {
             ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-            p.getInventory().setSelectedSlot(have ? BIG_SLOT : 0);
+            p.getInventory().selected = have ? BIG_SLOT : 0;
             p.getInventory().setItem(BIG_SLOT, have ? new net.minecraft.world.item.ItemStack(dev.studworks.registry.SWRegistry.INSTRUCTION_BOOK.get())
                     : net.minecraft.world.item.ItemStack.EMPTY);
         });
@@ -988,7 +987,7 @@ public final class Lab {
                 stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(),
                         new dev.studworks.tool.LiftRef(dev.studworks.brick.LiftedBuilds.of(server).add(miniBuild), miniBuild.parts().size()));
             }
-            p.getInventory().setItem(p.getInventory().getSelectedSlot(), stack);
+            p.getInventory().setItem(p.getInventory().selected, stack);
         });
     }
 
@@ -1820,7 +1819,7 @@ public final class Lab {
                         }
                     }
                     for (int sg : new int[] {1, -1}) {
-                        Direction fc = Direction.getApproximateNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
+                        Direction fc = Direction.getNearest(hj.ax() * sg, hj.ay() * sg, hj.az() * sg);
                         double reach = hj.len() / 2 + 1;
                         Vector3d am = new Vector3d(px + hj.x() + hj.ax() * reach * sg, py + hj.y() + hj.ay() * reach * sg, pz + hj.z() + hj.az() * reach * sg);
                         boolean inside = true;                  // (a hole's end inside the piece, as between a joiner's halves: no way in there;
@@ -1945,7 +1944,7 @@ public final class Lab {
                 }
                 for (dev.studworks.brick.Mould.Grip g : holes) {
                     boolean clip = g.kind() == dev.studworks.brick.Mould.GripKind.CLIP;
-                    Direction fc = Direction.getApproximateNearest(g.ax(), g.ay(), g.az());
+                    Direction fc = Direction.getNearest(g.ax(), g.ay(), g.az());
                     Vector3d am = new Vector3d(px + g.x() + (clip ? 0 : g.ax() * 2), py + g.y() + (clip ? 0 : g.ay() * 2), pz + g.z() + (clip ? 0 : g.az() * 2));
                     for (int mi2 = 0; mi2 < Moulds.ALL.size(); mi2++) {
                         dev.studworks.brick.Mould sm = Moulds.get(mi2);
@@ -2495,19 +2494,19 @@ public final class Lab {
                 new View("empty", new Vec3(42, ground + 6, 4), 180f, 30f, mc -> hold(mc, -1)),
                 new View("field_inside", new Vec3(42, ground + 1.75, 16), 0f, 20f, mc -> hold(mc, -1)),
                 new View("book_import", new Vec3(-10, ground + 2, 4.8), 0f, 55f, Lab::importTestSet),
-                new View("book_base", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> ClientPacketDistributor.sendToServer(
+                new View("book_base", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> PacketDistributor.sendToServer(
                         new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4))),
                 new View("book_step1", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> holdPiece(mc, Moulds.byPart("3020"), 7)),
                 new View("book_snap", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> snappedPlate = Placing.placeNow(mc)),
                 new View("bin_step", new Vec3(-17, ground + 1.8, 3.6), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> binStep(mc.getSingleplayerServer().overworld()))),
                 new View("book_next", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> {
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 1));
+                    PacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 1));
                     holdPiece(mc, Moulds.byPart("3001"), 2);
                 }),
                 new View("book_step2", new Vec3(-10, ground + 2, 4.8), 0f, 55f, mc -> buildRest(mc)),
                 new View("book_built", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> hold(mc, -1)),
                 new View("book_last", new Vec3(-10, ground + 2, 4.3), 0f, 40f, mc -> {
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
+                    PacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> unfinishedBeforeFill = !dev.studworks.instructions.Model.finished(server.overworld(), parsed, bookBase, 0, 4));
                 }),
@@ -2562,7 +2561,7 @@ public final class Lab {
                             takeCopy = "same on both";
                         }
                     });
-                    net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
                 }),
                 new View("take_copy_after", new Vec3(46.0, ground + 1.7, -10.3), 0f, 62f, mc -> {
                     MinecraftServer server = mc.getSingleplayerServer();
@@ -2745,12 +2744,12 @@ public final class Lab {
                 }),
                 // The book in the main hand, a clear 1x2 tile in the off hand: a right-click places the book, never the tile.
                 new View("book_offhand", new Vec3(-5.5, eyeY, 1.5), 0f, 50f, mc -> {
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0, 4));
-                    mc.player.getInventory().setSelectedSlot(BOOK_SLOT);
+                    PacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.empty(), 0, 4));
+                    mc.player.getInventory().selected = BOOK_SLOT;
                     MinecraftServer server = mc.getSingleplayerServer();
                     server.execute(() -> {
                         ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-                        p.getInventory().setSelectedSlot(BOOK_SLOT);
+                        p.getInventory().selected = BOOK_SLOT;
                         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,
                                 PieceItem.stack(Moulds.byPart("3069b"), dev.studworks.brick.Palette.byLdraw(47), 16));
                     });
@@ -2767,8 +2766,8 @@ public final class Lab {
                                 + ", tiles left " + tiles;
                         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                     });
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4));
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
+                    PacketDistributor.sendToServer(new BookNetwork.SetBase(BOOK_SLOT, java.util.Optional.of(bookBase), 0, 4));
+                    PacketDistributor.sendToServer(new BookNetwork.SetStep(BOOK_SLOT, 3));
                 }),
                 // A set of 3,072 pieces in one step (a file without steps): choosing its base, and its step's ghost.
                 new View("big_book", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> bigBook(mc, true)),
@@ -2776,7 +2775,7 @@ public final class Lab {
                 new View("big_base", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> {}),
                 new View("big_place", new Vec3(-45, ground + 2.4, 12), 0f, 50f, mc -> {
                     bookTimes(mc, "choosing its base");
-                    ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(BIG_SLOT, java.util.Optional.of(BlockPos.containing(-45, ground, 14)), 0, 16));
+                    PacketDistributor.sendToServer(new BookNetwork.SetBase(BIG_SLOT, java.util.Optional.of(BlockPos.containing(-45, ground, 14)), 0, 16));
                 }),
                 new View("big_step", new Vec3(-45, ground + 2.4, 12), 0f, 30f, mc -> mc.getSingleplayerServer().execute(() -> {
                     // (into the off hand: the book a player builds from first, before the little car's in the hotbar)
@@ -3102,7 +3101,7 @@ public final class Lab {
         if (server != null) {
             server.execute(() -> {
                 ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-                p.getInventory().setItem(p.getInventory().getSelectedSlot(), PieceItem.stack(mould, colour, 16));
+                p.getInventory().setItem(p.getInventory().selected, PieceItem.stack(mould, colour, 16));
             });
         }
     }
@@ -3131,7 +3130,7 @@ public final class Lab {
                 TAKES.put(name, "aimed at " + Moulds.get(h.piece().mould()).key() + ", same on both");
             }
         });
-        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.studworks.network.SWNetwork.Take(h.owner(), index, h.piece()));
     }
 
     private static void takeAfter(Minecraft mc, String name) {
@@ -3165,7 +3164,7 @@ public final class Lab {
                     new Piece(Moulds.byPart("3004"), 1, -20, 8, -10, 0, 0, 0, 1, Piece.DEFAULT_SCALE)));
             String id = dev.studworks.brick.LiftedBuilds.of(server).add(small);
             stack.set(dev.studworks.registry.SWRegistry.LIFTED.get(), new dev.studworks.tool.LiftRef(id, 2));
-            p.getInventory().setItem(p.getInventory().getSelectedSlot(), stack);
+            p.getInventory().setItem(p.getInventory().selected, stack);
         });
     }
 
@@ -3173,7 +3172,7 @@ public final class Lab {
     /** Opens the creative inventory on a tab (JEI's list beside it, if JEI is in the run's mods). */
     private static void creativeTab(Minecraft mc, net.minecraft.world.item.CreativeModeTab tab) {
         var screen = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true);
-        mc.gui.setScreen(screen);
+        mc.setScreen(screen);
         try {
             var m = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
             m.setAccessible(true);
@@ -3218,7 +3217,7 @@ public final class Lab {
         }
         server.execute(() -> {
             ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-            p.getInventory().setItem(p.getInventory().getSelectedSlot(), mould < 0 ? net.minecraft.world.item.ItemStack.EMPTY : PieceItem.stack(mould, 3, 16));
+            p.getInventory().setItem(p.getInventory().selected, mould < 0 ? net.minecraft.world.item.ItemStack.EMPTY : PieceItem.stack(mould, 3, 16));
         });
     }
 
@@ -3227,24 +3226,24 @@ public final class Lab {
         BlockPos at = new BlockPos(x, y, z);
         level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8), 3);
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
-            SignText.Mutable text = sign.getText(SignTextSlot.FRONT).asMutable();
+            SignText text = sign.getText(true);
             for (int i = 0; i < Math.min(4, lines.length); i++) {
-                text.setLine(i, Component.literal(lines[i]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
-            sign.setText(text.asImmutable(), SignTextSlot.FRONT);
+            sign.setText(text, true);
             sign.setChanged();
             level.sendBlockUpdated(at, sign.getBlockState(), sign.getBlockState(), 3);
         }
     }
 
-    private static WorldDimensions flat(HolderLookup.Provider registries) {
+    private static WorldDimensions flat(net.minecraft.core.RegistryAccess registries) {
         var biomes = registries.lookupOrThrow(Registries.BIOME);
         var settings = FlatLevelGeneratorSettings.getDefault(biomes, registries.lookupOrThrow(Registries.STRUCTURE_SET),
                         registries.lookupOrThrow(Registries.PLACED_FEATURE))
                 .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(20, Blocks.STONE),
                         new FlatLayerInfo(3, Blocks.DIRT), new FlatLayerInfo(1, Blocks.GRASS_BLOCK)),
                         java.util.Optional.empty(), biomes.getOrThrow(Biomes.PLAINS));
-        return WorldPresets.createTestWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(settings));
+        return WorldPresets.createNormalWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(settings));
     }
 
     private static String fresh(Minecraft mc, String name) throws IOException {

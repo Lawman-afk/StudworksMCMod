@@ -1,8 +1,8 @@
 package dev.studworks.make;
 
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.studworks.port.transfer.ResourceHandler;
+import dev.studworks.port.transfer.item.ItemResource;
+import dev.studworks.port.transfer.transaction.TransactionContext;
 
 /**
  * What pipes and hoppers see of a machine through one face: they may only insert into input slots and only extract

@@ -8,7 +8,7 @@ import dev.studworks.brick.Mould;
 import dev.studworks.brick.Moulds;
 import dev.studworks.brick.Palette;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -29,7 +29,7 @@ public final class Making {
     public static final int BATCH = 10;
     public static final int UNITS_PER_DYE = 4;
     /** What counts as Plastic: the mod's own and other mods' plastics (data/studworks/tags/item/plastic.json). */
-    public static final TagKey<Item> PLASTIC = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Studworks.MODID, "plastic"));
+    public static final TagKey<Item> PLASTIC = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "plastic"));
 
     /** Each palette colour's dyes (one entry per dye unit a batch takes). */
     private static final List<List<DyeColor>> MIXES = new ArrayList<>();

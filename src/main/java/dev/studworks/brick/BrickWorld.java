@@ -148,7 +148,7 @@ public final class BrickWorld {
     /** Why a piece can't go where it was aimed, or null when it can. */
     public static @Nullable String blocked(Level level, Placed placed) {
         AABB box = placed.box();
-        if (box.minY < level.getMinY() || box.maxY > level.getMaxY() + 1) {
+        if (box.minY < level.getMinBuildHeight() || box.maxY > (level.getMaxBuildHeight() - 1) + 1) {
             return "out_of_world";
         }
         AABB tight = box.deflate(0.5 / placed.piece().lduPerBlock());   // (real bricks have play: half an LDU)

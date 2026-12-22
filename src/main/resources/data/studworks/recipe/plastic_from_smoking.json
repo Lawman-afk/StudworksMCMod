@@ -3,7 +3,9 @@
   "category": "misc",
   "cookingtime": 100,
   "experience": 0.1,
-  "ingredient": "minecraft:dried_kelp",
+  "ingredient": {
+    "item": "minecraft:dried_kelp"
+  },
   "result": {
     "id": "studworks:plastic"
   }

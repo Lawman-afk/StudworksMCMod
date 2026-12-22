@@ -2,19 +2,16 @@ package dev.studworks.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
 
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
-import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.commands.RenderPass;
 
 import dev.studworks.Studworks;
 import dev.studworks.brick.BrickWorld;
@@ -29,14 +26,10 @@ import dev.studworks.network.SWNetwork;
 import dev.studworks.registry.SWRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -48,7 +41,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -59,15 +52,15 @@ import net.neoforged.neoforge.common.NeoForge;
  * fit only where one stud holds them). The server checks each ask (SWNetwork).
  */
 public final class Placing {
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Studworks.MODID, "studworks"));
-    public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final String CATEGORY = dev.studworks.port.input.KeyEvent.category(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "studworks"));
+    public static final KeyMapping TURN = new KeyMapping("key.studworks.turn", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_R, CATEGORY);
     /** Chooses which of the held piece's holes (its anchor) goes on the stud aimed at: V forward, Shift+V back. */
-    public static final KeyMapping ANCHOR = new KeyMapping("key.studworks.anchor", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping ANCHOR = new KeyMapping("key.studworks.anchor", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_V, CATEGORY);
 
     /** The size of the next piece, build or set placed: B smaller, Shift+B bigger (DESIGN §3). */
-    public static final KeyMapping SIZE = new KeyMapping("key.studworks.size", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping SIZE = new KeyMapping("key.studworks.size", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_B, CATEGORY);
     /** Studs to a block for a piece put on a block (on a piece it takes that piece's), and for a set's base. */
     private static int size = Piece.DEFAULT_SCALE;
@@ -87,8 +80,8 @@ public final class Placing {
 
     /** Steps through the sizes and says which one is chosen. */
     private static int step(Minecraft mc, int from) {
-        int to = Piece.nextScale(from, mc.hasShiftDown() ? -1 : 1);
-        mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.size." + to));
+        int to = Piece.nextScale(from, net.minecraft.client.gui.screens.Screen.hasShiftDown() ? -1 : 1);
+        mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("studworks.size." + to), true);
         return to;
     }
 
@@ -114,11 +107,7 @@ public final class Placing {
     /** The piece looked at, for taking. */
     private static PieceRay.@Nullable Hit looked;
 
-    private static final SubmitNodeStorage STORAGE = new SubmitNodeStorage();
     private static final PoseStack IDENTITY = new PoseStack();
-    private static @Nullable FeatureRenderDispatcher dispatcher;
-    private static final SubmitNodeCollector.CustomGeometryRenderer GHOST = Placing::ghost;
-    private static final SubmitNodeCollector.CustomGeometryRenderer OUTLINE = Placing::outline;
     private static Vec3 cam = Vec3.ZERO;
     /** Lifted builds this client has been sent (by id), the parts still arriving, and the ids asked for. */
     private static final java.util.Map<String, dev.studworks.brick.Assembly> BUILDS = new java.util.HashMap<>();
@@ -138,7 +127,7 @@ public final class Placing {
         }
         dev.studworks.brick.Assembly a = BUILDS.get(ref.id());
         if (a == null && ASKED.add(ref.id())) {
-            ClientPacketDistributor.sendToServer(new SWNetwork.BuildNeed(ref.id()));
+            PacketDistributor.sendToServer(new SWNetwork.BuildNeed(ref.id()));
         }
         return a;
     }
@@ -173,7 +162,6 @@ public final class Placing {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
-            e.registerCategory(CATEGORY);
             e.register(TURN);
             e.register(ANCHOR);
             e.register(SIZE);
@@ -185,7 +173,7 @@ public final class Placing {
             }
             if (pieceHand(Minecraft.getInstance()) != null) {
                 while (TURN.consumeClick()) {
-                    angle = Math.floorMod(angle + (Minecraft.getInstance().hasShiftDown() ? 15 : 90), 360);
+                    angle = Math.floorMod(angle + (net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 15 : 90), 360);
                 }
                 while (ANCHOR.consumeClick()) {
                     cycleAnchor(Minecraft.getInstance());
@@ -196,7 +184,7 @@ public final class Placing {
             } else if (lifter(Minecraft.getInstance()) != null) {
                 Minecraft mc = Minecraft.getInstance();
                 while (TURN.consumeClick()) {
-                    angle = Math.floorMod(angle + (mc.hasShiftDown() ? 15 : 90), 360);
+                    angle = Math.floorMod(angle + (net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 15 : 90), 360);
                 }
                 while (SIZE.consumeClick()) {
                     // B: the build shrinks (Shift+B: grows), its pieces keeping their places.
@@ -210,8 +198,8 @@ public final class Placing {
                     dev.studworks.tool.LiftRef ref = dev.studworks.tool.BuildLifter.ref(lifter(mc));
                     int n = ref == null ? 0 : ref.count();
                     if (n > 0) {
-                        buildPart = Math.floorMod(buildPart + (mc.hasShiftDown() ? -1 : 1), n);
-                        mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.part", buildPart + 1, n));
+                        buildPart = Math.floorMod(buildPart + (net.minecraft.client.gui.screens.Screen.hasShiftDown() ? -1 : 1), n);
+                        mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.part", buildPart + 1, n), true);
                     }
                 }
             } else if (!BookClient.choosingBase(Minecraft.getInstance())) {
@@ -247,8 +235,8 @@ public final class Placing {
         NeoForge.EVENT_BUS.addListener(Placing::input);
         NeoForge.EVENT_BUS.addListener(Placing::draw);
         // The game's own outline would trace a whole cell's pieces as one shape: the piece outline (below) replaces it.
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent e) -> {
-            if (e.getBlockState().is(SWRegistry.CELL.get())) {
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) -> {
+            if (Minecraft.getInstance().level.getBlockState(e.getTarget().getBlockPos()).is(SWRegistry.CELL.get())) {
                 e.setCanceled(true);
             }
         });
@@ -284,9 +272,9 @@ public final class Placing {
             anchorMould = item.mould();
         }
         // -1, 0, 1, ... count - 1, then back to -1.
-        anchor = Math.floorMod(anchor + 1 + (mc.hasShiftDown() ? -1 : 1), count + 1) - 1;
-        mc.player.sendOverlayMessage(anchor < 0 ? net.minecraft.network.chat.Component.translatable("studworks.anchor.none")
-                : net.minecraft.network.chat.Component.translatable(!hm.shafts().isEmpty() ? "studworks.anchor.end" : !hm.grips().isEmpty() ? "studworks.anchor." + Connect.wayKind(hm) : "studworks.anchor.hole", anchor + 1, count));
+        anchor = Math.floorMod(anchor + 1 + (net.minecraft.client.gui.screens.Screen.hasShiftDown() ? -1 : 1), count + 1) - 1;
+        mc.player.displayClientMessage(anchor < 0 ? net.minecraft.network.chat.Component.translatable("studworks.anchor.none")
+                : net.minecraft.network.chat.Component.translatable(!hm.shafts().isEmpty() ? "studworks.anchor.end" : !hm.grips().isEmpty() ? "studworks.anchor." + Connect.wayKind(hm) : "studworks.anchor.hole", anchor + 1, count), true);
     }
 
     /** The main hand's Build Lifter, or null. */
@@ -426,18 +414,18 @@ public final class Placing {
                 PieceRay.Hit hit = PieceRay.look(mc.player);
                 event.setSwingHand(hit != null);
                 if (hit != null) {
-                    ClientPacketDistributor.sendToServer(new SWNetwork.Lift(hit.owner(), hit.index(), hit.piece()));
+                    PacketDistributor.sendToServer(new SWNetwork.Lift(hit.owner(), hit.index(), hit.piece()));
                     lift = null;
                 }
-            } else if (mc.hasShiftDown() && (dev.studworks.tool.BuildLifter.isCopier(tool)
+            } else if (net.minecraft.client.gui.screens.Screen.hasShiftDown() && (dev.studworks.tool.BuildLifter.isCopier(tool)
                     || PieceRay.look(mc.player) == null && !(mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK))) {
                 event.setSwingHand(true);
-                ClientPacketDistributor.sendToServer(new SWNetwork.Unload());
+                PacketDistributor.sendToServer(new SWNetwork.Unload());
             } else {
                 aimLifter(mc, tool, Long.MAX_VALUE);
                 if (build == Known.FITS && buildRef != null) {
                     event.setSwingHand(true);
-                    ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()),
+                    PacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()),
                             buildRef.cell(), buildRef.piece()));
                 } else {
                     event.setSwingHand(false);
@@ -451,7 +439,7 @@ public final class Placing {
             if (hit != null) {
                 event.setCanceled(true);
                 event.setSwingHand(true);
-                ClientPacketDistributor.sendToServer(new SWNetwork.Turn(hit.owner(), hit.index(), hit.piece(), mc.hasShiftDown() ? -1 : 1));
+                PacketDistributor.sendToServer(new SWNetwork.Turn(hit.owner(), hit.index(), hit.piece(), net.minecraft.client.gui.screens.Screen.hasShiftDown() ? -1 : 1));
             }
             return;
         }
@@ -464,7 +452,7 @@ public final class Placing {
             BrickWorld.Placed at = aim(mc, mc.player.getItemInHand(hand));
             if (at != null && fits) {
                 event.setSwingHand(true);
-                ClientPacketDistributor.sendToServer(new SWNetwork.Place(at.cell(), at.piece(), hand == InteractionHand.OFF_HAND));
+                PacketDistributor.sendToServer(new SWNetwork.Place(at.cell(), at.piece(), hand == InteractionHand.OFF_HAND));
             } else {
                 event.setSwingHand(false);
             }
@@ -483,7 +471,7 @@ public final class Placing {
                 if (mc.gameMode != null) {
                     ((dev.studworks.mixin.GameModeAccessor) mc.gameMode).studworks$setDestroyDelay(TAKE_PAUSE);
                 }
-                ClientPacketDistributor.sendToServer(new SWNetwork.Take(hit.owner(), hit.index(), hit.piece()));
+                PacketDistributor.sendToServer(new SWNetwork.Take(hit.owner(), hit.index(), hit.piece()));
             } else if (mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
                     && mc.level.getBlockState(b.getBlockPos()).is(SWRegistry.CELL.get())) {
                 event.setCanceled(true);                        // never break a cell as a block
@@ -491,7 +479,7 @@ public final class Placing {
                 // A cell aimed at with no piece found in it: this client's view may be behind; ask for it again.
                 if (takeDelay == 0) {
                     takeDelay = TAKE_PAUSE;
-                    ClientPacketDistributor.sendToServer(new SWNetwork.Resync(b.getBlockPos()));
+                    PacketDistributor.sendToServer(new SWNetwork.Resync(b.getBlockPos()));
                 }
             }
         }
@@ -708,7 +696,7 @@ public final class Placing {
         InteractionHand hand = pieceHand(mc);
         BrickWorld.Placed at = hand == null ? null : aim(mc, mc.player.getItemInHand(hand));
         if (at != null && fits) {
-            ClientPacketDistributor.sendToServer(new SWNetwork.Place(at.cell(), at.piece(), hand == InteractionHand.OFF_HAND));
+            PacketDistributor.sendToServer(new SWNetwork.Place(at.cell(), at.piece(), hand == InteractionHand.OFF_HAND));
             return at;
         }
         return null;
@@ -724,7 +712,7 @@ public final class Placing {
         if (build != Known.FITS || buildRef == null) {
             return null;
         }
-        ClientPacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()), buildRef.cell(), buildRef.piece()));
+        PacketDistributor.sendToServer(new SWNetwork.SetDown(Math.floorMod(buildPart, dev.studworks.tool.BuildLifter.ref(tool).count()), buildRef.cell(), buildRef.piece()));
         return buildRef;
     }
 
@@ -790,7 +778,10 @@ public final class Placing {
 
     // --- the ghost ------------------------------------------------------------------------------------------------
 
-    private static void draw(RenderLevelStageEvent.AfterLevel event) {
+    private static void draw(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         InteractionHand hand = pieceHand(mc);
         aimed = hand == null ? null : aim(mc, mc.player.getItemInHand(hand));
@@ -806,29 +797,31 @@ public final class Placing {
         if (aimed == null && looked == null && book == null && build == Known.NOWHERE && liftPreview.isEmpty()) {
             return;
         }
-        cam = event.getLevelRenderState().cameraRenderState.pos;
-        if (aimed != null || book != null || build != Known.NOWHERE) {
-            STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.debugQuads(), GHOST));
-        }
-        STORAGE.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(IDENTITY.last(), RenderTypes.linesTranslucent(), OUTLINE));
-        if (dispatcher == null) {
-            dispatcher = new FeatureRenderDispatcher(mc.gameRenderer.renderBuffers(), mc.getModelManager(), mc.getAtlasManager(), mc.font,
-                    mc.gameRenderer.gameRenderState());
-        }
+        cam = event.getCamera().getPosition();
+        // After the level the projection may be another's (shader packs): the level's own, and no fog on the ghost.
+        VertexSorting sorting = RenderSystem.getVertexSorting();
+        org.joml.Matrix4f projection = new org.joml.Matrix4f(RenderSystem.getProjectionMatrix());
+        float fog = RenderSystem.getShaderFogStart();
+        RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.mul(event.getModelViewMatrix());
-        try (FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(STORAGE)) {
-            if (!frame.isEmpty()) {
-                RenderTarget main = mc.gameRenderer.mainRenderTarget();
-                try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Studworks ghost",
-                        main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
-                    RenderSystem.bindDefaultUniforms(pass);
-                    FeatureRenderDispatcher.renderAllFeatures(pass, frame);
-                }
+        RenderSystem.applyModelViewMatrix();
+        net.minecraft.client.renderer.FogRenderer.setupNoFog();
+        mc.getMainRenderTarget().bindWrite(false);
+        var buffers = mc.renderBuffers().bufferSource();
+        try {
+            if (aimed != null || book != null || build != Known.NOWHERE) {
+                ghost(IDENTITY.last(), buffers.getBuffer(RenderType.debugQuads()));
+                buffers.endBatch(RenderType.debugQuads());
             }
+            outline(IDENTITY.last(), buffers.getBuffer(RenderType.lines()));
+            buffers.endBatch(RenderType.lines());
         } finally {
             modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(projection, sorting);
+            RenderSystem.setShaderFogStart(fog);
         }
     }
 
@@ -957,7 +950,7 @@ public final class Placing {
         dx /= len;
         dy /= len;
         dz /= len;
-        b.addVertex(p, x0, y0, z0).setColor(c).setNormal(p, dx, dy, dz).setLineWidth(2f);
-        b.addVertex(p, x1, y1, z1).setColor(c).setNormal(p, dx, dy, dz).setLineWidth(2f);
+        b.addVertex(p, x0, y0, z0).setColor(c).setNormal(p, dx, dy, dz);
+        b.addVertex(p, x1, y1, z1).setColor(c).setNormal(p, dx, dy, dz);
     }
 }

@@ -26,10 +26,10 @@ import dev.studworks.network.BookNetwork;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.studworks.port.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -43,7 +43,7 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -53,12 +53,12 @@ import net.neoforged.neoforge.common.NeoForge;
  * its place in the step.
  */
 public final class BookClient {
-    public static final KeyMapping NEXT = new KeyMapping("key.studworks.next_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping NEXT = new KeyMapping("key.studworks.next_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_RBRACKET, Placing.CATEGORY);
     /** Asks the nearest Brick Bin for the step's pieces. */
-    public static final KeyMapping GET = new KeyMapping("key.studworks.get_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping GET = new KeyMapping("key.studworks.get_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_G, Placing.CATEGORY);
-    public static final KeyMapping PREVIOUS = new KeyMapping("key.studworks.previous_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYBOARD,
+    public static final KeyMapping PREVIOUS = new KeyMapping("key.studworks.previous_step", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             InputConstants.KEY_LBRACKET, Placing.CATEGORY);
 
     private static final Map<String, Instructions> sets = new HashMap<>();
@@ -132,7 +132,7 @@ public final class BookClient {
             e.register(GET);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR,
-                Identifier.fromNamespaceAndPath(Studworks.MODID, "callout"), BookClient::callout));
+                ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "callout"), (g, delta) -> callout(new dev.studworks.port.GuiGraphicsExtractor(g), delta)));
         BookNetwork.onPart = p -> Minecraft.getInstance().execute(() -> {
             byte[][] parts = arriving.computeIfAbsent(p.id(), k -> new byte[p.total()][]);
             if (p.index() < parts.length) {
@@ -169,7 +169,7 @@ public final class BookClient {
     public static @Nullable Instructions set(String id) {
         Instructions s = sets.get(id);
         if (s == null && !id.isEmpty() && asked.add(id)) {
-            ClientPacketDistributor.sendToServer(new BookNetwork.Need(id));
+            PacketDistributor.sendToServer(new BookNetwork.Need(id));
         }
         return s;
     }
@@ -181,7 +181,7 @@ public final class BookClient {
 
     private static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.screen() != null) {
+        if (mc.player == null || mc.screen != null) {
             return;
         }
         int slot = InstructionBook.activeSlot(mc.player);
@@ -193,7 +193,7 @@ public final class BookClient {
         }
         while (GET.consumeClick()) {
             if (slot >= 0) {
-                ClientPacketDistributor.sendToServer(new BookNetwork.GetStep());
+                PacketDistributor.sendToServer(new BookNetwork.GetStep());
             }
         }
         // R turns a model whose base is still to be placed (a held piece takes R otherwise).
@@ -224,7 +224,7 @@ public final class BookClient {
         }
         int to = Math.clamp(d.step() + by, 0, set.steps().size() - 1);
         if (to != d.step()) {
-            ClientPacketDistributor.sendToServer(new BookNetwork.SetStep(slot, to));
+            PacketDistributor.sendToServer(new BookNetwork.SetStep(slot, to));
         }
     }
 
@@ -240,7 +240,7 @@ public final class BookClient {
     }
 
     private static int slotOf(Minecraft mc, InteractionHand hand) {
-        return hand == InteractionHand.OFF_HAND ? Inventory.SLOT_OFFHAND : mc.player.getInventory().getSelectedSlot();
+        return hand == InteractionHand.OFF_HAND ? Inventory.SLOT_OFFHAND : mc.player.getInventory().selected;
     }
 
     /** Right-click with a book: choose a file; place the model's base; sneak to pick the base up again. */
@@ -257,12 +257,12 @@ public final class BookClient {
         int slot = slotOf(mc, hand);
         BookData d = InstructionBook.data(mc.player.getItemInHand(hand));
         if (!d.hasSet() || (mc.player.isShiftKeyDown() && d.base().isEmpty())) {
-            mc.gui.setScreen(new BookScreen(slot));
+            mc.setScreen(new BookScreen(slot));
             return;
         }
         if (d.base().isPresent()) {
             if (mc.player.isShiftKeyDown()) {
-                ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.empty(), d.turns(), d.scale()));
+                PacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.empty(), d.turns(), d.scale()));
                 turns = d.turns();
             }
             return;
@@ -270,7 +270,7 @@ public final class BookClient {
         BlockPos base = aimedBase(mc);
         if (base != null) {
             event.setSwingHand(true);
-            ClientPacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.of(base), turns, Placing.size()));
+            PacketDistributor.sendToServer(new BookNetwork.SetBase(slot, Optional.of(base), turns, Placing.size()));
         }
     }
 
@@ -379,7 +379,7 @@ public final class BookClient {
     /** The booklet's callout: the set, the step, and the step's pieces still to place, with counts. */
     private static void callout(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) {
+        if (mc.player == null || mc.level == null || mc.options.hideGui) {
             return;
         }
         ItemStack book = InstructionBook.active(mc.player);

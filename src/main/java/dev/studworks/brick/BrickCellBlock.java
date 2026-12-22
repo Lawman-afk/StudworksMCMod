@@ -20,6 +20,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * goes when the last one is taken. Its shape is its pieces' bodies; its model draws them into the chunk.
  */
 public class BrickCellBlock extends BaseEntityBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<? extends BrickCellBlock> codec() {
+        return com.mojang.serialization.MapCodec.unit(this);
+    }
+
     public BrickCellBlock(Properties properties) {
         super(properties);
     }
@@ -40,12 +45,12 @@ public class BrickCellBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getOcclusionShape(BlockState state) {
+    protected VoxelShape getOcclusionShape(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
         return Shapes.empty();
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state) {
+    protected boolean propagatesSkylightDown(BlockState state, net.minecraft.world.level.BlockGetter level_, BlockPos pos_) {
         return true;
     }
 
@@ -56,7 +61,7 @@ public class BrickCellBlock extends BaseEntityBlock {
 
     /** Pick block: the piece looked at, in its colour. */
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos, Player player) {
         PieceRay.Hit hit = PieceRay.look(player);
         return hit == null ? ItemStack.EMPTY : PieceItem.stack(hit.piece().mould(), hit.piece().colour(), 1);
     }

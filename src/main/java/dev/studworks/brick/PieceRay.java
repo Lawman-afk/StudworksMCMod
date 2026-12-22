@@ -150,7 +150,7 @@ public final class PieceRay {
             if (h != null && (best == null || h.point().distanceToSqr(from) < best.point().distanceToSqr(from))) {
                 int index = indexOf(level, placed);
                 if (index >= 0) {
-                    best = new Hit(placed.cell(), index, placed.piece(), Direction.getApproximateNearest(s.n().x, s.n().y, s.n().z), h.point(), s.n());
+                    best = new Hit(placed.cell(), index, placed.piece(), Direction.getNearest(s.n().x, s.n().y, s.n().z), h.point(), s.n());
                 }
             }
         }

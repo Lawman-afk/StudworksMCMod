@@ -9,10 +9,10 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.serialization.Codec;
 
 import dev.studworks.Studworks;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.studworks.port.SavedDataType;
 
 /**
  * Builds held by Build Lifters, kept with the world by id (a whole model can be thousands of pieces: the tool holds only
@@ -20,7 +20,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class LiftedBuilds extends SavedData {
     public static final Codec<LiftedBuilds> CODEC = Codec.unboundedMap(Codec.STRING, Assembly.CODEC).xmap(LiftedBuilds::new, l -> l.builds);
-    public static final SavedDataType<LiftedBuilds> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(Studworks.MODID, "lifted_builds"),
+    public static final SavedDataType<LiftedBuilds> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "lifted_builds"),
             LiftedBuilds::new, CODEC);
 
     private final Map<String, Assembly> builds;
@@ -34,7 +34,7 @@ public final class LiftedBuilds extends SavedData {
     }
 
     public static LiftedBuilds of(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld());
     }
 
     public @Nullable Assembly get(String id) {
@@ -53,5 +53,10 @@ public final class LiftedBuilds extends SavedData {
         if (builds.remove(id) != null) {
             setDirty();
         }
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) {
+        return TYPE.save(this, tag_, registries_);
     }
 }

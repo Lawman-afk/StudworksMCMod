@@ -18,13 +18,13 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.studworks.port.ValueInput;
+import dev.studworks.port.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.model.data.ModelData;
-import net.neoforged.neoforge.model.data.ModelProperty;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
 
 /**
  * A brick cell (DESIGN §8): the pieces that start in this block, and the cells whose pieces reach into it (its
@@ -516,18 +516,9 @@ public class BrickCellBlockEntity extends BlockEntity {
      * Destroyed some other way than taking its pieces (an explosion, a command): its own pieces drop as items, and
      * every piece reaching into it goes too, so nothing is left floating half in a missing block.
      */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null && !level.isClientSide() && !BrickWorld.isClearing(worldPosition)) {
             BrickWorld.destroyed(level, worldPosition, this);
-        }
-    }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (level != null && level.isClientSide()) {
-            BrickWorld.changed();
         }
     }
 
@@ -553,15 +544,15 @@ public class BrickCellBlockEntity extends BlockEntity {
     // --- saving ----------------------------------------------------------------------------------------------------
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag(), output.lookup());
         output.putIntArray("packed", Piece.pack(pieces));
         output.store("owners", com.mojang.serialization.Codec.LONG.listOf(), owners.stream().map(BlockPos::asLong).toList());
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
+        super.loadAdditional(input.tag(), input.lookup());
         List<Piece> before = level != null && level.isClientSide() ? List.copyOf(pieces) : List.of();
         pieces.clear();
         java.util.function.Consumer<Piece> add = p -> {
@@ -588,6 +579,26 @@ public class BrickCellBlockEntity extends BlockEntity {
             BrickWorld.refreshBelow(level, worldPosition, all);
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    private boolean unloading_;
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        this.unloading_ = true;
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!this.unloading_ && this.level != null && !this.level.isClientSide()
+                && !this.level.getBlockState(this.worldPosition).is(this.getBlockState().getBlock())) {
+            preRemoveSideEffects(this.worldPosition, this.getBlockState());
+        }
+        super.setRemoved();
+        if (level != null && level.isClientSide()) {
+            BrickWorld.changed();
         }
     }
 }

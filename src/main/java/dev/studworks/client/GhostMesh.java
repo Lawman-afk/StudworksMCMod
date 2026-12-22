@@ -16,7 +16,7 @@ import dev.studworks.Studworks;
 import dev.studworks.brick.Piece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -207,7 +207,7 @@ final class GhostMesh {
             shade = new byte[rgb.length];
             for (int i = 0; i < shade.length; i++) {
                 r.transform(v.set(m.out[3 * i], m.out[3 * i + 1], m.out[3 * i + 2]));
-                shade[i] = (byte) (switch (Direction.getApproximateNearest(v.x, v.y, v.z)) {
+                shade[i] = (byte) (switch (Direction.getNearest(v.x, v.y, v.z)) {
                     case UP -> 127;
                     case DOWN -> 64;
                     case NORTH, SOUTH -> 102;

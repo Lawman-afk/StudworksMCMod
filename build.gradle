@@ -39,7 +39,7 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-mc${minecraft_version}"
 }
 
 // The licence travels in the jar (MIT asks for its notice in every copy); the dev aid (the prepared test world and
@@ -53,7 +53,8 @@ tasks.named('jar', Jar) {
 }
 
 // Mojang ships Java 25 to players in 26.3, so the mod targets Java 25.
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '10000'] }
 
 // The photographer's window, width x height: -PshotSize=1920x1080 for the mod page's gallery pictures.
 def shotSize = (project.findProperty('shotSize') ?: '1280x720').toString().split('x')
@@ -115,16 +116,20 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+def irisStable = providers.gradleProperty('irisStable').isPresent()
+def irisVersion = irisStable ? iris_stable_version : iris_version
+def sodiumVersion = irisStable ? sodium_stable_version : sodium_version
+
 dependencies {
     // Shader packs (optional at runtime): -PwithIris runs Iris and Sodium in the dev client.
     if (providers.gradleProperty('withIris').isPresent()) {
-        localRuntime "maven.modrinth:iris:${iris_version}"
-        localRuntime "maven.modrinth:sodium:${sodium_version}"
+        localRuntime "maven.modrinth:iris:${irisVersion}"
     }
     // Distant Horizons (optional at runtime): -PwithDH.
     if (providers.gradleProperty('withDH').isPresent()) {
         localRuntime "maven.modrinth:distanthorizons:${dh_version}"
     }
+    compileOnly 'org.jspecify:jspecify:1.0.0'
 }
 
 // The test runs leave the person at the computer their mouse and their ears (the user's wishes): their window shows
@@ -228,9 +233,34 @@ var installShaderPacks = tasks.register('installShaderPacks') {
         logger.lifecycle("Shader packs in ${dir}; Iris set to ${pick == 'off' ? 'no pack' : chosen}")
     }
 }
-if (providers.gradleProperty('withIris').isPresent()) {
-    tasks.matching { it.name.startsWith('run') && it.name != 'runData' }.configureEach { it.dependsOn installShaderPacks }
+// Sodium for 1.21.1 comes as a wrapper: a library of its early start-up classes with the mod itself and its Fabric API
+// parts packed inside. On the dev runs' classpath the launcher took the wrapper for the mod and loaded none of Sodium
+// (Iris then failed for want of its classes); from a mods folder it loads as it does for players. So the dev runs with
+// Iris put it in run/mods, and the others take it out again (as Ground Burst's 1.21.1 build does).
+configurations {
+    sodiumWrapper {
+        canBeConsumed = false
+        transitive = false
+    }
 }
+dependencies {
+    sodiumWrapper "maven.modrinth:sodium:${sodiumVersion}"
+}
+var sodiumToMods = tasks.register('sodiumToMods', Sync) {
+    from(configurations.sodiumWrapper)
+    into file('run/mods')
+    preserve { include '**/*' }
+    rename { 'sodium-dev-iris.jar' }
+}
+var sodiumFromMods = tasks.register('sodiumFromMods', Delete) {
+    delete file('run/mods/sodium-dev-iris.jar')
+}
+if (providers.gradleProperty('withIris').isPresent()) {
+    tasks.matching { it.name.startsWith('run') && it.name != 'runData' }.configureEach { it.dependsOn installShaderPacks, sodiumToMods }
+} else {
+    tasks.matching { it.name.startsWith('run') }.configureEach { it.dependsOn sodiumFromMods }
+}
+
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
@@ -265,7 +295,7 @@ idea {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Deployment: every `build` ends with the fresh jar in the CurseForge test instance that `studworks_instance_dir`
+// Deployment: every `build` ends with the fresh jar in the CurseForge test instance that `studworks_instance_dir_1_21_1`
 // names (set in your own ~/.gradle/gradle.properties); without one the jar just stays in build/libs.
 // ---------------------------------------------------------------------------------------------
 
@@ -293,9 +323,9 @@ abstract class DeployToInstance extends DefaultTask {
             String where = dir == null ? "(no folder set on this system)" : "${dir.parentFile}"
             if (required.get()) {
                 throw new GradleException("CurseForge instance not found at ${where}. " +
-                        "Set studworks_instance_dir in gradle.properties or pass -Pstudworks_instance_dir=<path>.")
+                        "Set studworks_instance_dir_1_21_1 in gradle.properties or pass -Pstudworks_instance_dir_1_21_1=<path>.")
             }
-            logger.lifecycle("No CurseForge instance at ${where}: the jar was not deployed (set studworks_instance_dir to deploy it).")
+            logger.lifecycle("No CurseForge instance at ${where}: the jar was not deployed (set studworks_instance_dir_1_21_1 to deploy it).")
             return
         }
         dir.mkdirs()
@@ -320,16 +350,16 @@ abstract class DeployToInstance extends DefaultTask {
     }
 }
 
-var instanceDir = providers.gradleProperty('studworks_instance_dir')
+var instanceDir = providers.gradleProperty('studworks_instance_dir_1_21_1')
         .filter { !it.isBlank() }
 
 var deployToInstance = tasks.register('deployToInstance', DeployToInstance) {
     group = 'deployment'
-    description = 'Copies the built mod jar into the CurseForge test instance (studworks_instance_dir), replacing older builds.'
+    description = 'Copies the built mod jar into the CurseForge test instance (studworks_instance_dir_1_21_1), replacing older builds.'
     jarFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
     modsDir = layout.dir(instanceDir.map { new File(it, 'mods') })
     modId = project.mod_id
-    required = providers.gradleProperty('studworks_instance_dir').map { !it.isBlank() }.orElse(false)
+    required = providers.gradleProperty('studworks_instance_dir_1_21_1').map { !it.isBlank() }.orElse(false)
     outputs.upToDateWhen { false }
 }
 

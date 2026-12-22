@@ -346,7 +346,7 @@ public final class PieceMesher {
             at(d, x3, y3, z3);
             n.set(nx, ny, nz);
             q.transform(n).normalize();
-            sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+            sink.quad(a, b, c, d, n, Direction.getNearest(n.x, n.y, n.z), colourNow);
             if (seeThrough) {
                 // See-through plastic shows its far walls, tubes and studs from inside, tinted again: the depth real
                 // trans pieces have (after the user's look: they looked like a thin film). Set a hair in from the
@@ -357,7 +357,7 @@ public final class PieceMesher {
                 ic.set(c).fma(in, n);
                 id.set(d).fma(in, n);
                 n.negate();
-                sink.quad(ia, id, ic, ib, n, Direction.getApproximateNearest(n.x, n.y, n.z), colourNow);
+                sink.quad(ia, id, ic, ib, n, Direction.getNearest(n.x, n.y, n.z), colourNow);
             }
         }
 

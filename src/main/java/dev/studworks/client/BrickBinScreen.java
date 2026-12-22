@@ -13,15 +13,15 @@ import dev.studworks.brick.Palette;
 import dev.studworks.brick.PieceItem;
 import dev.studworks.make.BrickBinBlockEntity;
 import dev.studworks.make.BrickBinMenu;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.studworks.port.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.studworks.port.input.KeyEvent;
+import dev.studworks.port.input.MouseButtonEvent;
+import dev.studworks.port.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
@@ -30,7 +30,10 @@ import net.minecraft.world.entity.player.Inventory;
  * hands out the Instruction Book's current step.
  */
 public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
-    static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_bin.png");
+    @Override
+    protected void renderBg(net.minecraft.client.gui.GuiGraphics gg_, float partial_, int mouseX_, int mouseY_) {}
+
+    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_bin.png");
     // Layout (mirrored from tools/gui.py).
     private static final int W = 176, H = 234;
     private static final int SEARCH_X = 7, SEARCH_Y = 38, SEARCH_W = 140, SEARCH_H = 12;
@@ -47,7 +50,9 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     private List<Entry> shown = List.of();
 
     public BrickBinScreen(BrickBinMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, W, H);
+        super(menu, inventory, title);
+        this.imageWidth = W;
+        this.imageHeight = H;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
     }
@@ -141,8 +146,8 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractBackground(g, mouseX, mouseY, partial);
+    public void renderBackground(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.renderBackground(g.unwrap(), mouseX, mouseY, partial);
         layout();
         scroll = Math.min(scroll, maxScroll());
         int x = leftPos, y = topPos;
@@ -168,7 +173,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void renderLabels(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
         g.text(font, title, titleLabelX, titleLabelY, ScreenBits.TEXT, false);
         Component kept = creative() ? Component.translatable("studworks.bin.creative")
                 : Component.translatable("studworks.bin.kept", keptCount, menu.plastic());
@@ -186,8 +191,8 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    public void render(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.render(g.unwrap(), mouseX, mouseY, partial);
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18)) {
@@ -200,7 +205,7 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX_, double mouseY_, int button_) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_); boolean doubleClick = false;
         if (ScreenBits.in(event.x(), event.y(), leftPos + SCROLL_X - 1, topPos + SCROLL_Y, ScreenBits.THUMB_W, SCROLL_H + 2) && maxScroll() > 0) {
             dragging = true;
             scroll = ScreenBits.dragScroll(event.y(), topPos + SCROLL_Y + 1, SCROLL_H, maxScroll());
@@ -215,22 +220,22 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
                 return true;
             }
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(event.x(), event.y(), event.button());
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    public boolean mouseDragged(double mouseX_, double mouseY_, int button_, double dx, double dy) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_);
         if (dragging) {
             scroll = ScreenBits.dragScroll(event.y(), topPos + SCROLL_Y + 1, SCROLL_H, maxScroll());
             return true;
         }
-        return super.mouseDragged(event, dx, dy);
+        return super.mouseDragged(event.x(), event.y(), event.button(), dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(double mouseX_, double mouseY_, int button_) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_);
         dragging = false;
-        return super.mouseReleased(event);
+        return super.mouseReleased(event.x(), event.y(), event.button());
     }
 
     @Override
@@ -243,10 +248,10 @@ public class BrickBinScreen extends AbstractContainerScreen<BrickBinMenu> {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int key_, int scancode_, int modifiers_) { KeyEvent event = new KeyEvent(key_, scancode_, modifiers_);
         if (search != null && search.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
-            return search.keyPressed(event) || true;
+            return search.keyPressed(event.key(), event.scancode(), event.modifiers()) || true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
     }
 }

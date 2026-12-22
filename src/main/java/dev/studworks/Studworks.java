@@ -20,6 +20,7 @@ public class Studworks {
 
     public Studworks(IEventBus modBus, ModContainer container) {
         SWRegistry.register(modBus);
+        dev.studworks.port.transfer.Capabilities.register(modBus);
         SWNetwork.register(modBus);
     }
 }

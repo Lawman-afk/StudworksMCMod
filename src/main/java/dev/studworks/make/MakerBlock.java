@@ -26,6 +26,11 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /** The Brick Press's and Brick Bin's block: facing the player who placed it; using it opens its screen. */
 public class MakerBlock extends BaseEntityBlock {
+    @Override
+    protected com.mojang.serialization.MapCodec<? extends MakerBlock> codec() {
+        return com.mojang.serialization.MapCodec.unit(this);
+    }
+
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private final BiFunction<BlockPos, BlockState, BlockEntity> entity;

@@ -18,10 +18,10 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.studworks.port.ValueInput;
+import dev.studworks.port.ValueOutput;
+import dev.studworks.port.transfer.ResourceHandler;
+import dev.studworks.port.transfer.item.ItemResource;
 
 /**
  * The Brick Press (DESIGN §9): Plastic and dyes in (taken in as amounts at once), a mould and a colour chosen in its
@@ -130,7 +130,7 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
         }
         if (n <= 0) {
             if (!free && materials.batches(mould, colour) == 0) {
-                player.sendOverlayMessage(Component.translatable("studworks.press.short", materials.missing(mould, colour, 1)));
+                player.displayClientMessage(Component.translatable("studworks.press.short", materials.missing(mould, colour, 1)), true);
             }
             return 0;
         }
@@ -159,8 +159,8 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueOutput output = new ValueOutput(tag_, registries_);
+        super.saveAdditional(output.tag(), output.lookup());
         inventory.serialize(output.child("items"));
         materials.save(output.child("materials"));
         output.putInt("mould", mould);
@@ -168,16 +168,32 @@ public class BrickPressBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) { ValueInput input = new ValueInput(tag_, registries_);
+        super.loadAdditional(input.tag(), input.lookup());
         inventory.deserialize(input.childOrEmpty("items"));
         materials.load(input.childOrEmpty("materials"));
         mould = Math.clamp(input.getIntOr("mould", mould), 0, Moulds.ALL.size() - 1);
         colour = Math.clamp(input.getIntOr("colour", colour), 0, Palette.ALL.size() - 1);
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         dropContents();
+    }
+
+    private boolean unloading_;
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        this.unloading_ = true;
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!this.unloading_ && this.level != null && !this.level.isClientSide()
+                && !this.level.getBlockState(this.worldPosition).is(this.getBlockState().getBlock())) {
+            preRemoveSideEffects(this.worldPosition, this.getBlockState());
+        }
+        super.setRemoved();
     }
 }

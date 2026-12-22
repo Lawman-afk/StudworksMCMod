@@ -40,27 +40,27 @@ public final class SWRegistry {
 
     public static final DeferredBlock<dev.studworks.make.MakerBlock> PRESS = BLOCKS.registerBlock("brick_press",
             p -> new dev.studworks.make.MakerBlock(p, dev.studworks.make.BrickPressBlockEntity::new),
-            p -> p.mapColor(MapColor.METAL).strength(3.5f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.METAL));
+            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.METAL));
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PRESS_ITEM = ITEMS.registerSimpleBlockItem(PRESS);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickPressBlockEntity>> PRESS_ENTITY =
-            BLOCK_ENTITIES.register("brick_press", () -> new BlockEntityType<>(dev.studworks.make.BrickPressBlockEntity::new, PRESS.get()));
+            BLOCK_ENTITIES.register("brick_press", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(dev.studworks.make.BrickPressBlockEntity::new, PRESS.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickPressMenu>> PRESS_MENU =
             MENUS.register("brick_press", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickPressMenu::client));
 
     public static final DeferredBlock<dev.studworks.make.MakerBlock> BIN = BLOCKS.registerBlock("brick_bin",
             p -> new dev.studworks.make.MakerBlock(p, dev.studworks.make.BrickBinBlockEntity::new),
-            p -> p.mapColor(MapColor.COLOR_YELLOW).strength(2.0f, 6.0f).sound(SoundType.WOOD));
+            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(2.0f, 6.0f).sound(SoundType.WOOD));
     public static final DeferredItem<net.minecraft.world.item.BlockItem> BIN_ITEM = ITEMS.registerSimpleBlockItem(BIN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.studworks.make.BrickBinBlockEntity>> BIN_ENTITY =
-            BLOCK_ENTITIES.register("brick_bin", () -> new BlockEntityType<>(dev.studworks.make.BrickBinBlockEntity::new, BIN.get()));
+            BLOCK_ENTITIES.register("brick_bin", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(dev.studworks.make.BrickBinBlockEntity::new, BIN.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.studworks.make.BrickBinMenu>> BIN_MENU =
             MENUS.register("brick_bin", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.studworks.make.BrickBinMenu::client));
 
     public static final DeferredBlock<BrickCellBlock> CELL = BLOCKS.registerBlock("brick_cell", BrickCellBlock::new,
-            p -> p.mapColor(MapColor.NONE).strength(0.2f).sound(SoundType.STONE).noOcclusion().dynamicShape().noLootTable()
-                    .pushReaction(PushReaction.IMMOVEABLE).isSuffocating((s, l, pos) -> false).isViewBlocking((s, l, pos, box) -> false));
+            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(0.2f).sound(SoundType.STONE).noOcclusion().dynamicShape().noLootTable()
+                    .pushReaction(PushReaction.BLOCK).isSuffocating((s, l, pos) -> false).isViewBlocking((s, l, pos) -> false));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BrickCellBlockEntity>> CELL_ENTITY =
-            BLOCK_ENTITIES.register("brick_cell", () -> new BlockEntityType<>(BrickCellBlockEntity::new, CELL.get()));
+            BLOCK_ENTITIES.register("brick_cell", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(BrickCellBlockEntity::new, CELL.get()).build(null));
 
     /** A piece's colour (an index into the palette). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COLOUR = COMPONENTS.registerComponentType("colour",
@@ -123,9 +123,9 @@ public final class SWRegistry {
         TABS.register(modBus);
         MENUS.register(modBus);
         modBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
-            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, PRESS_ENTITY.get(),
+            event.registerBlockEntity(dev.studworks.port.transfer.Capabilities.Item.BLOCK, PRESS_ENTITY.get(),
                     dev.studworks.make.BrickPressBlockEntity::itemsFor);
-            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, BIN_ENTITY.get(),
+            event.registerBlockEntity(dev.studworks.port.transfer.Capabilities.Item.BLOCK, BIN_ENTITY.get(),
                     dev.studworks.make.BrickBinBlockEntity::itemsFor);
         });
     }

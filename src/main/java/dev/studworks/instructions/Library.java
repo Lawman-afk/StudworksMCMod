@@ -8,10 +8,10 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.serialization.Codec;
 
 import dev.studworks.Studworks;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.studworks.port.SavedDataType;
 
 /**
  * The world's imported sets (DESIGN §6): each kept once, by an id made from its contents, so a book holds only the id
@@ -19,7 +19,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class Library extends SavedData {
     public static final Codec<Library> CODEC = Codec.unboundedMap(Codec.STRING, Instructions.CODEC).xmap(Library::new, l -> l.sets);
-    public static final SavedDataType<Library> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(Studworks.MODID, "instructions"),
+    public static final SavedDataType<Library> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "instructions"),
             Library::new, CODEC);
 
     private final Map<String, Instructions> sets;
@@ -33,7 +33,7 @@ public final class Library extends SavedData {
     }
 
     public static Library of(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld());
     }
 
     public @Nullable Instructions get(String id) {
@@ -44,5 +44,10 @@ public final class Library extends SavedData {
         if (!set.equals(sets.put(id, set))) {
             setDirty();
         }
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag_, net.minecraft.core.HolderLookup.Provider registries_) {
+        return TYPE.save(this, tag_, registries_);
     }
 }

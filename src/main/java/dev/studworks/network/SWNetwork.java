@@ -12,7 +12,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -50,7 +50,7 @@ public final class SWNetwork {
     }
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String name) {
-        return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Studworks.MODID, name));
+        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Studworks.MODID, name));
     }
 
     /** Whether a box is within the player's reach (a little slack for the client's aim). */
@@ -205,7 +205,7 @@ public final class SWNetwork {
             refused = "";
             if (!player.getAbilities().instabuild) {
                 ItemStack stack = PieceItem.stack(taken.mould(), taken.colour(), 1);
-                player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+                player.getInventory().placeItemBackInInventory(stack);
             }
             AABB box = placed.box();
             level.playSound(null, box.getCenter().x, box.getCenter().y, box.getCenter().z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.4f, 1.6f);
@@ -299,7 +299,7 @@ public final class SWNetwork {
             for (BrickWorld.Placed b : placed) {
                 AABB in = b.box();
                 if (!level.hasChunksAt(BlockPos.containing(in.minX, in.minY, in.minZ), BlockPos.containing(in.maxX, in.maxY, in.maxZ))) {
-                    player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.far"));
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("studworks.lifter.far"), true);
                     return;                                     // (a set grown past the land around the player)
                 }
                 if (!inReach(player, b.box()) && !inReach(player, new BrickWorld.Placed(p.cell, at).box()) || !level.mayInteract(player, b.cell())) {
@@ -348,7 +348,7 @@ public final class SWNetwork {
             dev.studworks.brick.LiftedBuilds.of(player.level().getServer()).remove(ref.id());
             tool.remove(dev.studworks.registry.SWRegistry.LIFTED.get());
             for (Piece q : player.getAbilities().instabuild || dev.studworks.tool.BuildLifter.isCopier(tool) ? java.util.List.<Piece>of() : build.parts()) {
-                player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1), net.minecraft.util.Prediction.SERVER_ONLY);
+                player.getInventory().placeItemBackInInventory(PieceItem.stack(q.mould(), q.colour(), 1));
             }
         }
     }
@@ -461,7 +461,7 @@ public final class SWNetwork {
                 return;                                         // (the clicked piece isn't on the side that would move)
             }
             if (why != null) {
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("studworks.turn." + why));
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("studworks.turn." + why), true);
                 return;
             }
             AABB box = start.box();

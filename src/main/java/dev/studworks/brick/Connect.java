@@ -964,7 +964,7 @@ public final class Connect {
      */
     public static List<Spot> onto(BlockGetter level, BrickWorld.Placed target, Vector3d faceDir, Mould held, double rel, Vector3d aim, int anchor) {
         List<Spot> out = new ArrayList<>();
-        Direction face = Direction.getApproximateNearest(faceDir.x, faceDir.y, faceDir.z);
+        Direction face = Direction.getNearest(faceDir.x, faceDir.y, faceDir.z);
         technic(level, target, face, held, rel, aim, anchor, out);
         bars(target, face, held, rel, aim, anchor, out);
         hinges(target, held, rel, aim, anchor, out);

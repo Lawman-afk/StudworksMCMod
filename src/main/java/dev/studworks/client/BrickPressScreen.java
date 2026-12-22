@@ -13,16 +13,16 @@ import dev.studworks.brick.PieceItem;
 import dev.studworks.make.BrickPressMenu;
 import dev.studworks.make.Making;
 import dev.studworks.make.Materials;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.studworks.port.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.studworks.port.input.KeyEvent;
+import dev.studworks.port.input.MouseButtonEvent;
+import dev.studworks.port.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 
@@ -33,7 +33,10 @@ import net.minecraft.world.item.DyeColor;
  * is in its tooltip).
  */
 public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
-    static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_press.png");
+    @Override
+    protected void renderBg(net.minecraft.client.gui.GuiGraphics gg_, float partial_, int mouseX_, int mouseY_) {}
+
+    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Studworks.MODID, "textures/gui/brick_press.png");
     // Layout (mirrored from tools/gui.py).
     private static final int W = 176, H = 232;
     private static final int PLASTIC_X = 28, METER_Y = 16, METER_H = 34, DYES_X = 41, DYE_W = 7, DYE_STEP = 8;
@@ -52,7 +55,9 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     private List<Integer> shown = List.of();
 
     public BrickPressScreen(BrickPressMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, W, H);
+        super(menu, inventory, title);
+        this.imageWidth = W;
+        this.imageHeight = H;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
     }
@@ -72,7 +77,7 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
         });
         addRenderableWidget(search);
         // Under the output: 10 pieces, or with shift as many as the output holds.
-        makeButton = addRenderableWidget(Button.builder(Component.literal("x10"), b -> button(minecraft != null && minecraft.hasShiftDown()
+        makeButton = addRenderableWidget(Button.builder(Component.literal("x10"), b -> button(minecraft != null && net.minecraft.client.gui.screens.Screen.hasShiftDown()
                 ? BrickPressMenu.BUTTON_MAKE_ALL : BrickPressMenu.BUTTON_MAKE)).bounds(leftPos + 148, topPos + 129, 24, 14).build());
     }
 
@@ -115,8 +120,8 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractBackground(g, mouseX, mouseY, partial);
+    public void renderBackground(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.renderBackground(g.unwrap(), mouseX, mouseY, partial);
         layout();
         scroll = Math.min(scroll, maxScroll());
         if (makeButton != null) {
@@ -187,13 +192,13 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void renderLabels(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
         g.text(font, title, titleLabelX, titleLabelY, ScreenBits.TEXT, false);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    public void render(net.minecraft.client.gui.GuiGraphics gg_, int mouseX, int mouseY, float partial) { GuiGraphicsExtractor g = new GuiGraphicsExtractor(gg_);
+        super.render(g.unwrap(), mouseX, mouseY, partial);
         for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
             int tx = leftPos + GRID_X + 1 + (i % COLS) * 18, ty = topPos + GRID_Y + 1 + (i / COLS) * 18;
             if (ScreenBits.in(mouseX, mouseY, tx, ty, 18, 18)) {
@@ -225,7 +230,7 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX_, double mouseY_, int button_) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_); boolean doubleClick = false;
         double mx = event.x(), my = event.y();
         if (ScreenBits.in(mx, my, leftPos + SCROLL_X - 1, topPos + SCROLL_Y, ScreenBits.THUMB_W, SCROLL_H + 2) && maxScroll() > 0) {
             dragging = true;
@@ -248,22 +253,22 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
                 return true;
             }
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(event.x(), event.y(), event.button());
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    public boolean mouseDragged(double mouseX_, double mouseY_, int button_, double dx, double dy) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_);
         if (dragging) {
             dragTo(event.y());
             return true;
         }
-        return super.mouseDragged(event, dx, dy);
+        return super.mouseDragged(event.x(), event.y(), event.button(), dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(double mouseX_, double mouseY_, int button_) { MouseButtonEvent event = new MouseButtonEvent(mouseX_, mouseY_, button_);
         dragging = false;
-        return super.mouseReleased(event);
+        return super.mouseReleased(event.x(), event.y(), event.button());
     }
 
     private void dragTo(double mouseY) {
@@ -280,10 +285,10 @@ public class BrickPressScreen extends AbstractContainerScreen<BrickPressMenu> {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int key_, int scancode_, int modifiers_) { KeyEvent event = new KeyEvent(key_, scancode_, modifiers_);
         if (search != null && search.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
-            return search.keyPressed(event) || true;
+            return search.keyPressed(event.key(), event.scancode(), event.modifiers()) || true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
     }
 }

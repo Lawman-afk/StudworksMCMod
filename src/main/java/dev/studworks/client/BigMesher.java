@@ -29,7 +29,7 @@ public final class BigMesher {
             c.set(f[6] - at.getX(), f[7] - at.getY(), f[8] - at.getZ());
             d.set(f[9] - at.getX(), f[10] - at.getY(), f[11] - at.getZ());
             n.set(f[12], f[13], f[14]);
-            sink.quad(a, b, c, d, n, Direction.getApproximateNearest(n.x, n.y, n.z), (int) f[15]);
+            sink.quad(a, b, c, d, n, Direction.getNearest(n.x, n.y, n.z), (int) f[15]);
         }
     }
 
